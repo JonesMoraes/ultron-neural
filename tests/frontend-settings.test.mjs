@@ -1,0 +1,770 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+const require = createRequire(new URL('../frontend/package.json', import.meta.url));
+const { JSDOM } = require('jsdom');
+const ts = require('typescript');
+const html = readFileSync(new URL('../frontend/index.html', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../frontend/src/settings.ts', import.meta.url), 'utf8');
+const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const cfg = {
+  has_api_key: false, api_key_masked: '', user_name: 'Comprador', agent_name: 'Orion',
+  maya_name: 'Aurora', voice: 'Enceladus', maya_voice: 'Aoede',
+  soul: 'Diretriz Orion', maya_soul: 'Diretriz Aurora',
+  available_voices: [
+    { id: 'Enceladus', name: 'Enceladus', gender: 'masculina', description: '', is_default: true },
+    { id: 'Aoede', name: 'Aoede', gender: 'feminina', description: '', is_default: false },
+  ],
+  permissions: { files: true, internet: false, browser: false, computer: false, terminal: false, media: false },
+  allowed_paths: ['C:\\Pasta permitida'], mcp_servers: [], location: { city: 'São Paulo', state: 'SP' },
+};
+async function setup(t, overrides = {}) {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const writes = [];
+  dom.window.fetch = async (url, options) => {
+    if (String(url).includes('/api/ui/state')) {
+      return { ok: true, json: async () => ({ ok: true }) };
+    }
+    if (options?.method === 'POST') {
+      writes.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ ok: true, config: cfg }) };
+    }
+    return { ok: true, json: async () => structuredClone({ ...cfg, ...overrides }) };
+  };
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  return { window: dom.window, doc: dom.window.document, writes };
+}
+
+test('settings loads independent Maya identity and permissions into real controls', async t => {
+  const { doc } = await setup(t);
+  assert.equal(doc.getElementById('setting-maya-name')?.value, 'Aurora');
+  assert.equal(doc.getElementById('setting-maya-voice')?.value, 'Aoede');
+  assert.equal(doc.getElementById('setting-maya-soul')?.value, 'Diretriz Aurora');
+  assert.equal(doc.getElementById('permission-files')?.checked, true);
+  assert.equal(doc.getElementById('permission-terminal')?.checked, false);
+  assert.equal(doc.getElementById('setting-allowed-paths')?.value, 'C:\\Pasta permitida');
+});
+
+test('settings save sends both personas and explicit permissions without exposing stored key', async t => {
+  const { doc, writes } = await setup(t);
+  assert.ok(doc.getElementById('setting-maya-name'), 'controle Maya ausente');
+  doc.getElementById('setting-maya-name').value = 'Nova Aurora';
+  doc.getElementById('permission-internet').checked = true;
+  doc.getElementById('setting-allowed-paths').value = 'C:\\Trabalhos\nD:\\Projetos';
+  doc.getElementById('settings-save-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(writes[0].agent_name, 'Orion');
+  assert.equal(writes[0].maya_name, 'Nova Aurora');
+  assert.equal(writes[0].maya_voice, 'Aoede');
+  assert.equal(writes[0].maya_soul, 'Diretriz Aurora');
+  assert.equal(writes[0].permissions.internet, true);
+  assert.equal(writes[0].permissions.terminal, false);
+  assert.deepEqual(writes[0].allowed_paths, ['C:\\Trabalhos', 'D:\\Projetos']);
+  assert.equal(Object.hasOwn(writes[0], 'gemini_api_key'), false);
+});
+
+test('adding a new MCP starts disabled instead of granting permission silently', async t => {
+  const { doc } = await setup(t);
+  doc.getElementById('mcp-btn-add').click();
+  assert.equal(doc.getElementById('mcp-form-enabled').checked, false);
+});
+
+test('changing settings tab starts at the top instead of hiding its heading', async t => {
+  const { doc } = await setup(t);
+  const pane = doc.querySelector('.settings-content-pane');
+  pane.scrollTop = 200;
+  doc.querySelector('[data-tab="soul"]').click();
+  assert.equal(pane.scrollTop, 0);
+});
+
+test('enabling an MCP does not claim a connection or an invented tool count', async t => {
+  const { doc } = await setup(t, { mcp_servers: [{ id: 'test', name: 'Servidor teste',
+    command: 'node', args: [], enabled: true }] });
+  const status = doc.querySelector('.mcp-status-text').textContent;
+  assert.match(status, /não verificada/i);
+  assert.doesNotMatch(status, /Conectado|11 ferramentas/i);
+});
+
+test('MCP name is displayed as text rather than injecting markup', async t => {
+  const { doc } = await setup(t, { mcp_servers: [{ id: 'test', name: '<img src=x onerror=alert(1)>',
+    command: 'node', args: [], enabled: false }] });
+  assert.equal(doc.querySelectorAll('.mcp-card img').length, 0);
+  assert.equal(doc.querySelector('.mcp-card-name').textContent, '<img src=x onerror=alert(1)>');
+});
+
+test('weather controls load country and confirmed coordinates without replacing empty state', async t => {
+  const {doc}=await setup(t,{location:{city:'Lisboa',state:'',country:'PT',
+    latitude:38.7223,longitude:-9.1393,confirmed:true},weather_user_agent:'Buyer/1 https://example.org/contact'});
+  assert.equal(doc.getElementById('setting-country')?.value,'PT');
+  assert.equal(doc.getElementById('setting-state')?.value,'');
+  assert.equal(doc.getElementById('setting-latitude')?.value,'38.7223');
+  assert.equal(doc.getElementById('setting-longitude')?.value,'-9.1393');
+  assert.equal(doc.getElementById('setting-location-confirmed')?.checked,true);
+  assert.equal(doc.getElementById('setting-weather-identity')?.value,'Buyer/1 https://example.org/contact');
+});
+
+test('weather saving sends explicit confirmation and preserves zero coordinates', async t => {
+  const {doc,writes}=await setup(t);
+  assert.ok(doc.getElementById('setting-country'),'country control missing');
+  doc.getElementById('setting-country').value='br';
+  doc.getElementById('setting-latitude').value='0';
+  doc.getElementById('setting-longitude').value='0';
+  doc.getElementById('setting-location-confirmed').checked=true;
+  doc.getElementById('settings-save-btn').click();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.deepEqual(writes[0].location,{city:'São Paulo',state:'SP',country:'BR',latitude:0,longitude:0,confirmed:true});
+  assert.equal(writes[0].weather_user_agent,'');
+});
+
+test('changing weather locality clears stale pin and requires fresh confirmation', async t => {
+  const {doc,window,writes}=await setup(t,{location:{city:'Lisboa',state:'',country:'PT',
+    latitude:38.7223,longitude:-9.1393,confirmed:true}});
+  assert.ok(doc.getElementById('setting-latitude'),'pin control missing');
+  doc.getElementById('setting-city').value='Porto';
+  doc.getElementById('setting-city').dispatchEvent(new window.Event('input'));
+  assert.equal(doc.getElementById('setting-location-confirmed').checked,false);
+  assert.equal(doc.getElementById('setting-latitude').value,'');
+  assert.equal(doc.getElementById('setting-longitude').value,'');
+  doc.getElementById('settings-save-btn').click();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(writes[0].location.confirmed,false);
+  assert.equal(writes[0].location.latitude,null);
+});
+
+test('invalid or unfilled confirmed weather coordinates prevent configuration write', async t => {
+  const {doc,writes}=await setup(t);
+  assert.ok(doc.getElementById('setting-location-confirmed'),'confirmation control missing');
+  doc.getElementById('setting-location-confirmed').checked=true;
+  doc.getElementById('settings-save-btn').click();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(writes.length,0);
+  assert.equal(doc.getElementById('settings-save-btn').disabled,false);
+  assert.match(doc.getElementById('settings-footer-status').textContent,/coordenadas/i);
+});
+
+test('api key bank renders count, masked items, status pills safely and triggers add/activate/test/remove', async t => {
+  const bankConfig = {
+    ...cfg,
+    has_api_key: true,
+    api_key_masked: '********',
+    api_key_bank: {
+      total: 2,
+      available: 1,
+      active_id: 'key-1',
+      keys: [
+        { id: 'key-1', label: 'Conta Principal', masked: 'AIza••••1111', active: true, status: 'available', last_checked_at: '2026-11-12T10:00:00Z' },
+        { id: 'key-2', label: '<img src=x onerror=alert(1)>', masked: 'AIza••••2222', active: false, status: 'rate_limit', last_checked_at: '2026-11-12T09:50:00Z' },
+      ],
+    },
+  };
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const calls = [];
+  let current = structuredClone(bankConfig);
+  dom.window.fetch = async (url, options) => {
+    calls.push({ url: String(url), method: options?.method || 'GET', body: options?.body ? JSON.parse(options.body) : null });
+    if (String(url) === '/api/config/keys/add') {
+      current = {
+        ...current,
+        api_key_bank: {
+          ...current.api_key_bank,
+          total: 3,
+          available: 2,
+          keys: [
+            ...current.api_key_bank.keys,
+            { id: 'key-3', label: 'Nova Reserva', masked: 'AIza••••3333', active: false, status: 'untested', last_checked_at: '' },
+          ],
+        },
+      };
+      return { ok: true, json: async () => ({ ok: true, config: current }) };
+    }
+    if (String(url) === '/api/config/keys/activate' || String(url) === '/api/config/keys/remove' || String(url) === '/api/config/keys/test') {
+      return { ok: true, json: async () => ({ ok: true, message: 'OK', config: current }) };
+    }
+    return { ok: true, json: async () => structuredClone(current) };
+  };
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 25));
+
+  const summary = dom.window.document.getElementById('api-key-bank-summary');
+  const list = dom.window.document.getElementById('api-key-bank-list');
+  assert.ok(summary, 'api-key-bank-summary element missing');
+  assert.ok(list, 'api-key-bank-list element missing');
+  assert.match(summary.textContent, /2 chaves/i);
+  assert.match(summary.textContent, /1 dispon[íi]ve/i);
+  assert.equal(list.querySelectorAll('img,script').length, 0);
+  assert.match(list.textContent, /AIza••••1111/);
+  assert.match(list.textContent, /AIza••••2222/);
+
+  // Test adding a key via banco button
+  dom.window.document.getElementById('setting-api-key').value = 'AIzaSyTest33333333';
+  const labelInput = dom.window.document.getElementById('setting-api-key-label');
+  if (labelInput) labelInput.value = 'Nova Reserva';
+  dom.window.document.getElementById('settings-add-key-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.ok(calls.some(c => c.url === '/api/config/keys/add' && c.body.api_key === 'AIzaSyTest33333333'));
+
+  // Test per-key activate / test / remove buttons
+  dom.window.document.querySelector('[data-key-action="activate"]')?.click();
+  dom.window.document.querySelector('[data-key-action="test"]')?.click();
+  dom.window.document.querySelector('[data-key-action="remove"]')?.click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.ok(calls.some(c => c.url === '/api/config/keys/activate'));
+  assert.ok(calls.some(c => c.url === '/api/config/keys/test'));
+  assert.ok(calls.some(c => c.url === '/api/config/keys/remove'));
+});
+
+test('api key test shows progress, handles non-json 500 errors cleanly, and tolerates listener errors', async t => {
+  const bankConfig = {
+    ...cfg,
+    has_api_key: true,
+    api_key_masked: '********',
+    api_key_bank: {
+      total: 1,
+      available: 1,
+      active_id: 'key-1',
+      keys: [
+        { id: 'key-1', label: 'Chave Principal', masked: 'AQ.A••••KGMg', active: true, status: 'untested', last_checked_at: '' },
+      ],
+    },
+  };
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  let mode = 'html_500';
+  dom.window.addEventListener('elo:config-updated', () => {
+    throw new Error('listener boom');
+  });
+  dom.window.fetch = async (url, options) => {
+    if (String(url) === '/api/config/keys/test') {
+      if (mode === 'html_500') {
+        return {
+          ok: false,
+          status: 500,
+          text: async () => '<html><body>Erro interno</body></html>',
+          json: async () => { throw new SyntaxError('Unexpected token <'); },
+        };
+      }
+      const updated = structuredClone(bankConfig);
+      updated.api_key_bank.keys[0].status = 'available';
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ ok: true, message: 'Chave validada com sucesso.', config: updated }),
+        json: async () => ({ ok: true, message: 'Chave validada com sucesso.', config: updated }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify(bankConfig),
+      json: async () => structuredClone(bankConfig),
+    };
+  };
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 25));
+
+  const statusEl = dom.window.document.getElementById('settings-test-key-status');
+  dom.window.document.querySelector('[data-key-action="test"]').click();
+  assert.match(statusEl.textContent, /Testando/i);
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.match(statusEl.textContent, /HTTP 500/i);
+
+  mode = 'ok_listener_throws';
+  dom.window.document.querySelector('[data-key-action="test"]').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.match(statusEl.textContent, /validada com sucesso/i);
+  assert.doesNotMatch(statusEl.textContent, /Falha ao comunicar com o servidor/i);
+  assert.match(dom.window.document.getElementById('api-key-bank-list').textContent, /Dispon[íi]vel/);
+});
+
+test('AI Studio links route through backend external browser opener and fallback to window.open', async t => {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const posted = [];
+  const fallbacks = [];
+  let backendOk = true;
+  dom.window.open = (url, target, features) => {
+    fallbacks.push({ url, target, features });
+    return null;
+  };
+  dom.window.fetch = async (url, options) => {
+    if (String(url) === '/api/open-external-url' && options?.method === 'POST') {
+      posted.push(JSON.parse(options.body));
+      return { ok: backendOk, status: backendOk ? 200 : 500, json: async () => ({ ok: backendOk }) };
+    }
+    return { ok: true, status: 200, json: async () => structuredClone(cfg) };
+  };
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 20));
+
+  {
+    const id = 'settings-aistudio-link';
+    const link = dom.window.document.getElementById(id);
+    const ev = new dom.window.MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(ev);
+    assert.equal(ev.defaultPrevented, true, `${id} should prevent default navigation`);
+  }
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(posted, [
+    { url: 'https://aistudio.google.com/apikey' },
+  ]);
+  assert.equal(fallbacks.length, 0);
+
+  backendOk = false;
+  dom.window.document.getElementById('settings-aistudio-link').dispatchEvent(
+    new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }),
+  );
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(fallbacks.length, 1);
+  assert.equal(fallbacks[0].url, 'https://aistudio.google.com/apikey');
+});
+
+test('permissions checkboxes mirror explicit false honestly even without api key', async t => {
+  const { doc } = await setup(t, {
+    has_api_key: false,
+    permissions: { files: false, internet: false, browser: false, computer: false, terminal: false, media: false },
+  });
+  for (const id of ['permission-files', 'permission-internet', 'permission-browser', 'permission-computer', 'permission-terminal', 'permission-media']) {
+    assert.equal(doc.getElementById(id)?.checked, false, `${id} should reflect backend false`);
+  }
+});
+
+test('guided elo:open-settings opens target tab, shows banner and highlights field', async t => {
+  const { window, doc } = await setup(t);
+  window.dispatchEvent(new window.CustomEvent('elo:open-settings', {
+    detail: { tab: 'mcp', highlight: 'mcp-btn-add', reason: 'Ative seu servidor MCP aqui' },
+  }));
+  await new Promise(resolve => setTimeout(resolve, 90));
+
+  assert.equal(doc.getElementById('settings-drawer').classList.contains('is-closed'), false);
+  assert.equal(doc.getElementById('tab-panel-mcp').classList.contains('is-active'), true);
+  assert.equal(doc.getElementById('settings-guide-banner').hidden, false);
+  assert.equal(doc.getElementById('settings-guide-banner-text').textContent, 'Ative seu servidor MCP aqui');
+  const mcpBtn = doc.getElementById('mcp-btn-add');
+  const highlighted = mcpBtn.closest('.elo-field-highlight') || mcpBtn.classList.contains('elo-field-highlight');
+  assert.ok(highlighted, 'target field or container should receive highlight class');
+});
+
+test('Elo Doctor button executes /api/doctor/run and populates checklist and Markdown report', async t => {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  dom.window.fetch = async (url, options) => {
+    if (String(url) === '/api/doctor/run' && options?.method === 'POST') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          summary: { overall_status: 'warning', critical: 0, warning: 1, ok: 1 },
+          checks: [
+            { id: 'location_weather', title: 'Localização', status: 'warning', detail: 'Não confirmada', panel_tab: 'location', panel_highlight: 'setting-city' },
+            { id: 'config', title: 'Config', status: 'ok', detail: 'OK' },
+          ],
+          markdown_prompt: '# Prompt Doctor\n- [ATENÇÃO] Localização\n',
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => structuredClone(cfg) };
+  };
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 20));
+
+  const doc = dom.window.document;
+  doc.getElementById('elo-doctor-run-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 30));
+
+  assert.match(doc.getElementById('elo-doctor-badge').textContent, /1 Aviso/i);
+  assert.equal(doc.querySelectorAll('.elo-doctor-check-item').length, 2);
+  assert.equal(doc.getElementById('elo-doctor-markdown').hidden, false);
+  assert.match(doc.getElementById('elo-doctor-markdown').value, /# Prompt Doctor/);
+  assert.equal(doc.getElementById('elo-doctor-copy-btn').disabled, false);
+  assert.equal(doc.getElementById('elo-doctor-download-btn').disabled, false);
+
+  doc.querySelector('.elo-doctor-check-item').click();
+  assert.equal(doc.getElementById('tab-panel-location').classList.contains('is-active'), true);
+});
+
+test('news and search cards retain lightweight glass surfaces', () => {
+  const styleCss = readFileSync(new URL('../frontend/src/style.css', import.meta.url), 'utf8');
+  for (const card of ['hud-news-card', 'hud-search-card']) {
+    const rule = styleCss.match(new RegExp('\\.' + card + '\\s*\\{([^}]*)\\}'));
+    assert.match(rule[1], /linear-gradient/);
+    assert.match(rule[1], /backdrop-filter:\s*blur\(4px\)/);
+  }
+  assert.doesNotMatch(styleCss, /\.hud-news-card\s*\{[^}]*blur\((?:[5-9]|[1-9]\d)px\)/);
+});
+
+test('activation audio clip and helpers are completely removed without leaving preloads or listeners', async () => {
+  const { existsSync } = await import('node:fs');
+  const mainTs = readFileSync(new URL('../frontend/src/main.ts', import.meta.url), 'utf8');
+  assert.equal(
+    existsSync(new URL('../frontend/public/sounds/key_activated_functional.mp3', import.meta.url)),
+    false,
+    'key_activated_functional.mp3 must be removed from frontend/public/sounds/'
+  );
+  for (const forbidden of [
+    /key_activated_functional/,
+    /SOUND_KEY_ACTIVATED/,
+    /playKeyActivatedSound/,
+    /unlockKeyActivatedAudio/,
+    /keyActivatedWatchdogTimer/,
+    /unlockAudioGesture/,
+    /notifyFunctionalKeyActivated/,
+  ]) {
+    assert.doesNotMatch(mainTs, forbidden);
+    assert.doesNotMatch(source, forbidden);
+  }
+  assert.match(html, /id="settings-aistudio-link"[\s\S]*Gerar chave grátis/);
+  assert.doesNotMatch(source, /window\.location\.reload\s*\(\)/);
+});
+
+test('saving first-time name and API key validates via test-key, tolerates auth_ok transient 503, and keeps drawer open on invalid key', async t => {
+  const runSaveFlow = async (probeResponse) => {
+    const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+    t.after(() => dom.window.close());
+    let audioPlayCount = 0;
+    dom.window.Audio = class FakeAudio {
+      play() {
+        audioPlayCount += 1;
+        return Promise.resolve();
+      }
+      pause() {}
+    };
+
+    const liveCfg = structuredClone({
+      ...cfg,
+      has_api_key: false,
+      api_key_bank: { total: 0, available: 0, active_id: null, keys: [] },
+    });
+
+    dom.window.fetch = async (url, options) => {
+      const u = String(url);
+      if (u === '/api/config' && options?.method === 'POST') {
+        const body = JSON.parse(options.body);
+        liveCfg.user_name = body.user_name;
+        liveCfg.has_api_key = true;
+        liveCfg.api_key_masked = 'AIza••••7890';
+        liveCfg.api_key_bank = {
+          total: 1,
+          available: 1,
+          active_id: 'k-first',
+          keys: [{ id: 'k-first', label: 'Chave Principal', masked: 'AIza••••7890', active: true, status: 'untested' }],
+        };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ ok: true, config: liveCfg }),
+          text: async () => JSON.stringify({ ok: true, config: liveCfg }),
+        };
+      }
+      if (u === '/api/config/keys/test' || u === '/api/config/test-key') {
+        const payload = { ...probeResponse, config: structuredClone(liveCfg) };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => payload,
+          text: async () => JSON.stringify(payload),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => structuredClone(liveCfg),
+        text: async () => JSON.stringify(structuredClone(liveCfg)),
+      };
+    };
+
+    dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+    await new Promise(resolve => setTimeout(resolve, 25));
+    const doc = dom.window.document;
+    doc.getElementById('settings-drawer').classList.remove('is-closed');
+    doc.getElementById('setting-user-name').value = 'Dani';
+    doc.getElementById('setting-api-key').value = 'AIzaSyBuyerFirstKey12345';
+    doc.getElementById('settings-save-btn').click();
+    await new Promise(resolve => setTimeout(resolve, 860));
+    return {
+      audioPlayCount,
+      isClosed: doc.getElementById('settings-drawer').classList.contains('is-closed'),
+      testStatus: doc.getElementById('settings-test-key-status')?.textContent || '',
+      footerStatus: doc.getElementById('settings-footer-status')?.textContent || '',
+    };
+  };
+
+  const transient = await runSaveFlow({
+    ok: false,
+    auth_ok: true,
+    error_code: 'service_unavailable',
+    message: 'A chave autenticou com sucesso, mas os servidores externos do Google Gemini estão temporariamente sobrecarregados (503).',
+  });
+  assert.equal(transient.audioPlayCount, 0);
+  assert.match(transient.testStatus, /autenticou com sucesso/i);
+  assert.equal(transient.isClosed, true);
+
+  const invalid = await runSaveFlow({
+    ok: false,
+    auth_ok: false,
+    error_code: 'invalid_api_key',
+    message: 'A chave API foi recusada pelo servidor do Google Gemini.',
+  });
+  assert.equal(invalid.audioPlayCount, 0);
+  assert.equal(invalid.isClosed, false);
+  assert.match(invalid.testStatus, /recusada/i);
+  assert.match(invalid.footerStatus, /confira/i);
+});
+
+test('city and state automatically fill latitude, longitude and confirmation without clicking buscar', async t => {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const geocodeCalls = [];
+
+  dom.window.fetch = async (url, options) => {
+    const u = String(url);
+    if (u === '/api/config/geocode' && options?.method === 'POST') {
+      const reqBody = JSON.parse(options.body);
+      geocodeCalls.push(reqBody);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          latitude: -22.9056,
+          longitude: -47.0608,
+          city: 'Campinas',
+          state: 'SP',
+          country: 'BR',
+        }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => structuredClone({ ...cfg, location: { city: '', state: '', country: '' } }),
+    };
+  };
+
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 25));
+  const doc = dom.window.document;
+  const cityInput = doc.getElementById('setting-city');
+  const stateInput = doc.getElementById('setting-state');
+
+  cityInput.value = 'Campinas';
+  cityInput.dispatchEvent(new dom.window.Event('input'));
+  stateInput.value = 'sp';
+  stateInput.dispatchEvent(new dom.window.Event('input'));
+  stateInput.dispatchEvent(new dom.window.Event('blur'));
+
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.equal(geocodeCalls.length >= 1, true);
+  assert.deepEqual(geocodeCalls.at(-1), { city: 'Campinas', state: 'sp' });
+  assert.equal(doc.getElementById('setting-latitude')?.value, '-22.9056');
+  assert.equal(doc.getElementById('setting-longitude')?.value, '-47.0608');
+  assert.equal(doc.getElementById('setting-country')?.value, 'BR');
+  assert.equal(doc.getElementById('setting-location-confirmed')?.checked, true);
+  assert.match(doc.getElementById('geocode-feedback')?.textContent || '', /Campinas/i);
+});
+
+test('HUD projection cards clip rounded corners with overflow hidden and settings panel uses cyan-orange dual glow underneath', () => {
+  const styleCss = readFileSync(new URL('../frontend/src/style.css', import.meta.url), 'utf8');
+  const settingsCss = readFileSync(new URL('../frontend/src/settings.css', import.meta.url), 'utf8');
+
+  const dualBorderMatch = styleCss.match(/\.hud-clock-card,\s*\.hud-weather-card,\s*\.hud-sports-card,\s*\.hud-celestial-card,\s*\.hud-conatus-card,\s*\.hud-word-card\s*\{([^}]*)\}/);
+  assert.ok(dualBorderMatch, 'HUD dual-border rule missing in style.css');
+  assert.doesNotMatch(dualBorderMatch[1], /overflow\s*:\s*visible/i, 'HUD cards must never override overflow:hidden');
+  assert.match(dualBorderMatch[1], /overflow\s*:\s*hidden/i, 'HUD cards must enforce overflow:hidden so corners stay cleanly rounded');
+
+  const haloRuleMatch = styleCss.match(/\.hud-clock-card::before,[\s\S]*?\.hud-word-card::before\s*\{([^}]*)\}/);
+  assert.ok(haloRuleMatch, 'HUD dual-gradient ::before rule missing in style.css');
+  assert.doesNotMatch(haloRuleMatch[1], /inset\s*:\s*-/i, 'HUD card ::before must not bleed outside rounded border with negative inset');
+  assert.match(haloRuleMatch[1], /0,\s*240,\s*255/, 'Sentiment & HUD cards ::before must carry cyan gradient');
+  assert.match(haloRuleMatch[1], /245,\s*158,\s*11/, 'Sentiment & HUD cards ::before must carry orange/amber gradient');
+
+  const wordCardMatches = [...styleCss.matchAll(/\.hud-word-card\s*\{([^}]*)\}/g)];
+  assert.ok(wordCardMatches.length >= 2, '.hud-word-card base rule missing');
+  assert.ok(
+    wordCardMatches.some((m) => /0,\s*240,\s*255/.test(m[1]) && /245,\s*158,\s*11/.test(m[1])),
+    '.hud-word-card must carry dual cyan + orange/amber glow'
+  );
+
+  const conatusMatches = [...styleCss.matchAll(/\.hud-conatus-card\s*\{([^}]*)\}/g)];
+  assert.ok(conatusMatches.length >= 3, '.hud-conatus-card base rule missing');
+  assert.ok(
+    conatusMatches.some((m) => m[1].includes('--conatus-glow') && /245,\s*158,\s*11/.test(m[1])),
+    'Conatus must retain its emotion-dependent glow and amber highlight' 
+  );
+
+  const mayaThemeCss = readFileSync(new URL('../frontend/src/persona-theme.css', import.meta.url), 'utf8');
+  assert.match(mayaThemeCss, /html\[data-persona="maya"\]\s+\.hud-word-card/, 'Maya theme must style .hud-word-card dual glow');
+  assert.match(mayaThemeCss, /html\[data-persona="maya"\]\s+\.hud-conatus-card/, 'Maya theme must style .hud-conatus-card dual glow');
+
+  const overlayMatch = settingsCss.match(/\.settings-drawer-overlay\s*\{([^}]*)\}/);
+  assert.ok(overlayMatch, '.settings-drawer-overlay rule missing');
+  assert.match(overlayMatch[1], /0,\s*240,\s*255/, '.settings-drawer-overlay must carry cyan ambient glow underneath panel');
+  assert.match(overlayMatch[1], /245,\s*158,\s*11|255,\s*215,\s*0/, '.settings-drawer-overlay must carry orange/amber ambient glow underneath panel');
+
+  const modalMatch = settingsCss.match(/\.settings-modal\s*\{([^}]*)\}/);
+  assert.ok(modalMatch, '.settings-modal rule missing');
+  assert.match(modalMatch[1], /0,\s*240,\s*255/, '.settings-modal must carry cyan outer/edge dual glow');
+});
+
+test('guided highlight on voice-section-maya activates Maya voice subtab automatically', async t => {
+  const { window, doc } = await setup(t);
+  window.dispatchEvent(new window.CustomEvent('elo:open-settings', {
+    detail: { tab: 'voice', highlight: 'voice-section-maya', reason: 'Escolha a voz da Maya aqui' },
+  }));
+  await new Promise(resolve => setTimeout(resolve, 90));
+
+  assert.equal(doc.getElementById('tab-panel-voice').classList.contains('is-active'), true);
+  assert.equal(doc.getElementById('voice-tab-btn-maya').classList.contains('is-active'), true);
+  assert.equal(doc.getElementById('voice-tab-btn-elo').classList.contains('is-active'), false);
+  const mayaSection = doc.getElementById('voice-section-maya');
+  assert.ok(mayaSection.classList.contains('elo-field-highlight'), 'voice-section-maya should be highlighted');
+});
+
+test('settings reports live open, tab change and close state to /api/ui/state', async t => {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const uiStates = [];
+  dom.window.fetch = async (url, options) => {
+    if (String(url).includes('/api/ui/state') && options?.method === 'POST') {
+      uiStates.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ ok: true }) };
+    }
+    if (options?.method === 'POST') {
+      return { ok: true, json: async () => ({ ok: true, config: cfg }) };
+    }
+    return { ok: true, json: async () => structuredClone(cfg) };
+  };
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 30));
+
+  dom.window.dispatchEvent(new dom.window.CustomEvent('elo:open-settings', {
+    detail: { tab: 'voice', highlight: 'voice-section-elo', reason: 'Abrir voz' },
+  }));
+  await new Promise(resolve => setTimeout(resolve, 80));
+
+  assert.ok(uiStates.some(s => s.settings_open === true && s.active_tab === 'voice'));
+
+  dom.window.document.getElementById('settings-close-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const last = uiStates[uiStates.length - 1];
+  assert.equal(last.settings_open, false);
+});
+
+test('guided elo:open-settings does not wipe unsaved edits when panel is already open', async t => {
+  const { window, doc } = await setup(t);
+  doc.getElementById('settings-button').click();
+  await new Promise(resolve => setTimeout(resolve, 60));
+
+  const nameInput = doc.getElementById('setting-user-name');
+  nameInput.value = 'Dani Editando Nao Salvo';
+
+  window.dispatchEvent(new window.CustomEvent('elo:open-settings', {
+    detail: { tab: 'voice', highlight: 'voice-section-elo', reason: 'Abrir voz sem perder edição' },
+  }));
+  await new Promise(resolve => setTimeout(resolve, 60));
+
+  assert.equal(doc.getElementById('tab-panel-voice').classList.contains('is-active'), true);
+  assert.equal(nameInput.value, 'Dani Editando Nao Salvo');
+});
+
+test('first-time API key save and key testing display live holographic connection HUD and animated button state', async t => {
+  const settingsCss = readFileSync(new URL('../frontend/src/settings.css', import.meta.url), 'utf8');
+  assert.match(html, /id="api-key-connection-hud"/, 'HTML must include #api-key-connection-hud');
+  assert.match(html, /id="api-key-conn-title"/, 'HTML must include #api-key-conn-title');
+  assert.match(html, /id="api-key-conn-detail"/, 'HTML must include #api-key-conn-detail');
+  assert.match(html, /data-step="vault"/, 'HTML must include vault step pill');
+  assert.match(html, /data-step="auth"/, 'HTML must include auth step pill');
+  assert.match(html, /data-step="quota"/, 'HTML must include quota step pill');
+  assert.match(settingsCss, /\.api-key-connection-hud\s*\{/, 'CSS must style .api-key-connection-hud');
+  assert.match(settingsCss, /\.api-key-conn-spinner\s*\{/, 'CSS must style .api-key-conn-spinner');
+  assert.match(settingsCss, /\.settings-btn-save\.is-connecting\s*\{/, 'CSS must style .settings-btn-save.is-connecting');
+
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+
+  const liveCfg = structuredClone({
+    ...cfg,
+    has_api_key: false,
+    api_key_bank: { total: 0, available: 0, active_id: null, keys: [] },
+  });
+
+  let releaseProbe = null;
+  const probeInFlight = new Promise(resolve => { releaseProbe = resolve; });
+  let sawConnectingDuringProbe = false;
+  let sawSaveBtnConnecting = false;
+  let sawActiveStepDuringProbe = false;
+
+  dom.window.fetch = async (url, options) => {
+    const u = String(url);
+    if (u === '/api/config' && options?.method === 'POST') {
+      const body = JSON.parse(options.body);
+      liveCfg.user_name = body.user_name;
+      liveCfg.has_api_key = true;
+      liveCfg.api_key_masked = 'AIza••••9999';
+      liveCfg.api_key_bank = {
+        total: 1,
+        available: 1,
+        active_id: 'k-new',
+        keys: [{ id: 'k-new', label: 'Principal', masked: 'AIza••••9999', active: true, status: 'untested' }],
+      };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, config: liveCfg }),
+        text: async () => JSON.stringify({ ok: true, config: liveCfg }),
+      };
+    }
+    if (u === '/api/config/keys/test' || u === '/api/config/test-key') {
+      const doc = dom.window.document;
+      const hud = doc.getElementById('api-key-connection-hud');
+      const saveBtn = doc.getElementById('settings-save-btn');
+      sawConnectingDuringProbe = Boolean(hud && hud.classList.contains('is-active') && hud.classList.contains('is-connecting'));
+      sawSaveBtnConnecting = Boolean(saveBtn && saveBtn.classList.contains('is-connecting'));
+      sawActiveStepDuringProbe = Boolean(hud?.querySelector('.api-key-step.is-active, .api-key-step.is-done'));
+      await probeInFlight;
+      liveCfg.api_key_bank.keys[0].status = 'available';
+      const payload = {
+        ok: true,
+        message: 'Conexão e cota da chave API validadas com sucesso no Google Gemini (via gemini-3.8-live).',
+        config: structuredClone(liveCfg),
+      };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => payload,
+        text: async () => JSON.stringify(payload),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => structuredClone(liveCfg),
+      text: async () => JSON.stringify(structuredClone(liveCfg)),
+    };
+  };
+
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 25));
+
+  const doc = dom.window.document;
+  doc.getElementById('settings-drawer').classList.remove('is-closed');
+  doc.getElementById('setting-user-name').value = 'Dani';
+  doc.getElementById('setting-api-key').value = 'AIzaSyFirstTimeKey9999';
+  doc.getElementById('settings-save-btn').click();
+
+  await new Promise(resolve => setTimeout(resolve, 35));
+  assert.equal(sawConnectingDuringProbe, true, '#api-key-connection-hud should be active and in connecting state while probing');
+  assert.equal(sawSaveBtnConnecting, true, '#settings-save-btn should show .is-connecting while probing key');
+  assert.equal(sawActiveStepDuringProbe, true, 'connection steps should show active/done progress while probing');
+
+  releaseProbe();
+  await new Promise(resolve => setTimeout(resolve, 50));
+
+  const hud = doc.getElementById('api-key-connection-hud');
+  assert.equal(hud.classList.contains('is-success'), true, '#api-key-connection-hud should transition to .is-success after key validation');
+  assert.equal(hud.querySelectorAll('.api-key-step.is-done').length, 3, 'all 3 handshake steps should mark as done on success');
+});

@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-persona="elo">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laboratório de Luz & Distorção Vocal • Elo & Maya</title>
+  <style>
+    :root {
+      --accent: #ffc64f;
+      --accent-rgb: 255, 198, 79;
+      --secondary: #22e6ff;
+      --secondary-rgb: 34, 230, 255;
+      --bg-deep: #05070e;
+      --panel-bg: rgba(12, 16, 28, 0.78);
+      --border: rgba(255, 198, 79, 0.24);
+      --text-main: #f8fafc;
+      --text-soft: rgba(226, 232, 240, 0.74);
+    }
+
+    html[data-persona="maya"] {
+      --accent: #ff80c2;
+      --accent-rgb: 255, 128, 194;
+      --secondary: #c084fc;
+      --secondary-rgb: 192, 132, 252;
+      --bg-deep: #0b050d;
+      --panel-bg: rgba(24, 11, 27, 0.78);
+      --border: rgba(255, 128, 194, 0.28);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      background:
+        radial-gradient(ellipse 80% 55% at 50% 0%, rgba(var(--accent-rgb), 0.11), transparent 62%),
+        radial-gradient(ellipse 60% 45% at 85% 95%, rgba(var(--secondary-rgb), 0.08), transparent 60%),
+        var(--bg-deep);
+      color: var(--text-main);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .studio-shell {
+      width: 100%;
+      max-width: 1640px;
+      margin: 0 auto;
+      padding: 18px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .studio-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 18px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), 0 0 24px rgba(var(--accent-rgb), 0.08);
+    }
+
+    .brand-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .brand-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .brand-title {
+      font-size: clamp(17px, 2vw, 22px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .brand-sub {
+      font-size: 12.5px;
+      color: var(--text-soft);
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ctrl-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      max-width: 100%;
+    }
+
+    .ctrl-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-soft);
+      padding: 7px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .ctrl-btn.is-active {
+      background: rgba(var(--accent-rgb), 0.18);
+      border-color: rgba(var(--accent-rgb), 0.52);
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.22);
+    }
+
+    .ctrl-btn.is-elo.is-active {
+      background: rgba(255, 198, 79, 0.2);
+      border-color: rgba(255, 198, 79, 0.65);
+      color: #ffefc4;
+    }
+
+    .ctrl-btn.is-maya.is-active {
+      background: rgba(255, 128, 194, 0.22);
+      border-color: rgba(255, 128, 194, 0.68);
+      color: #ffe3f2;
+    }
+
+    .ctrl-btn.is-mic-live {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: rgba(74, 222, 128, 0.65);
+      color: #dcfce7;
+      animation: micPulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.35); }
+      50% { box-shadow: 0 0 18px 2px rgba(74, 222, 128, 0.45); }
+    }
+
+    .slider-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 11px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      font-size: 12px;
+      color: var(--text-soft);
+    }
+
+    .slider-pill input[type="range"] {
+      width: 78px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .meter-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 9px 16px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 13px;
+      font-size: 12px;
+      color: var(--text-soft);
+    }
+
+    .speech-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .mini-vu {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 16px;
+      padding: 0 4px;
+    }
+
+    .mini-vu span {
+      width: 3px;
+      height: 4px;
+      border-radius: 3px;
+      background: var(--accent);
+      transition: height 60ms linear;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .cards-grid.has-baseline {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cards-grid.is-focus {
+      grid-template-columns: 1fr;
+    }
+
+    .effect-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: rgba(7, 10, 18, 0.9);
+      border: 1px solid rgba(var(--accent-rgb), 0.22);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .effect-card:hover {
+      border-color: rgba(var(--accent-rgb), 0.52);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65), 0 0 26px rgba(var(--accent-rgb), 0.14);
+    }
+
+    .effect-card.is-hidden {
+      display: none;
+    }
+
+    .effect-card.is-baseline {
+      border-color: rgba(148, 163, 184, 0.3);
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3.55;
+      background: #03050a;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .cards-grid.is-focus .stage-wrap {
+      aspect-ratio: 16 / 9;
+      max-height: 70vh;
+    }
+
+    .stage-wrap canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .stage-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 4;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(6, 9, 18, 0.72);
+      border: 1px solid rgba(var(--accent-rgb), 0.42);
+      color: var(--accent);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    .effect-card.is-baseline .stage-badge {
+      border-color: rgba(148, 163, 184, 0.45);
+      color: #cbd5e1;
+    }
+
+    .focus-pill {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 4;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(6, 9, 18, 0.72);
+      color: #e2e8f0;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s ease;
+    }
+
+    .focus-pill:hover {
+      border-color: rgba(var(--accent-rgb), 0.7);
+      color: #ffffff;
+      background: rgba(var(--accent-rgb), 0.22);
+    }
+
+    .card-body {
+      padding: 15px 17px 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      background: linear-gradient(180deg, rgba(14, 18, 30, 0.85), rgba(8, 11, 20, 0.96));
+      flex: 1;
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 15.5px;
+      font-weight: 750;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+    }
+
+    .card-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: rgba(var(--accent-rgb), 0.14);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .card-desc {
+      font-size: 12.8px;
+      line-height: 1.5;
+      color: var(--text-soft);
+    }
+
+    .card-points {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .card-points span {
+      font-size: 11px;
+      color: rgba(226, 232, 240, 0.86);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .focus-tabs {
+      display: none;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .focus-tabs.is-visible {
+      display: flex;
+    }
+
+    @media (max-width: 1160px) {
+      .cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .studio-shell {
+        padding: 10px 10px 22px;
+        gap: 12px;
+      }
+      .studio-header {
+        padding: 12px;
+      }
+      .cards-grid,
+      .cards-grid.has-baseline {
+        grid-template-columns: 1fr;
+      }
+      .stage-wrap {
+        aspect-ratio: 4 / 3.8;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-shell">
+    <header class="studio-header">
+      <div class="brand-block">
+        <span class="brand-kicker">Rodada 2 • Sem Raios nem Gráficos por Cima</span>
+        <h1 class="brand-title">Luz Vocal Pura + Distorção Fluida + Zoom Cósmico</h1>
+        <p class="brand-sub">Somente a luz natural da boca + distorção refinada direto nas partículas + o zoom pulsante tecnológico no fundo.</p>
+      </div>
+
+      <div class="controls-bar">
+        <div class="ctrl-group" role="group" aria-label="Persona">
+          <button class="ctrl-btn is-elo is-active" id="btn-elo" type="button">☀️ Elo</button>
+          <button class="ctrl-btn is-maya" id="btn-maya" type="button">🌸 Maya</button>
+        </div>
+
+        <div class="ctrl-group" role="group" aria-label="Modo de Fala">
+          <button class="ctrl-btn is-active" id="btn-sim-talk" type="button">🗣️ Fala Simulada</button>
+          <button class="ctrl-btn" id="btn-silence" type="button">🌙 Silêncio</button>
+          <button class="ctrl-btn" id="btn-mic" type="button">🎤 Minha Voz</button>
+        </div>
+
+        <div class="ctrl-group" role="group" aria-label="Layout">
+          <button class="ctrl-btn is-active" id="btn-grid" type="button">⊞ Lado a Lado</button>
+          <button class="ctrl-btn" id="btn-baseline" type="button">👁️ Comparar Atual</button>
+        </div>
+
+        <label class="slider-pill" title="Força da distorção e pulsação da luz vocal">
+          <span>Distorção</span>
+          <input id="intensity-slider" type="range" min="0.45" max="1.6" step="0.05" value="1.05" />
+          <strong id="intensity-val">105%</strong>
+        </label>
+
+        <label class="slider-pill" title="Força das saltadas/zoom do fundo cósmico ao falar">
+          <span>Zoom Fundo</span>
+          <input id="bgzoom-slider" type="range" min="0" max="2.2" step="0.1" value="1.2" />
+          <strong id="bgzoom-val">120%</strong>
+        </label>
+      </div>
+    </header>
+
+    <div class="meter-strip">
+      <div class="speech-status">
+        <span class="live-dot" id="live-dot"></span>
+        <span id="speech-status-text">Simulando fala natural com sílabas, pausas e ênfases</span>
+        <div class="mini-vu" id="mini-vu" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+      <div>Todos os 3 modelos são <strong>100% luz natural + distorção nas partículas</strong> (sem linhas, sem anéis, sem barras) + <strong>zoom reativo no fundo</strong>.</div>
+    </div>
+
+    <div class="focus-tabs" id="focus-tabs">
+      <button class="ctrl-btn is-active" data-focus="1" type="button">A · Ondulação Fluida</button>
+      <button class="ctrl-btn" data-focus="2" type="button">B · Lente Gravitacional</button>
+      <button class="ctrl-btn" data-focus="3" type="button">C · Respiração Elástica</button>
+      <button class="ctrl-btn" data-focus="0" type="button">Referência · Atual</button>
+      <button class="ctrl-btn" id="btn-back-grid" type="button">← Voltar aos 3</button>
+    </div>
+
+    <main class="cards-grid" id="cards-grid">
+      <!-- VARIAÇÃO A -->
+      <article class="effect-card" data-effect="1">
+        <div class="stage-wrap" data-click-focus="1">
+          <span class="stage-badge">Modelo A • Direto da Lâmina</span>
+          <button class="focus-pill" type="button" data-focus-btn="1">Ampliar ⤢</button>
+          <canvas id="canvas-1"></canvas>
+        </div>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">Ondulação Fluida Pura</h2>
+            <span class="card-tag">Onda nas Partículas</span>
+          </div>
+          <p class="card-desc">
+            A mesma distorção fluida da Lâmina Harmônica — sem nenhum raio por cima. A luz central natural pisca suavemente enquanto as próprias partículas da região vocal ondulam como água luminosa.
+          </p>
+          <div class="card-points">
+            <span>Zero desenhos extras</span>
+            <span>Luz central suave</span>
+            <span>Zoom reativo no fundo</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- VARIAÇÃO B -->
+      <article class="effect-card" data-effect="2">
+        <div class="stage-wrap" data-click-focus="2">
+          <span class="stage-badge">Modelo B • Cinema / Sci-Fi</span>
+          <button class="focus-pill" type="button" data-focus-btn="2">Ampliar ⤢</button>
+          <canvas id="canvas-2"></canvas>
+        </div>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">Lente Gravitacional de Voz</h2>
+            <span class="card-tag">Refração Cristalina</span>
+          </div>
+          <p class="card-desc">
+            Cada sílaba pulsa a luz central e dispara uma onda invisível de compressão de ar: as partículas se afastam, brilham nas cristas e ganham um micro-reflexo ciano/violeta só na borda da distorção.
+          </p>
+          <div class="card-points">
+            <span>Ar quente + foco nítido</span>
+            <span>Brilho prismático na crista</span>
+            <span>Zoom reativo no fundo</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- VARIAÇÃO C -->
+      <article class="effect-card" data-effect="3">
+        <div class="stage-wrap" data-click-focus="3">
+          <span class="stage-badge">Modelo C • Mais Orgânico</span>
+          <button class="focus-pill" type="button" data-focus-btn="3">Ampliar ⤢</button>
+          <canvas id="canvas-3"></canvas>
+        </div>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">Respiração Elástica de Luz</h2>
+            <span class="card-tag">Núcleo Vivo</span>
+          </div>
+          <p class="card-desc">
+            A luz central da boca se estica e contrai suavemente no formato das vogais (elipse viva de luz pura), puxando e soltando as partículas vizinhas com elasticidade orgânica + leve respiro de brilho.
+          </p>
+          <div class="card-points">
+            <span>Luz abre/fecha com vogais</span>
+            <span>Distorção elástica suave</span>
+            <span>Zoom reativo no fundo</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- REFERÊNCIA ATUAL -->
+      <article class="effect-card is-baseline is-hidden" data-effect="0" id="card-baseline">
+        <div class="stage-wrap" data-click-focus="0">
+          <span class="stage-badge">Referência • Atual</span>
+          <button class="focus-pill" type="button" data-focus-btn="0">Ampliar ⤢</button>
+          <canvas id="canvas-0"></canvas>
+        </div>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">Efeito Atual (Baseline)</h2>
+            <span class="card-tag" style="background:rgba(148,163,184,0.16);color:#cbd5e1;">Sem Zoom no Fundo</span>
+          </div>
+          <p class="card-desc">
+            Recriação do efeito atual de produção (clarão circular fixo + ondulação radial padrão, sem as saltadas de zoom no fundo) para você comparar o ganho de presença lado a lado.
+          </p>
+          <div class="card-points">
+            <span>Clarão central forte</span>
+            <span>Fundo estático</span>
+          </div>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      let persona = 'elo';
+      let speechMode = 'sim';
+      let showBaseline = false;
+      let focusEffect = null;
+      let intensity = 1.05;
+      let bgZoomGain = 1.2;
+
+      let micStream = null;
+      let micCtx = null;
+      let micAnalyser = null;
+      let micData = null;
+
+      const assets = {
+        elo: { bustImg: null, bgImg: null, particles: null, aspect: 1.25 },
+        maya: { bustImg: null, bgImg: null, particles: null, aspect: 1.25 },
+      };
+
+      const PALETTES = {
+        elo: {
+          primary: [255, 206, 76],
+          warm: [255, 148, 22],
+          hot: [255, 248, 214],
+          accent: [42, 238, 255],
+        },
+        maya: {
+          primary: [255, 122, 198],
+          warm: [244, 52, 152],
+          hot: [255, 236, 248],
+          accent: [192, 132, 252],
+        },
+      };
+
+      const VOCAL_UV_X = 0.5;
+      const VOCAL_UV_Y = 0.5 - 4.4 / 54;
+      const CHEST_UV_X = 0.5;
+      const CHEST_UV_Y = 0.5 + 22.2 / 54;
+
+      function rgba(rgb, a) {
+        return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+      }
+
+      // Amostra ~5.400 partículas reais do busto para que a distorção nas partículas fique bem rica e fluida
+      function sampleBustParticles(img, who, count = 5400) {
+        const off = document.createElement('canvas');
+        const maxW = 360;
+        const scale = Math.min(1, maxW / img.width);
+        const w = Math.max(64, Math.round(img.width * scale));
+        const h = Math.max(64, Math.round(img.height * scale));
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d', { willReadFrequently: true });
+        octx.drawImage(img, 0, 0, w, h);
+        const pixels = octx.getImageData(0, 0, w, h).data;
+
+        const candidates = [];
+        const cumulative = [];
+        let total = 0;
+
+        for (let i = 0; i < w * h; i++) {
+          const r = pixels[i * 4];
+          const g = pixels[i * 4 + 1];
+          const a = pixels[i * 4 + 3];
+          if (r < 42 || g < 10 || a < 128) continue;
+          const weight = who === 'maya'
+            ? Math.pow((r * 0.22 + g * 0.78) / 255, 2.2)
+            : Math.pow((r + g) / 510, 1.65);
+          total += weight;
+          candidates.push(i);
+          cumulative.push(total);
+        }
+
+        const out = new Array(count);
+        for (let i = 0; i < count; i++) {
+          const q = ((i * 0.618033988749895) % 1) * total;
+          let lo = 0, hi = cumulative.length - 1;
+          while (lo < hi) {
+            const mid = (lo + hi) >>> 1;
+            if (cumulative[mid] < q) lo = mid + 1;
+            else hi = mid;
+          }
+          const pIdx = candidates[lo];
+          const px = pIdx % w;
+          const py = (pIdx - px) / w;
+          const ux = (px + 0.5) / w;
+          const uy = (py + 0.5) / h;
+
+          const gNorm = pixels[pIdx * 4 + 1] / 255;
+          const bNorm = pixels[pIdx * 4 + 2] / 255;
+
+          const dxV = (ux - VOCAL_UV_X) * (w / h);
+          const dyV = uy - VOCAL_UV_Y;
+          const distVocal = Math.hypot(dxV, dyV);
+
+          // Mantém as partículas do centro vivas, apenas domando levemente o estourado fixo da imagem base
+          const softCoreMask = Math.min(1, 0.42 + (distVocal / 0.095) * 0.58);
+
+          let cr, cg, cb;
+          if (who === 'maya') {
+            cr = 255;
+            cg = Math.round(45 + 155 * gNorm);
+            cb = Math.round(145 + 100 * bNorm);
+          } else {
+            cr = 255;
+            cg = Math.round(135 + 105 * gNorm);
+            cb = Math.round(18 + 95 * bNorm);
+          }
+
+          out[i] = {
+            ux,
+            uy,
+            dxV,
+            dyV,
+            distVocal,
+            softCoreMask,
+            phase: (i * 1.3791) % (Math.PI * 2),
+            size: 0.95 + ((i * 0.7548) % 1) * 1.15,
+            r: cr,
+            g: cg,
+            b: cb,
+            baseAlpha: 0.44 + 0.52 * Math.min(1, (gNorm + bNorm) * 0.72),
+          };
+        }
+        return { list: out, aspect: w / h };
+      }
+
+      function loadImage(src) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      }
+
+      async function preloadAssets() {
+        const [eloBust, mayaBust, eloBg, mayaBg] = await Promise.all([
+          loadImage('public/elo-bust-reference.png'),
+          loadImage('public/maya-bust-reference.png'),
+          loadImage('public/elo-waves-bg.png'),
+          loadImage('public/maya-waves-bg.png'),
+        ]);
+        if (eloBust) {
+          assets.elo.bustImg = eloBust;
+          const sampled = sampleBustParticles(eloBust, 'elo', 5400);
+          assets.elo.particles = sampled.list;
+          assets.elo.aspect = sampled.aspect;
+        }
+        if (mayaBust) {
+          assets.maya.bustImg = mayaBust;
+          const sampled = sampleBustParticles(mayaBust, 'maya', 5400);
+          assets.maya.particles = sampled.list;
+          assets.maya.aspect = sampled.aspect;
+        }
+        assets.elo.bgImg = eloBg;
+        assets.maya.bgImg = mayaBg;
+      }
+
+      const audioState = {
+        level: 0,
+        bass: 0,
+        mid: 0,
+        treble: 0,
+        kick: 0, // envelope rápido para as "saltadas" tecnológicas do fundo + flashes da luz
+        prevLevel: 0,
+        bands: new Float32Array(7),
+      };
+
+      // Ondas de choque invisíveis para o Modelo B (Lente Gravitacional)
+      const shockWaves = [];
+      let lastShockAt = 0;
+
+      function updateSpeechAudio(t, dt) {
+        let targetLevel = 0;
+        let targetBass = 0;
+        let targetMid = 0;
+        let targetTreble = 0;
+
+        if (speechMode === 'mic' && micAnalyser && micData) {
+          micAnalyser.getByteFrequencyData(micData);
+          const n = micData.length;
+          let b = 0, m = 0, tr = 0;
+          for (let i = 1; i < 8; i++) b += micData[i];
+          for (let i = 8; i < 28; i++) m += micData[i];
+          for (let i = 28; i < Math.min(64, n); i++) tr += micData[i];
+          targetBass = Math.min(1, (b / (7 * 255)) * 2.1);
+          targetMid = Math.min(1, (m / (20 * 255)) * 2.4);
+          targetTreble = Math.min(1, (tr / (36 * 255)) * 2.8);
+          targetLevel = Math.min(1, targetBass * 0.45 + targetMid * 0.45 + targetTreble * 0.35);
+          for (let k = 0; k < 7; k++) {
+            const v = Math.min(1, (micData[2 + k * 6] / 255) * 1.9);
+            audioState.bands[k] += (v - audioState.bands[k]) * (1 - Math.exp(-dt * 20));
+          }
+        } else if (speechMode === 'sim') {
+          // Fala natural com sílabas bem marcadas para dar aquelas leves saltadas gostosas no fundo e na luz
+          const cycle = t % 6.4;
+          const gate =
+            (cycle > 0.12 && cycle < 2.2) ||
+            (cycle > 2.55 && cycle < 4.55) ||
+            (cycle > 4.92 && cycle < 6.18)
+              ? 1 : 0;
+
+          // Pulso silábico com ataques nítidos (ótimo para testar a luz piscando + distorção + saltadas do fundo!)
+          const rawSyl = Math.sin(t * 11.2) * 0.5 + Math.sin(t * 18.6 + 0.7) * 0.32 + Math.sin(t * 6.1) * 0.25;
+          const sylSharp = Math.pow(Math.max(0, rawSyl * 0.65 + 0.46), 1.35);
+          const phrase = 0.68 + 0.32 * Math.sin(t * 2.7 + 0.4);
+
+          targetLevel = gate * Math.min(1, sylSharp * phrase * 1.15);
+          targetBass = gate * Math.min(1, targetLevel * (0.85 + 0.3 * Math.sin(t * 8.2)));
+          targetMid = gate * Math.min(1, targetLevel * (0.88 + 0.28 * Math.cos(t * 14.4)));
+          targetTreble = gate * Math.min(1, targetLevel * (0.62 + 0.48 * Math.max(0, Math.sin(t * 23.0))));
+
+          for (let k = 0; k < 7; k++) {
+            const v = gate * Math.min(1, targetLevel * (0.55 + 0.45 * Math.sin(t * (9 + k * 2.2) + k)));
+            audioState.bands[k] += (v - audioState.bands[k]) * (1 - Math.exp(-dt * 22));
+          }
+        } else {
+          for (let k = 0; k < 7; k++) audioState.bands[k] *= Math.exp(-dt * 10);
+        }
+
+        const atk = targetLevel > audioState.level ? 24 : 9;
+        const blend = 1 - Math.exp(-dt * atk);
+        audioState.prevLevel = audioState.level;
+        audioState.level += (Math.min(1, targetLevel) - audioState.level) * blend;
+        audioState.bass += (Math.min(1, targetBass) - audioState.bass) * blend;
+        audioState.mid += (Math.min(1, targetMid) - audioState.mid) * blend;
+        audioState.treble += (Math.min(1, targetTreble) - audioState.treble) * blend;
+
+        // "Kick" tecnológico suave para o zoom do fundo e micro-flashes da luz central
+        const deltaUp = Math.max(0, audioState.level - audioState.prevLevel);
+        const kickTarget = Math.min(1, audioState.level * 0.72 + deltaUp * 4.5);
+        const kickRate = kickTarget > audioState.kick ? 28 : 10;
+        audioState.kick += (kickTarget - audioState.kick) * (1 - Math.exp(-dt * kickRate));
+
+        if ((deltaUp > 0.032 || audioState.level > 0.42) && (t - lastShockAt > 0.24)) {
+          lastShockAt = t;
+          shockWaves.push({
+            r: 0.018,
+            speed: 0.24 + audioState.level * 0.14,
+            amp: 0.65 + audioState.level * 0.45,
+          });
+        }
+        for (let i = shockWaves.length - 1; i >= 0; i--) {
+          const sw = shockWaves[i];
+          sw.r += sw.speed * dt;
+          sw.amp *= Math.exp(-dt * 3.1);
+          if (sw.r > 0.24 || sw.amp < 0.025) shockWaves.splice(i, 1);
+        }
+      }
+
+      function computeBustBox(w, h, aspect) {
+        const bh = h * 0.96;
+        const bw = bh * aspect;
+        const bx = (w - bw) * 0.5;
+        const by = (h - bh) * 0.52;
+        return { bx, by, bw, bh };
+      }
+
+      function renderCard(ctx, w, h, t, effectId) {
+        const pal = PALETTES[persona];
+        const asset = assets[persona];
+        const lvl = Math.min(1.35, audioState.level * intensity);
+        const kick = Math.min(1.4, audioState.kick * intensity);
+        const bass = Math.min(1.35, audioState.bass * intensity);
+        const mid = Math.min(1.35, audioState.mid * intensity);
+        const treble = Math.min(1.35, audioState.treble * intensity);
+
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = persona === 'maya' ? '#08040b' : '#03050a';
+        ctx.fillRect(0, 0, w, h);
+
+        // ── 1. FUNDO CÓSMICO COM ZOOM PULSANTE TECNOLÓGICO (que o Dani curtiu!) ──
+        if (asset.bgImg) {
+          ctx.save();
+          // Baseline (0) mantém o fundo sem zoom reativo para mostrar a diferença;
+          // Modelos A, B, C aplicam as leves saltadas de zoom + respiro de luminosidade no ritmo da fala!
+          const zoomPulse = effectId === 0
+            ? 0
+            : (audioState.level * 0.022 + audioState.kick * 0.026) * bgZoomGain;
+          const bgScale = Math.max(w / asset.bgImg.width, h / asset.bgImg.height) * (1.03 + zoomPulse);
+          const bgW = asset.bgImg.width * bgScale;
+          const bgH = asset.bgImg.height * bgScale;
+          // Micro-deslocamento vertical sutil na saltada para sensação de profundidade 3D
+          const bgLiftY = effectId === 0 ? 0 : -audioState.kick * 3.5 * bgZoomGain;
+          ctx.globalAlpha = effectId === 0
+            ? 0.44
+            : Math.min(0.85, 0.45 + audioState.level * 0.16 + audioState.kick * 0.10 * bgZoomGain);
+          ctx.drawImage(asset.bgImg, (w - bgW) * 0.5, (h - bgH) * 0.5 + bgLiftY, bgW, bgH);
+
+          const vig = ctx.createRadialGradient(w * 0.5, h * 0.44, h * 0.14, w * 0.5, h * 0.5, Math.max(w, h) * 0.68);
+          vig.addColorStop(0, 'rgba(0,0,0,0.06)');
+          vig.addColorStop(0.66, 'rgba(3,5,10,0.46)');
+          vig.addColorStop(1, 'rgba(3,5,10,0.88)');
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
+        }
+
+        const box = computeBustBox(w, h, asset.aspect || 1.25);
+        const vx = box.bx + VOCAL_UV_X * box.bw;
+        const vy = box.by + VOCAL_UV_Y * box.bh;
+        const cx = box.bx + CHEST_UV_X * box.bw;
+        const cy = box.by + CHEST_UV_Y * box.bh;
+
+        // ── 2. LUZ NATURAL DE FUNDO DA BOCA (ATRÁS DAS PARTÍCULAS — PISCANDO COM A VOZ) ──
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+
+        const idleBreath = 0.72 + 0.28 * Math.sin(t * 2.1);
+
+        if (effectId === 0) {
+          // Atual: bola central mais forte/estourada
+          const rCur = box.bh * (0.088 + lvl * 0.052);
+          const g0 = ctx.createRadialGradient(vx, vy, 1, vx, vy, rCur);
+          g0.addColorStop(0, `rgba(255,255,255,${Math.min(1, 0.78 + lvl * 0.22).toFixed(3)})`);
+          g0.addColorStop(0.28, rgba(pal.hot, 0.68 + lvl * 0.22));
+          g0.addColorStop(0.6, rgba(pal.primary, 0.32 + lvl * 0.2));
+          g0.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g0;
+          ctx.beginPath();
+          ctx.arc(vx, vy, rCur, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (effectId === 1) {
+          // MODELO A (Ondulação Fluida Pura): luz central natural + halo horizontal macio acompanhando a ondulação
+          const pulseA = 0.26 * idleBreath + kick * 0.62;
+          const rA = box.bh * (0.056 + kick * 0.044);
+          // Halo horizontal sutil que dá o "brilho atrás da distorção"
+          ctx.save();
+          ctx.translate(vx, vy);
+          ctx.scale(1.42 + lvl * 0.22, 0.84 + lvl * 0.12);
+          const gOuter = ctx.createRadialGradient(0, 0, 1, 0, 0, rA * 1.45);
+          gOuter.addColorStop(0, rgba(pal.hot, Math.min(0.88, 0.34 + pulseA * 0.58)));
+          gOuter.addColorStop(0.32, rgba(pal.primary, Math.min(0.68, 0.22 + pulseA * 0.44)));
+          gOuter.addColorStop(0.68, rgba(pal.warm, 0.08 + lvl * 0.16));
+          gOuter.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = gOuter;
+          ctx.beginPath();
+          ctx.arc(0, 0, rA * 1.45, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (effectId === 2) {
+          // MODELO B (Lente Gravitacional): núcleo luminoso cristalino com piscada rápida nas sílabas + micro-aura ciano/violeta
+          const flashB = 0.22 * idleBreath + kick * 0.72;
+          const rB = box.bh * (0.052 + kick * 0.046);
+          const gB = ctx.createRadialGradient(vx, vy, 0.5, vx, vy, rB * 1.5);
+          gB.addColorStop(0, rgba(pal.hot, Math.min(0.95, 0.42 + flashB * 0.55)));
+          gB.addColorStop(0.26, rgba(pal.primary, Math.min(0.7, 0.25 + flashB * 0.44)));
+          gB.addColorStop(0.58, rgba(pal.accent, 0.04 + treble * 0.18));
+          gB.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = gB;
+          ctx.beginPath();
+          ctx.arc(vx, vy, rB * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (effectId === 3) {
+          // MODELO C (Respiração Elástica de Luz): a luz central da boca abre/estica nas vogais e contrai no silêncio
+          const stretchX = 1.0 + mid * 0.58 + bass * 0.18;
+          const stretchY = 0.88 + bass * 0.46 - treble * 0.10;
+          const rC = box.bh * (0.050 + kick * 0.036);
+          ctx.save();
+          ctx.translate(vx, vy);
+          ctx.scale(stretchX, Math.max(0.62, stretchY));
+          const gC = ctx.createRadialGradient(0, 0, 0.5, 0, 0, rC * 1.48);
+          gC.addColorStop(0, rgba(pal.hot, Math.min(0.92, 0.38 + kick * 0.54)));
+          gC.addColorStop(0.32, rgba(pal.primary, Math.min(0.72, 0.24 + lvl * 0.46)));
+          gC.addColorStop(0.66, rgba(pal.warm, 0.09 + bass * 0.18));
+          gC.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = gC;
+          ctx.beginPath();
+          ctx.arc(0, 0, rC * 1.48, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // ── 3. PARTÍCULAS REAIS DO BUSTO COM A DISTORÇÃO VOCAL PURA ────────────
+        const particles = asset.particles;
+        if (particles) {
+          const swayX = Math.sin(t * 0.7) * box.bh * 0.0042;
+          const nodY = Math.cos(t * 0.95) * box.bh * 0.0028;
+
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            const headWeight = p.uy < 0.72 ? Math.min(1, (0.72 - p.uy) / 0.24) : 0;
+            let px = box.bx + p.ux * box.bw + swayX * headWeight;
+            let py = box.by + p.uy * box.bh + nodY * headWeight;
+
+            // Micro-respiro orgânico natural
+            px += Math.sin(t * 1.4 + p.phase) * 0.5;
+            py += Math.cos(t * 1.2 + p.phase) * 0.5;
+
+            let alpha = p.baseAlpha * (effectId === 0 ? 1.0 : p.softCoreMask);
+            let boost = 1.0;
+            let tintAccent = 0; // leve toque prismático ciano/violeta só no Modelo B
+            let pSize = p.size * (box.bh / 470);
+
+            if (effectId === 0 && lvl > 0.01 && p.distVocal < 0.13) {
+              // Atual: ondulação radial simples
+              const u = 1 - p.distVocal / 0.13;
+              const fall = u * u * (3 - 2 * u);
+              const rip = Math.sin(p.distVocal * 65 - t * 11) * fall * lvl * box.bh * 0.015;
+              px += (px - vx) * rip * 0.006;
+              py += rip * 0.55;
+              boost = 1 + fall * lvl * 0.85;
+            } else if (effectId === 1 && p.distVocal < 0.19) {
+              // MODELO A — ONDULAÇÃO FLUIDA PURA (a distorção da Lâmina Harmônica refinada, sem raios!)
+              const dxN = (px - vx) / (box.bh * 0.125);
+              const dyN = (py - vy) / (box.bh * 0.088);
+              const rEll = dxN * dxN + dyN * dyN;
+              const env = Math.exp(-rEll * 1.45);
+              if (env > 0.02 && lvl > 0.008) {
+                // Onda harmônica dupla viajando horizontalmente + micro-refração lateral
+                const wMain = Math.sin(dxN * 4.8 - t * 10.5) * 0.72 + Math.sin(dxN * 8.4 + t * 14.2) * 0.28;
+                const wVert = Math.cos(dyN * 5.2 - t * 8.4);
+                const amp = box.bh * 0.022 * lvl * env;
+                py += wMain * amp;
+                px += wVert * amp * 0.36 * Math.sign(dxN || 1);
+                // Crista da onda acende as partículas suavemente
+                const crest = Math.max(0, wMain);
+                boost = 1 + env * lvl * (0.45 + crest * 0.95);
+                pSize *= 1 + env * lvl * 0.28;
+              }
+            } else if (effectId === 2 && p.distVocal < 0.24) {
+              // MODELO B — LENTE GRAVITACIONAL / AR QUENTE (ondas de choque invisíveis dobrando as partículas)
+              const dist = Math.max(0.001, p.distVocal);
+              const nx = p.dxV / dist;
+              const ny = p.dyV / dist;
+              let dispR = 0;
+              let dispT = 0;
+              let hitGlow = 0;
+
+              for (let k = 0; k < shockWaves.length; k++) {
+                const sw = shockWaves[k];
+                const d = dist - sw.r;
+                // Banda estreita de refração passando pelas partículas
+                const band = Math.exp(-(d * d) / (0.00052));
+                if (band > 0.02) {
+                  // Empurra na crista e puxa atrás (efeito real de lente de pressão/ar!)
+                  const slope = Math.sin((d / 0.024) * Math.PI);
+                  dispR += slope * band * sw.amp * box.bh * 0.024 * intensity;
+                  dispT += Math.cos(t * 7 + dist * 32) * band * sw.amp * box.bh * 0.008 * intensity;
+                  hitGlow += band * sw.amp;
+                }
+              }
+
+              // Distorção contínua suave no miolo da luz central
+              if (dist < 0.09 && lvl > 0.01) {
+                const innerU = 1 - dist / 0.09;
+                const innerEnv = innerU * innerU;
+                dispR += Math.sin(dist * 75 - t * 13) * innerEnv * lvl * box.bh * 0.012;
+                hitGlow += innerEnv * lvl * 0.55;
+              }
+
+              px += nx * dispR - ny * dispT;
+              py += ny * dispR + nx * dispT;
+              boost = 1 + hitGlow * 1.15;
+              tintAccent = Math.min(0.65, hitGlow * 0.42);
+              pSize *= 1 + Math.min(0.55, hitGlow * 0.35);
+            } else if (effectId === 3 && p.distVocal < 0.19) {
+              // MODELO C — RESPIRAÇÃO ELÁSTICA DE LUZ (expansão elástica nas vogais + vibração fluida)
+              const dxN = (px - vx) / (box.bh * 0.118);
+              const dyN = (py - vy) / (box.bh * 0.095);
+              const r2 = dxN * dxN + dyN * dyN;
+              const env = Math.exp(-r2 * 1.55);
+              if (env > 0.02 && lvl > 0.008) {
+                // Expansão elástica horizontal/vertical sincronizada à luz central
+                const pushX = dxN * (mid * 0.024 + kick * 0.014) * env * box.bh;
+                const pushY = dyN * (bass * 0.020 + kick * 0.012) * env * box.bh;
+                // Ondulação fina superposta (micro-vibração vocal nas bordas da luz)
+                const shimmerY = Math.sin(dxN * 6.5 - t * 12.8) * treble * 0.011 * env * box.bh;
+                const shimmerX = Math.cos(dyN * 6.0 + t * 9.5) * mid * 0.007 * env * box.bh;
+                px += pushX + shimmerX;
+                py += pushY + shimmerY;
+                boost = 1 + env * (kick * 0.95 + lvl * 0.45);
+                pSize *= 1 + env * kick * 0.34;
+              }
+            }
+
+            const aFinal = Math.min(1, alpha * boost);
+            if (aFinal < 0.04) continue;
+
+            let rr = Math.min(255, p.r * boost);
+            let gg = Math.min(255, p.g * boost);
+            let bb = Math.min(255, p.b * boost);
+            if (tintAccent > 0.01) {
+              rr = rr * (1 - tintAccent) + pal.accent[0] * tintAccent;
+              gg = gg * (1 - tintAccent) + pal.accent[1] * tintAccent;
+              bb = bb * (1 - tintAccent) + pal.accent[2] * tintAccent;
+            }
+
+            ctx.fillStyle = `rgba(${rr | 0},${gg | 0},${bb | 0},${aFinal.toFixed(2)})`;
+            ctx.fillRect(px - pSize * 0.5, py - pSize * 0.5, pSize, pSize);
+          }
+
+          // ── 4. MICRO-NÚCLEO LUMINOSO FRONTAL (SÓ A LUZ QUENTE SUAVE PISCANDO COM A VOZ) ──
+          if (effectId !== 0) {
+            const frontR = box.bh * (0.020 + kick * 0.020);
+            const gFront = ctx.createRadialGradient(vx, vy, 0.5, vx, vy, frontR * 1.9);
+            gFront.addColorStop(0, rgba(pal.hot, Math.min(0.88, 0.30 + kick * 0.58)));
+            gFront.addColorStop(0.42, rgba(pal.primary, 0.16 + lvl * 0.28));
+            gFront.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = gFront;
+            ctx.beginPath();
+            ctx.arc(vx, vy, frontR * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // ── 5. CORAÇÃO DO PEITO PULSANDO ────────────────────────────────────
+          const heartPulse = 0.86 + 0.14 * Math.sin(t * 2.1 + audioState.level * 1.8);
+          const hr = box.bh * (0.046 + audioState.level * 0.012) * heartPulse;
+          const hg = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, hr);
+          hg.addColorStop(0, rgba(pal.hot, 0.94));
+          hg.addColorStop(0.3, rgba(pal.primary, 0.62));
+          hg.addColorStop(0.68, rgba(pal.warm, 0.2));
+          hg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = hg;
+          ctx.beginPath();
+          ctx.arc(cx, cy, hr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      const canvases = [0, 1, 2, 3].map((id) => ({
+        id,
+        el: document.getElementById(`canvas-${id}`),
+        ctx: document.getElementById(`canvas-${id}`).getContext('2d'),
+      }));
+      const vuBars = Array.from(document.querySelectorAll('#mini-vu span'));
+
+      function resizeCanvasIfNeeded(entry) {
+        const rect = entry.el.getBoundingClientRect();
+        if (rect.width < 2 || rect.height < 2) return null;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const tw = Math.round(rect.width * dpr);
+        const th = Math.round(rect.height * dpr);
+        if (entry.el.width !== tw || entry.el.height !== th) {
+          entry.el.width = tw;
+          entry.el.height = th;
+        }
+        entry.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { w: rect.width, h: rect.height };
+      }
+
+      let lastTs = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        const t = now * 0.001;
+
+        updateSpeechAudio(t, dt);
+
+        for (let i = 0; i < vuBars.length; i++) {
+          vuBars[i].style.height = `${Math.round(3 + (audioState.bands[i] || 0) * 13)}px`;
+        }
+
+        for (const entry of canvases) {
+          const card = entry.el.closest('.effect-card');
+          if (!card || card.classList.contains('is-hidden')) continue;
+          const dim = resizeCanvasIfNeeded(entry);
+          if (!dim) continue;
+          renderCard(entry.ctx, dim.w, dim.h, t, entry.id);
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      const gridEl = document.getElementById('cards-grid');
+      const focusTabsEl = document.getElementById('focus-tabs');
+      const statusTextEl = document.getElementById('speech-status-text');
+      const btnElo = document.getElementById('btn-elo');
+      const btnMaya = document.getElementById('btn-maya');
+      const btnSim = document.getElementById('btn-sim-talk');
+      const btnSilence = document.getElementById('btn-silence');
+      const btnMic = document.getElementById('btn-mic');
+      const btnGrid = document.getElementById('btn-grid');
+      const btnBaseline = document.getElementById('btn-baseline');
+      const sliderEl = document.getElementById('intensity-slider');
+      const sliderValEl = document.getElementById('intensity-val');
+      const bgZoomEl = document.getElementById('bgzoom-slider');
+      const bgZoomValEl = document.getElementById('bgzoom-val');
+
+      function syncLayout() {
+        const cards = Array.from(document.querySelectorAll('.effect-card'));
+        const isFocus = focusEffect !== null;
+        gridEl.classList.toggle('is-focus', isFocus);
+        gridEl.classList.toggle('has-baseline', !isFocus && showBaseline);
+        focusTabsEl.classList.toggle('is-visible', isFocus);
+        btnGrid.classList.toggle('is-active', !isFocus);
+        btnBaseline.classList.toggle('is-active', showBaseline);
+
+        for (const card of cards) {
+          const id = Number(card.dataset.effect);
+          if (isFocus) {
+            card.classList.toggle('is-hidden', id !== focusEffect);
+          } else if (id === 0) {
+            card.classList.toggle('is-hidden', !showBaseline);
+          } else {
+            card.classList.remove('is-hidden');
+          }
+          const btn = card.querySelector('[data-focus-btn]');
+          if (btn) btn.textContent = isFocus ? 'Voltar aos 3 ↙' : 'Ampliar ⤢';
+        }
+
+        focusTabsEl.querySelectorAll('[data-focus]').forEach((b) => {
+          b.classList.toggle('is-active', Number(b.dataset.focus) === focusEffect);
+        });
+      }
+
+      function setPersona(next) {
+        persona = next;
+        document.documentElement.dataset.persona = next;
+        btnElo.classList.toggle('is-active', next === 'elo');
+        btnMaya.classList.toggle('is-active', next === 'maya');
+      }
+
+      function stopMic() {
+        if (micStream) {
+          micStream.getTracks().forEach((tr) => tr.stop());
+          micStream = null;
+        }
+        if (micCtx) {
+          try { micCtx.close(); } catch {}
+          micCtx = null;
+        }
+        micAnalyser = null;
+        micData = null;
+        btnMic.classList.remove('is-mic-live');
+      }
+
+      function setSpeechMode(next) {
+        if (next !== 'mic') stopMic();
+        speechMode = next;
+        btnSim.classList.toggle('is-active', next === 'sim');
+        btnSilence.classList.toggle('is-active', next === 'silence');
+        btnMic.classList.toggle('is-active', next === 'mic');
+
+        if (next === 'sim') {
+          statusTextEl.textContent = 'Simulando fala natural com sílabas, pausas e ênfases';
+        } else if (next === 'silence') {
+          statusTextEl.textContent = 'Modo Silêncio — observe o repouso limpo da luz vocal';
+        } else {
+          statusTextEl.textContent = 'Microfone AO VIVO — fale agora para sentir a luz, a distorção e o zoom do fundo';
+        }
+      }
+
+      btnElo.addEventListener('click', () => setPersona('elo'));
+      btnMaya.addEventListener('click', () => setPersona('maya'));
+      btnSim.addEventListener('click', () => setSpeechMode('sim'));
+      btnSilence.addEventListener('click', () => setSpeechMode('silence'));
+
+      btnMic.addEventListener('click', async () => {
+        if (speechMode === 'mic') {
+          setSpeechMode('sim');
+          return;
+        }
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          micCtx = new AudioCtx();
+          await micCtx.resume();
+          const src = micCtx.createMediaStreamSource(micStream);
+          micAnalyser = micCtx.createAnalyser();
+          micAnalyser.fftSize = 256;
+          micAnalyser.smoothingTimeConstant = 0.72;
+          src.connect(micAnalyser);
+          micData = new Uint8Array(micAnalyser.frequencyBinCount);
+          btnMic.classList.add('is-mic-live');
+          setSpeechMode('mic');
+        } catch {
+          statusTextEl.textContent = 'Microfone não liberado no navegador — mantendo Fala Simulada.';
+          setSpeechMode('sim');
+        }
+      });
+
+      btnGrid.addEventListener('click', () => { focusEffect = null; syncLayout(); });
+      btnBaseline.addEventListener('click', () => {
+        showBaseline = !showBaseline;
+        if (focusEffect === 0 && !showBaseline) focusEffect = null;
+        syncLayout();
+      });
+      document.getElementById('btn-back-grid').addEventListener('click', () => { focusEffect = null; syncLayout(); });
+
+      focusTabsEl.querySelectorAll('[data-focus]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          focusEffect = Number(btn.dataset.focus);
+          syncLayout();
+        });
+      });
+
+      document.querySelectorAll('[data-click-focus]').forEach((wrap) => {
+        wrap.addEventListener('click', () => {
+          const id = Number(wrap.dataset.clickFocus);
+          focusEffect = focusEffect === id ? null : id;
+          syncLayout();
+        });
+      });
+
+      sliderEl.addEventListener('input', () => {
+        intensity = Number(sliderEl.value);
+        sliderValEl.textContent = `${Math.round(intensity * 100)}%`;
+      });
+
+      bgZoomEl.addEventListener('input', () => {
+        bgZoomGain = Number(bgZoomEl.value);
+        bgZoomValEl.textContent = `${Math.round(bgZoomGain * 100)}%`;
+      });
+
+      window.__voiceLab = {
+        setPersona,
+        setSpeechMode,
+        setFocus: (id) => { focusEffect = id; syncLayout(); },
+        setBaseline: (v) => { showBaseline = Boolean(v); syncLayout(); },
+      };
+
+      syncLayout();
+      preloadAssets().then(() => {
+        requestAnimationFrame(frame);
+      });
+    })();
+  </script>
+</body>
+</html>

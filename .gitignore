@@ -1,0 +1,60 @@
+# Ambientes virtuais Python
+/.venv/
+/.venv-*/
+/.venv.*/
+venv/
+.env/
+
+# Cache Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Logs e runtime
+/logs/
+*.log
+elo_runtime.pid
+/build-recuperacao.log
+
+# Build e empacotamento
+/build/
+/dist/
+/dist_packages/
+/instaladores/
+/frontend/dist/
+/frontend/dist-official/
+
+# Dependências Node
+/frontend/node_modules/
+
+# Cofres de credenciais e segredos (NUNCA commitar)
+*.dpapi
+.secrets.json
+secrets.json
+credentials.json
+token.json
+tokens.json
+session.key
+.keyring/
+
+# Config local de usuário
+.env
+.env.*
+config.local.json
+session.json
+.config/
+
+# IDE e editores
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# MCP bundle grande (dependências externas, não fazer commit)
+/mcp-bundle/

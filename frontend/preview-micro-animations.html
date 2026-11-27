@@ -1,0 +1,1419 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elo Neural — Laboratório Isolado de Micro-Animações (Pacotes 1 &amp; 2)</title>
+  <style>
+    :root {
+      --holo-color: #ffc64f;
+      --holo-rgb: 255, 184, 35;
+      --holo-cyan: #00f0ff;
+      --holo-cyan-rgb: 0, 240, 255;
+
+      --fx-duration-enter: 340ms;
+      --fx-duration-hold: 2400ms;
+      --fx-duration-exit: 420ms;
+      --fx-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --fx-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+      --fx-travel: 16px;
+      --fx-glow-alpha: 0.85;
+
+      --bg-page: #060912;
+      --bg-surface: rgba(13, 18, 32, 0.82);
+      --bg-card: rgba(11, 15, 25, 0.78);
+      --border-soft: rgba(255, 184, 35, 0.24);
+      --text-main: #f5f0e6;
+      --text-muted: #b3bac8;
+      --chip-bg: rgba(11, 15, 25, 0.78);
+      --chip-text: #f5f0e6;
+      --chip-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    body[data-persona="maya"] {
+      --holo-color: #ff80c2;
+      --holo-rgb: 255, 70, 163;
+      --border-soft: rgba(255, 70, 163, 0.30);
+    }
+
+    body[data-theme="light"] {
+      --bg-page: #eef2f8;
+      --bg-surface: rgba(255, 255, 255, 0.92);
+      --bg-card: rgba(255, 255, 255, 0.94);
+      --border-soft: rgba(180, 122, 14, 0.28);
+      --text-main: #151b29;
+      --text-muted: #4b5568;
+      --chip-bg: rgba(18, 24, 38, 0.92);
+      --chip-text: #f8f5ee;
+      --chip-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
+    }
+
+    body[data-theme="light"][data-persona="maya"] {
+      --border-soft: rgba(219, 39, 119, 0.32);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(var(--holo-rgb), 0.16), transparent 42%),
+        radial-gradient(circle at 82% 86%, rgba(var(--holo-rgb), 0.10), transparent 44%),
+        var(--bg-page);
+      color: var(--text-main);
+      overflow-x: hidden;
+      transition: background-color 220ms ease, color 220ms ease;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 24px 20px 110px;
+    }
+
+    header.hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 22px;
+      border-radius: 18px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+      margin-bottom: 20px;
+    }
+
+    .hero-title {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+      color: var(--holo-color);
+      background: rgba(var(--holo-rgb), 0.14);
+      border: 1px solid rgba(var(--holo-rgb), 0.32);
+    }
+
+    body[data-theme="light"] .badge {
+      color: #8a5600;
+      background: rgba(255, 184, 35, 0.18);
+      border-color: rgba(180, 122, 14, 0.36);
+    }
+    body[data-theme="light"][data-persona="maya"] .badge {
+      color: #9d174d;
+      background: rgba(255, 70, 163, 0.14);
+      border-color: rgba(219, 39, 119, 0.38);
+    }
+
+    h1 {
+      margin: 4px 0 0;
+      font-size: clamp(20px, 2.5vw, 26px);
+      line-height: 1.2;
+      letter-spacing: -0.2px;
+    }
+
+    .hero-sub {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-muted);
+      max-width: 660px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      margin-bottom: 22px;
+    }
+
+    .ctrl-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      padding: 4px;
+      border-radius: 11px;
+      background: rgba(128, 140, 168, 0.10);
+      border: 1px solid rgba(128, 140, 168, 0.18);
+    }
+
+    .ctrl-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--text-muted);
+      padding: 0 6px;
+    }
+
+    button.btn {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      color: var(--text-main);
+      background: transparent;
+      transition: background 150ms ease, border-color 150ms ease, transform 120ms ease;
+    }
+
+    button.btn:hover {
+      background: rgba(var(--holo-rgb), 0.14);
+    }
+
+    button.btn.active {
+      background: rgba(var(--holo-rgb), 0.22);
+      border-color: rgba(var(--holo-rgb), 0.55);
+      color: var(--holo-color);
+    }
+
+    body[data-theme="light"] button.btn.active {
+      color: #7c4d00;
+      background: rgba(255, 184, 35, 0.24);
+      border-color: rgba(180, 122, 14, 0.52);
+    }
+    body[data-theme="light"][data-persona="maya"] button.btn.active {
+      color: #9d174d;
+      background: rgba(255, 70, 163, 0.18);
+      border-color: rgba(219, 39, 119, 0.52);
+    }
+
+    button.btn-primary {
+      background: linear-gradient(135deg, rgba(var(--holo-rgb), 0.92), rgba(var(--holo-rgb), 0.72));
+      color: #0b0f19;
+      border: none;
+      font-weight: 700;
+      padding: 9px 16px;
+      box-shadow: 0 6px 20px rgba(var(--holo-rgb), 0.26);
+    }
+    button.btn-primary:hover {
+      transform: translateY(-1px);
+      background: linear-gradient(135deg, rgba(var(--holo-rgb), 1), rgba(var(--holo-rgb), 0.82));
+    }
+
+    button.btn-ghost {
+      border: 1px solid var(--border-soft);
+      background: rgba(128, 140, 168, 0.08);
+      padding: 8px 13px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 26px 0 12px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 0.2px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-head span {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+      gap: 14px;
+    }
+
+    .demo-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 15px;
+      border-radius: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      cursor: pointer;
+      transition: transform 160ms var(--fx-ease-out), border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .demo-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(var(--holo-rgb), 0.62);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+    }
+
+    .demo-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .demo-code {
+      font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+      font-size: 11.5px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(var(--holo-rgb), 0.13);
+      color: var(--holo-color);
+    }
+    body[data-theme="light"] .demo-code {
+      color: #7c4d00;
+    }
+    body[data-theme="light"][data-persona="maya"] .demo-code {
+      color: #9d174d;
+    }
+
+    .demo-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+    }
+
+    .demo-stage {
+      min-height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 8px;
+      border-radius: 12px;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(var(--holo-rgb), 0.08), transparent 72%),
+        rgba(6, 9, 18, 0.52);
+      border: 1px dashed rgba(var(--holo-rgb), 0.18);
+    }
+
+    body[data-theme="light"] .demo-stage {
+      background:
+        radial-gradient(circle at 50% 50%, rgba(var(--holo-rgb), 0.10), transparent 72%),
+        rgba(226, 232, 240, 0.72);
+    }
+
+    .demo-desc {
+      margin: 0;
+      font-size: 12.2px;
+      line-height: 1.42;
+      color: var(--text-muted);
+    }
+
+    .demo-tools {
+      font-size: 11px;
+      color: var(--text-muted);
+      opacity: 0.85;
+      font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    }
+
+    /* =====================================================================
+       EXACT ELO ACTION-EFFECTS CORE STYLES (espelho de action-effects.css)
+       ===================================================================== */
+    .elo-fx-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      pointer-events: none;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .elo-fx-slot {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      will-change: transform, opacity;
+      transition: transform 280ms var(--fx-ease-out);
+    }
+
+    .elo-fx-chip {
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px 8px 10px;
+      border-radius: 13px;
+      background: var(--chip-bg);
+      border: 1px solid rgba(var(--holo-rgb), 0.36);
+      box-shadow: var(--chip-shadow);
+      backdrop-filter: blur(4px) saturate(125%);
+      -webkit-backdrop-filter: blur(4px) saturate(125%);
+      color: var(--chip-text);
+      max-width: min(260px, 78vw);
+      transform-origin: center;
+      will-change: transform, opacity;
+    }
+
+    .elo-fx-icon-stage {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      color: var(--holo-color);
+      opacity: calc(0.65 + 0.35 * var(--fx-glow-alpha));
+    }
+
+    .elo-fx-icon-stage svg {
+      width: 28px;
+      height: 28px;
+      overflow: visible;
+    }
+
+    .elo-fx-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 1px;
+    }
+
+    .elo-fx-kicker {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+      color: rgba(var(--holo-rgb), 0.94);
+      line-height: 1.15;
+    }
+
+    .elo-fx-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--chip-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.3;
+    }
+
+    .elo-fx-chip.cyan-theme {
+      border-color: rgba(var(--holo-rgb), 0.44);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.50), 0 0 16px rgba(var(--holo-rgb), 0.22);
+    }
+    .elo-fx-chip.cyan-theme .elo-fx-icon-stage { color: var(--holo-cyan); }
+    .elo-fx-chip.cyan-theme .elo-fx-kicker { color: rgba(var(--holo-rgb), 0.96); }
+
+    .elo-fx-chip[data-status="failed"] {
+      border-color: rgba(216, 200, 184, 0.42);
+    }
+    .elo-fx-chip[data-status="failed"] .elo-fx-icon-stage,
+    .elo-fx-chip[data-status="failed"] .elo-fx-kicker {
+      color: #d8c8b8;
+    }
+    .elo-fx-chip[data-status="failed"] .elo-fx-icon-stage {
+      animation: eloFxNeutralShake 440ms var(--fx-ease-in-out) 110ms 2;
+    }
+
+    @keyframes eloFxNeutralShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+
+    @keyframes eloFxChipSprout {
+      0% { opacity: 0; transform: translate3d(0, var(--fx-travel), 0) scale(0.76); }
+      65% { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.03); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes eloFxChipDissolve {
+      0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      100% { opacity: 0; transform: translate3d(0, calc(var(--fx-travel) * -0.7), 0) scale(0.92); }
+    }
+    .elo-fx-chip.is-entering { animation: eloFxChipSprout var(--fx-duration-enter) var(--fx-ease-out) both; }
+    .elo-fx-chip.is-exiting { animation: eloFxChipDissolve var(--fx-duration-exit) var(--fx-ease-in-out) forwards; }
+
+    .elo-fx-sheen {
+      position: absolute;
+      inset: 2px;
+      border-radius: 7px;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .elo-fx-sheen::after {
+      content: "";
+      position: absolute;
+      top: -20%;
+      bottom: -20%;
+      width: 55%;
+      left: -65%;
+      background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+      opacity: 0;
+    }
+    .elo-fx-chip.is-done .elo-fx-sheen::after {
+      animation: eloFxSheenPass 560ms var(--fx-ease-out) forwards;
+    }
+    @keyframes eloFxSheenPass {
+      0% { opacity: 0; transform: translateX(0); }
+      30% { opacity: 0.9; }
+      100% { opacity: 0; transform: translateX(260%); }
+    }
+
+    /* Existentes (referência) */
+    .elo-fx-doc-line {
+      transform-box: fill-box;
+      transform-origin: left center;
+      transform: scaleX(0);
+      opacity: 0.2;
+    }
+    .elo-fx-doc-line.l1 { animation: eloFxLineWrite 420ms var(--fx-ease-out) 160ms forwards; }
+    .elo-fx-doc-line.l2 { animation: eloFxLineWrite 420ms var(--fx-ease-out) 380ms forwards; }
+    .elo-fx-doc-line.l3 { animation: eloFxLineWrite 420ms var(--fx-ease-out) 600ms forwards; }
+    .elo-fx-doc-line.l4 { animation: eloFxLineWrite 380ms var(--fx-ease-out) 820ms forwards; }
+    @keyframes eloFxLineWrite {
+      from { transform: scaleX(0); opacity: 0.2; }
+      to { transform: scaleX(1); opacity: 0.95; }
+    }
+    .elo-fx-copy-ghost {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxCopySlide 1.4s var(--fx-ease-out) 150ms infinite alternate;
+    }
+    @keyframes eloFxCopySlide {
+      0% { opacity: 0.2; transform: translate(0, 0) scale(0.92); }
+      100% { opacity: 0.88; transform: translate(8px, 4px) scale(0.95); }
+    }
+    .elo-fx-bell-body {
+      transform-box: fill-box;
+      transform-origin: center 3px;
+      animation: eloFxBellRing 1.3s ease-in-out infinite;
+    }
+    @keyframes eloFxBellRing {
+      0%, 100% { transform: rotate(0deg); }
+      20% { transform: rotate(12deg); }
+      45% { transform: rotate(-11deg); }
+      70% { transform: rotate(6deg); }
+    }
+    .elo-fx-cal-dot {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxMemPulse 950ms var(--fx-ease-in-out) infinite alternate;
+    }
+    @keyframes eloFxMemPulse {
+      0% { transform: scale(0.82); opacity: 0.65; }
+      100% { transform: scale(1.16); opacity: 1; }
+    }
+    .elo-fx-close-x {
+      stroke-dasharray: 26;
+      stroke-dashoffset: 26;
+      animation: eloFxCloseXDraw 480ms var(--fx-ease-out) 160ms forwards;
+    }
+    @keyframes eloFxCloseXDraw {
+      to { stroke-dashoffset: 0; opacity: 1; }
+    }
+
+    /* =====================================================================
+       NOVAS MICRO-ANIMAÇÕES — PACOTES 1 & 2 (mesmo DNA visual do Elo)
+       ===================================================================== */
+
+    /* 1. music_prev & music_next */
+    .elo-fx-skip-prev {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxSkipPrev 1.15s var(--fx-ease-out) infinite;
+    }
+    .elo-fx-skip-next {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxSkipNext 1.15s var(--fx-ease-out) infinite;
+    }
+    .elo-fx-skip-bar {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxSkipBarPulse 1.15s var(--fx-ease-out) infinite;
+    }
+    @keyframes eloFxSkipPrev {
+      0%, 100% { transform: translateX(0); opacity: 1; }
+      35% { transform: translateX(-3px); opacity: 1; }
+      60% { transform: translateX(1px); opacity: 0.9; }
+    }
+    @keyframes eloFxSkipNext {
+      0%, 100% { transform: translateX(0); opacity: 1; }
+      35% { transform: translateX(3px); opacity: 1; }
+      60% { transform: translateX(-1px); opacity: 0.9; }
+    }
+    @keyframes eloFxSkipBarPulse {
+      0%, 100% { transform: scaleY(1); opacity: 0.85; }
+      40% { transform: scaleY(1.14); opacity: 1; }
+    }
+
+    /* 2. music_pause */
+    .elo-fx-pause-bar {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .elo-fx-pause-bar.p1 { animation: eloFxPauseSettle 1.3s var(--fx-ease-in-out) infinite alternate; }
+    .elo-fx-pause-bar.p2 { animation: eloFxPauseSettle 1.3s var(--fx-ease-in-out) 160ms infinite alternate; }
+    @keyframes eloFxPauseSettle {
+      0% { transform: scaleY(1.06); opacity: 1; }
+      100% { transform: scaleY(0.84); opacity: 0.72; }
+    }
+
+    /* 3. music_like */
+    .elo-fx-heart-pop {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxHeartBeat 1.25s var(--fx-ease-out) infinite;
+    }
+    .elo-fx-heart-spark {
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+    }
+    .elo-fx-heart-spark.s1 { animation: eloFxSparkBurst1 1.25s var(--fx-ease-out) infinite; }
+    .elo-fx-heart-spark.s2 { animation: eloFxSparkBurst2 1.25s var(--fx-ease-out) 90ms infinite; }
+    .elo-fx-heart-spark.s3 { animation: eloFxSparkBurst3 1.25s var(--fx-ease-out) 150ms infinite; }
+    @keyframes eloFxHeartBeat {
+      0% { transform: scale(0.90); }
+      22% { transform: scale(1.17); }
+      42% { transform: scale(0.96); }
+      58% { transform: scale(1.08); }
+      100% { transform: scale(0.94); }
+    }
+    @keyframes eloFxSparkBurst1 {
+      0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+      30% { opacity: 1; transform: translate(-3.5px, -3.5px) scale(1.1); }
+      100% { opacity: 0; transform: translate(-5.5px, -5.5px) scale(0.4); }
+    }
+    @keyframes eloFxSparkBurst2 {
+      0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+      30% { opacity: 1; transform: translate(3.8px, -3.2px) scale(1.1); }
+      100% { opacity: 0; transform: translate(5.8px, -5px) scale(0.4); }
+    }
+    @keyframes eloFxSparkBurst3 {
+      0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+      30% { opacity: 1; transform: translate(0, -4.2px) scale(1.05); }
+      100% { opacity: 0; transform: translate(0, -6.5px) scale(0.35); }
+    }
+
+    /* 4. music_unlike */
+    .elo-fx-heart-dim {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxHeartDim 1.2s var(--fx-ease-in-out) forwards;
+    }
+    @keyframes eloFxHeartDim {
+      0% { transform: scale(1.02); opacity: 0.92; }
+      100% { transform: scale(0.88); opacity: 0.52; }
+    }
+
+    /* 5. music_shuffle */
+    .elo-fx-shuffle-path {
+      stroke-dasharray: 28;
+      stroke-dashoffset: 28;
+    }
+    .elo-fx-shuffle-path.a { animation: eloFxShuffleFlow 1.45s var(--fx-ease-in-out) infinite; }
+    .elo-fx-shuffle-path.b { animation: eloFxShuffleFlow 1.45s var(--fx-ease-in-out) 260ms infinite; }
+    .elo-fx-shuffle-tip {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxSkipNext 1.45s var(--fx-ease-out) infinite;
+    }
+    @keyframes eloFxShuffleFlow {
+      0% { stroke-dashoffset: 28; opacity: 0.45; }
+      45% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: 0; opacity: 0.92; }
+    }
+
+    /* 6. music_repeat */
+    .elo-fx-repeat-loop {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxRepeatSpin 2.6s cubic-bezier(0.37, 0, 0.23, 1) infinite;
+    }
+    @keyframes eloFxRepeatSpin {
+      0% { transform: rotate(0deg); }
+      55% { transform: rotate(180deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* 7. playlist_add / music_queue */
+    .elo-fx-hud-fold {
+      transform-box: fill-box;
+      transform-origin: center top;
+      animation: eloFxHudFold 1.35s var(--fx-ease-in-out) infinite;
+    }
+    .elo-fx-hud-note-dim {
+      animation: eloFxHudNoteDim 1.35s var(--fx-ease-in-out) infinite;
+    }
+    .elo-fx-retract-arrow {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxRetractArrow 1.35s var(--fx-ease-out) infinite;
+    }
+    @keyframes eloFxHudFold {
+      0%, 16% { transform: translateY(0) scale(1, 1); opacity: 1; }
+      62%, 82% { transform: translateY(-2.4px) scale(0.92, 0.72); opacity: 0.45; }
+      100% { transform: translateY(0) scale(1, 1); opacity: 1; }
+    }
+    @keyframes eloFxHudNoteDim {
+      0%, 20% { opacity: 1; }
+      65%, 80% { opacity: 0.28; }
+      100% { opacity: 1; }
+    }
+    @keyframes eloFxRetractArrow {
+      0% { transform: translateY(2px); opacity: 0.35; }
+      45% { transform: translateY(-2.6px); opacity: 1; }
+      78% { transform: translateY(-3.4px); opacity: 0.25; }
+      100% { transform: translateY(2px); opacity: 0.35; }
+    }
+    .elo-fx-note-bob {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxNoteBob 1.3s var(--fx-ease-in-out) infinite alternate;
+    }
+    .elo-fx-badge-pop {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxBadgePop 1.3s var(--fx-ease-out) infinite;
+    }
+    @keyframes eloFxNoteBob {
+      0% { transform: translateY(0) rotate(-3deg); }
+      100% { transform: translateY(-2.2px) rotate(4deg); }
+    }
+    @keyframes eloFxBadgePop {
+      0%, 100% { transform: scale(0.92); opacity: 0.85; }
+      45% { transform: scale(1.16); opacity: 1; }
+    }
+
+    /* 8. memory_learn */
+    .elo-fx-synapse-link {
+      stroke-dasharray: 16;
+      stroke-dashoffset: 16;
+      animation: eloFxSynapseFire 1.5s var(--fx-ease-in-out) infinite;
+    }
+    .elo-fx-synapse-link.l2 { animation-delay: 240ms; }
+    .elo-fx-synapse-link.l3 { animation-delay: 480ms; }
+    .elo-fx-synapse-node {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxSynapseNode 1.5s var(--fx-ease-in-out) infinite alternate;
+    }
+    .elo-fx-synapse-node.n2 { animation-delay: 220ms; }
+    .elo-fx-synapse-node.n3 { animation-delay: 440ms; }
+    @keyframes eloFxSynapseFire {
+      0% { stroke-dashoffset: 16; opacity: 0.35; }
+      50% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: -16; opacity: 0.45; }
+    }
+    @keyframes eloFxSynapseNode {
+      0% { transform: scale(0.84); opacity: 0.65; }
+      100% { transform: scale(1.22); opacity: 1; }
+    }
+
+    /* 9. memory_recall */
+    .elo-fx-recall-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxRecallRipple 1.6s var(--fx-ease-out) infinite;
+    }
+    .elo-fx-recall-lens {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxRecallGlide 1.6s var(--fx-ease-in-out) infinite alternate;
+    }
+    @keyframes eloFxRecallRipple {
+      0% { transform: scale(0.7); opacity: 0.9; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+    @keyframes eloFxRecallGlide {
+      0% { transform: translate(-1.5px, 1px); }
+      100% { transform: translate(1.5px, -1.2px); }
+    }
+
+    /* 10. clock_time */
+    .elo-fx-clock-min {
+      transform-box: view-box;
+      transform-origin: 12px 12px;
+      animation: eloFxClockSweep 2.8s cubic-bezier(0.45, 0.05, 0.25, 1) infinite;
+    }
+    @keyframes eloFxClockSweep {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* 11. image_generate */
+    .elo-fx-spark-main {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxSparkTwinkle 1.5s var(--fx-ease-in-out) infinite alternate;
+    }
+    .elo-fx-spark-sub {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxSparkSub 1.2s var(--fx-ease-in-out) infinite alternate;
+    }
+    .elo-fx-spark-sub.s2 { animation-delay: 380ms; }
+    @keyframes eloFxSparkTwinkle {
+      0% { transform: scale(0.82) rotate(-8deg); opacity: 0.72; }
+      100% { transform: scale(1.16) rotate(12deg); opacity: 1; }
+    }
+    @keyframes eloFxSparkSub {
+      0% { transform: scale(0.55); opacity: 0.35; }
+      100% { transform: scale(1.15); opacity: 1; }
+    }
+
+    /* 12. mcp_tool */
+    .elo-fx-mcp-left {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxMcpJoinLeft 1.4s var(--fx-ease-in-out) infinite alternate;
+    }
+    .elo-fx-mcp-right {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxMcpJoinRight 1.4s var(--fx-ease-in-out) infinite alternate;
+    }
+    .elo-fx-mcp-bridge {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eloFxMemPulse 0.9s var(--fx-ease-in-out) infinite alternate;
+    }
+    @keyframes eloFxMcpJoinLeft {
+      0% { transform: translateX(-1.6px); }
+      100% { transform: translateX(0.4px); }
+    }
+    @keyframes eloFxMcpJoinRight {
+      0% { transform: translateX(1.6px); }
+      100% { transform: translateX(-0.4px); }
+    }
+
+    @media (max-width: 680px) {
+      .wrap { padding: 14px 12px 96px; }
+      header.hero { padding: 14px 14px; }
+      .toolbar { padding: 10px 10px; gap: 8px; }
+      .ctrl-group { width: 100%; }
+      button.btn { padding: 6px 10px; font-size: 12px; }
+      .grid { grid-template-columns: 1fr; gap: 11px; }
+    }
+  </style>
+</head>
+<body data-persona="elo" data-theme="dark">
+  <div class="wrap">
+    <header class="hero">
+      <div class="hero-title">
+        <span class="badge">Camada Isolada de Teste • Prévia Visual</span>
+        <h1>Novas Micro-Animações do Elo &amp; Maya (Pacotes 1 &amp; 2)</h1>
+        <p class="hero-sub">
+          Clique em qualquer card para disparar o chip flutuante real no arco lateral, ou use o botão de desfile completo.
+          Nenhum arquivo do motor em produção foi alterado ainda.
+        </p>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-primary" id="btn-parade">▶ Desfile completo (12 novas)</button>
+        <button class="btn btn-ghost" id="btn-clear">Limpar tela</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="ctrl-group" role="group" aria-label="Persona">
+        <span class="ctrl-label">Persona</span>
+        <button class="btn active" data-persona-btn="elo">Elo (Dourado)</button>
+        <button class="btn" data-persona-btn="maya">Maya (Rosa)</button>
+      </div>
+
+      <div class="ctrl-group" role="group" aria-label="Tema">
+        <span class="ctrl-label">Fundo</span>
+        <button class="btn active" data-theme-btn="dark">Escuro</button>
+        <button class="btn" data-theme-btn="light">Claro</button>
+      </div>
+
+      <div class="ctrl-group" role="group" aria-label="Estado do Chip">
+        <span class="ctrl-label">Estado</span>
+        <button class="btn active" data-mode-btn="cycle">Ciclo Real</button>
+        <button class="btn" data-mode-btn="succeeded">Concluído</button>
+        <button class="btn" data-mode-btn="started">Em andamento…</button>
+        <button class="btn" data-mode-btn="failed">Falha</button>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2>🎵 Pacote 1 — Spotify &amp; Controle de Música (7 novas micro-animações)</h2>
+      <span>Clique em qualquer card para ver brotar no arco flutuante</span>
+    </div>
+    <div class="grid" id="grid-pack1"></div>
+
+    <div class="section-head">
+      <h2>🧠 Pacote 2 — Aprendizado, Memória &amp; Extras (5 novas micro-animações)</h2>
+      <span>Cobre memória, horário, geração de arte IA e plugins MCP</span>
+    </div>
+    <div class="grid" id="grid-pack2"></div>
+
+    <div class="section-head">
+      <h2>✨ Referência Atual do Elo (comparativo de consistência)</h2>
+      <span>4 chips já existentes no sistema para comparar traço, brilho e ritmo</span>
+    </div>
+    <div class="grid" id="grid-ref"></div>
+  </div>
+
+  <div id="elo-action-effects-layer" class="elo-fx-layer" aria-hidden="true"></div>
+
+  <script>
+    const PACK_1 = [
+      {
+        action: 'music_prev',
+        tag: 'Novo • Música',
+        kickerDone: 'Faixa anterior',
+        kickerStart: 'Voltando faixa…',
+        sampleName: 'Spotify • Faixa anterior',
+        desc: 'Espelho exato de music_next com recuo elástico da seta e pulso na barra.',
+        tools: 'skip_to_previous_song, control_media_playback("previous")',
+        cyan: false,
+      },
+      {
+        action: 'music_pause',
+        tag: 'Novo • Música',
+        kickerDone: 'Música pausada',
+        kickerStart: 'Pausando mídia…',
+        sampleName: 'Spotify • Pausado',
+        desc: 'Duas barras arredondadas com acomodação suave dentro do anel holográfico.',
+        tools: 'control_media_playback("pause" / "play_pause"), control_music("pause")',
+        cyan: false,
+      },
+      {
+        action: 'music_like',
+        tag: 'Novo • Spotify',
+        kickerDone: 'Música curtida',
+        kickerStart: 'Curtindo faixa…',
+        sampleName: 'Favorita no Spotify',
+        desc: 'Coração com batida dupla viva e três micro-faíscas subindo ao curtir.',
+        tools: 'favorite_current_music("like")',
+        cyan: false,
+      },
+      {
+        action: 'music_unlike',
+        tag: 'Novo • Spotify',
+        kickerDone: 'Curtida removida',
+        kickerStart: 'Removendo curtida…',
+        sampleName: 'Removida das favoritas',
+        desc: 'Mesma gramática de mic_mute: coração suavizado com risco diagonal desenhado.',
+        tools: 'favorite_current_music("unlike")',
+        cyan: false,
+      },
+      {
+        action: 'music_shuffle',
+        tag: 'Novo • Spotify',
+        kickerDone: 'Modo aleatório',
+        kickerStart: 'Alternando aleatório…',
+        sampleName: 'Aleatório ativado',
+        desc: 'Setas cruzadas com fluxo luminoso percorrendo os dois trilhos alternadamente.',
+        tools: 'spotify_cli_action("shuffle")',
+        cyan: false,
+      },
+      {
+        action: 'music_repeat',
+        tag: 'Novo • Spotify',
+        kickerDone: 'Modo repetir',
+        kickerStart: 'Ajustando repetição…',
+        sampleName: 'Repetir faixa atual',
+        desc: 'Loop contínuo com rotação suave e ponto central pulsando.',
+        tools: 'repeat_current_song, spotify_cli_action("repeat")',
+        cyan: false,
+      },
+      {
+        action: 'playlist_add',
+        tag: 'Novo • Spotify',
+        kickerDone: 'Fila & Playlist',
+        kickerStart: 'Atualizando playlist…',
+        sampleName: 'Playlist • Treino 2026',
+        desc: 'Linhas da playlist riscando, nota musical flutuando e selo "+" pulsando.',
+        tools: 'create_spotify_playlist, register_spotify_playlist, spotify_cli_action(queue/tracks)',
+        cyan: false,
+      },
+      {
+        action: 'music_hud_close',
+        tag: 'Novo • Spotify',
+        kickerDone: 'Player recolhido',
+        kickerStart: 'Recolhendo player…',
+        sampleName: 'Recolher Player',
+        desc: 'Mini player do Spotify dobrando suavemente para cima com seta de recolhimento.',
+        tools: 'close_visual_projection("music_hud"), control_music("hide_hud")',
+        cyan: false,
+      },
+    ];
+
+    const PACK_2 = [
+      {
+        action: 'memory_learn',
+        tag: 'Novo • Memória',
+        kickerDone: 'Aprendizado salvo',
+        kickerStart: 'Consolidando memória…',
+        sampleName: 'Memória neural',
+        desc: 'Constelação de sinapses disparando em onda para representar aprendizado real.',
+        tools: 'compact_memory_now, aprendizado / memória consolidada',
+        cyan: false,
+      },
+      {
+        action: 'memory_recall',
+        tag: 'Novo • Memória',
+        kickerDone: 'Memória consultada',
+        kickerStart: 'Lembrando…',
+        sampleName: 'Histórico & Diário',
+        desc: 'Lupa neural com anel de pulso suave varrendo registros — distinto de "Memória salva".',
+        tools: 'recall_memory, search_diary_notes',
+        cyan: false,
+      },
+      {
+        action: 'clock_time',
+        tag: 'Novo • Utilitário',
+        kickerDone: 'Horário oficial',
+        kickerStart: 'Consultando hora…',
+        sampleName: 'Brasília • Agora',
+        desc: 'Substitui o ícone de Agenda no get_current_time por um relógio com ponteiro animado.',
+        tools: 'get_current_time',
+        cyan: false,
+      },
+      {
+        action: 'image_generate',
+        tag: 'Novo • Arte IA',
+        kickerDone: 'Arte criada',
+        kickerStart: 'Gerando arte IA…',
+        sampleName: 'Ilustração gerada',
+        desc: 'Moldura com estrela central cintilante e faíscas para diferenciar arte gerada de busca web.',
+        tools: 'generate_image',
+        cyan: false,
+      },
+      {
+        action: 'mcp_tool',
+        tag: 'Novo • MCP',
+        kickerDone: 'MCP acionado',
+        kickerStart: 'Conectando MCP…',
+        sampleName: 'Servidor MCP',
+        desc: 'Dois conectores modulares se acoplando sobre uma ponte energética ativa.',
+        tools: 'mcp_list_tools, mcp_call_tool',
+        cyan: false,
+      },
+    ];
+
+    const REF_EXISTING = [
+      {
+        action: 'music_next',
+        tag: 'Existente • Ref',
+        kickerDone: 'Próxima faixa',
+        kickerStart: 'Avançando faixa…',
+        sampleName: 'Spotify • Próxima',
+        desc: 'Ícone existente de avançar faixa (com leve polimento de movimento para parear com music_prev).',
+        tools: 'skip_to_next_song, control_media_playback("next")',
+        cyan: false,
+      },
+      {
+        action: 'create_document',
+        tag: 'Existente • Ref',
+        kickerDone: 'Documento pronto',
+        kickerStart: 'Escrevendo…',
+        sampleName: 'Relatório_Elo.pdf',
+        desc: 'Referência clássica do Elo: linhas escrevendo + brilho sheen no fechamento.',
+        tools: 'create_document',
+        cyan: false,
+      },
+      {
+        action: 'copy',
+        tag: 'Existente • Ref',
+        kickerDone: 'Copiado',
+        kickerStart: 'Copiando…',
+        sampleName: 'Projeto_Backup',
+        desc: 'Referência de arquivo duplicando com sombra tracejada.',
+        tools: 'copy_file_or_folder',
+        cyan: false,
+      },
+      {
+        action: 'agenda_schedule',
+        tag: 'Existente • Ref',
+        kickerDone: 'Lembrete agendado',
+        kickerStart: 'Agendando…',
+        sampleName: 'Reunião às 15h',
+        desc: 'Referência de agenda: sino tocando com ponto pulsante.',
+        tools: 'schedule_agenda_reminder',
+        cyan: false,
+      },
+    ];
+
+    function buildSvg(action) {
+      switch (action) {
+        case 'music_prev':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line class="elo-fx-skip-bar" x1="5" y1="5" x2="5" y2="19" stroke-width="2.3"/>
+              <polygon class="elo-fx-skip-prev" points="19 4 9 12 19 20 19 4" fill="rgba(var(--holo-rgb), 0.25)"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'music_next':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon class="elo-fx-skip-next" points="5 4 15 12 5 20 5 4" fill="rgba(var(--holo-rgb), 0.25)"/>
+              <line class="elo-fx-skip-bar" x1="19" y1="5" x2="19" y2="19" stroke-width="2.3"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'music_pause':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" opacity="0.58"/>
+              <rect class="elo-fx-pause-bar p1" x="8.3" y="8" width="2.6" height="8" rx="1" fill="rgba(var(--holo-rgb), 0.34)"/>
+              <rect class="elo-fx-pause-bar p2" x="13.1" y="8" width="2.6" height="8" rx="1" fill="rgba(var(--holo-rgb), 0.34)"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'music_like':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="elo-fx-heart-pop" d="M12 20.2s-6.8-4.2-8.7-8.1C2 9.2 4 5.8 7.4 5.8c2 0 3.5 1 4.6 2.5 1.1-1.5 2.6-2.5 4.6-2.5 3.4 0 5.4 3.4 4.1 6.3-1.9 3.9-8.7 8.1-8.7 8.1z" fill="rgba(var(--holo-rgb), 0.30)"/>
+              <circle class="elo-fx-heart-spark s1" cx="6" cy="5.5" r="1.2" fill="currentColor" stroke="none"/>
+              <circle class="elo-fx-heart-spark s2" cx="18" cy="5.5" r="1.2" fill="currentColor" stroke="none"/>
+              <circle class="elo-fx-heart-spark s3" cx="12" cy="3.5" r="1.1" fill="currentColor" stroke="none"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'music_unlike':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="elo-fx-heart-dim" d="M12 20.2s-6.8-4.2-8.7-8.1C2 9.2 4 5.8 7.4 5.8c2 0 3.5 1 4.6 2.5 1.1-1.5 2.6-2.5 4.6-2.5 3.4 0 5.4 3.4 4.1 6.3-1.9 3.9-8.7 8.1-8.7 8.1z" opacity="0.72"/>
+              <line class="elo-fx-close-x" x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke-width="2.2"/>
+            </svg>
+          `;
+        case 'music_shuffle':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="elo-fx-shuffle-path a" d="M3 17h3.2c1.6 0 2.9-.8 3.8-2.2l3.6-5.6c.9-1.4 2.2-2.2 3.8-2.2H20"/>
+              <path class="elo-fx-shuffle-path b" d="M3 7h3.2c1.6 0 2.9.8 3.8 2.2l3.6 5.6c.9 1.4 2.2 2.2 3.8 2.2H20"/>
+              <polyline class="elo-fx-shuffle-tip" points="17.5 4.5 20.5 7 17.5 9.5"/>
+              <polyline class="elo-fx-shuffle-tip" points="17.5 14.5 20.5 17 17.5 19.5"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'music_repeat':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <g class="elo-fx-repeat-loop">
+                <path d="M17 3l3 3-3 3"/>
+                <path d="M4 11V9a3 3 0 0 1 3-3h13"/>
+                <path d="M7 21l-3-3 3-3"/>
+                <path d="M20 13v2a3 3 0 0 1-3 3H4"/>
+              </g>
+              <circle class="elo-fx-cal-dot" cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'playlist_add':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line class="elo-fx-doc-line l1" x1="3.5" y1="6.5" x2="13.5" y2="6.5"/>
+              <line class="elo-fx-doc-line l2" x1="3.5" y1="11" x2="12" y2="11"/>
+              <line class="elo-fx-doc-line l3" x1="3.5" y1="15.5" x2="9.5" y2="15.5"/>
+              <g class="elo-fx-note-bob">
+                <path d="M15.5 14.8V6.2l5-1.2v7.8"/>
+                <circle cx="13.6" cy="15.4" r="2" fill="rgba(var(--holo-rgb), 0.30)"/>
+              </g>
+              <g class="elo-fx-badge-pop">
+                <line x1="18.5" y1="15" x2="18.5" y2="20" stroke-width="2"/>
+                <line x1="16" y1="17.5" x2="21" y2="17.5" stroke-width="2"/>
+              </g>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'music_hud_close':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <g class="elo-fx-hud-fold">
+                <rect x="3.5" y="4" width="17" height="11.5" rx="2.8" fill="rgba(var(--holo-rgb), 0.14)"/>
+                <path class="elo-fx-hud-note-dim" d="M10.5 12V7.6l4.6-1v4.4"/>
+                <circle class="elo-fx-hud-note-dim" cx="9.2" cy="12.2" r="1.4" fill="currentColor" stroke="none"/>
+                <circle class="elo-fx-hud-note-dim" cx="13.8" cy="11.2" r="1.4" fill="currentColor" stroke="none"/>
+              </g>
+              <polyline class="elo-fx-retract-arrow" points="8.5 19.6 12 16.2 15.5 19.6" stroke-width="2.1"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'memory_learn':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line class="elo-fx-synapse-link" x1="12" y1="12" x2="6" y2="6.5"/>
+              <line class="elo-fx-synapse-link l2" x1="12" y1="12" x2="18" y2="6.5"/>
+              <line class="elo-fx-synapse-link l3" x1="12" y1="12" x2="6.5" y2="18"/>
+              <line class="elo-fx-synapse-link l2" x1="12" y1="12" x2="17.8" y2="17.5"/>
+              <circle cx="12" cy="12" r="3.4" fill="rgba(var(--holo-rgb), 0.25)"/>
+              <circle class="elo-fx-synapse-node" cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>
+              <circle class="elo-fx-synapse-node n2" cx="6" cy="6.5" r="2" fill="rgba(var(--holo-rgb), 0.28)"/>
+              <circle class="elo-fx-synapse-node n3" cx="18" cy="6.5" r="2" fill="rgba(var(--holo-rgb), 0.28)"/>
+              <circle class="elo-fx-synapse-node n3" cx="6.5" cy="18" r="1.9" fill="rgba(var(--holo-rgb), 0.28)"/>
+              <circle class="elo-fx-synapse-node n2" cx="17.8" cy="17.5" r="1.9" fill="rgba(var(--holo-rgb), 0.28)"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'memory_recall':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle class="elo-fx-recall-ring" cx="10.5" cy="10.5" r="6.2" opacity="0.55"/>
+              <g class="elo-fx-recall-lens">
+                <circle cx="10.5" cy="10.5" r="5.8" fill="rgba(var(--holo-rgb), 0.16)"/>
+                <line x1="8.2" y1="9.5" x2="12.8" y2="9.5" opacity="0.85"/>
+                <line x1="8.2" y1="12" x2="11.6" y2="12" opacity="0.7"/>
+                <line x1="15" y1="15" x2="20" y2="20" stroke-width="2.2"/>
+              </g>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'clock_time':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="rgba(var(--holo-rgb), 0.12)"/>
+              <line x1="12" y1="12" x2="15.2" y2="14" stroke-width="2"/>
+              <line class="elo-fx-clock-min" x1="12" y1="12" x2="12" y2="6.2" stroke-width="2"/>
+              <circle class="elo-fx-cal-dot" cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'image_generate':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2.8" fill="rgba(var(--holo-rgb), 0.11)"/>
+              <path class="elo-fx-spark-main" d="M12 7.2l1.2 3.1 3.1 1.2-3.1 1.2L12 15.8l-1.2-3.1-3.1-1.2 3.1-1.2z" fill="currentColor" stroke="none"/>
+              <circle class="elo-fx-spark-sub" cx="7.2" cy="8.2" r="1.2" fill="currentColor" stroke="none"/>
+              <circle class="elo-fx-spark-sub s2" cx="16.8" cy="15.8" r="1.1" fill="currentColor" stroke="none"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'mcp_tool':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <g class="elo-fx-mcp-left">
+                <rect x="2.5" y="7.5" width="6.5" height="9" rx="2" fill="rgba(var(--holo-rgb), 0.16)"/>
+                <line x1="9" y1="10" x2="11.2" y2="10"/>
+                <line x1="9" y1="14" x2="11.2" y2="14"/>
+              </g>
+              <g class="elo-fx-mcp-right">
+                <rect x="15" y="7.5" width="6.5" height="9" rx="2" fill="rgba(var(--holo-rgb), 0.16)"/>
+                <line x1="12.8" y1="10" x2="15" y2="10"/>
+                <line x1="12.8" y1="14" x2="15" y2="14"/>
+              </g>
+              <circle class="elo-fx-mcp-bridge" cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'create_document':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line class="elo-fx-doc-line l1" x1="8" y1="12" x2="16" y2="12"/>
+              <line class="elo-fx-doc-line l2" x1="8" y1="15" x2="16" y2="15"/>
+              <line class="elo-fx-doc-line l3" x1="8" y1="18" x2="13" y2="18"/>
+              <line class="elo-fx-doc-line l4" x1="8" y1="9" x2="11" y2="9"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        case 'copy':
+          return `
+            <svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="4" width="11" height="14" rx="2"/>
+              <g class="elo-fx-copy-ghost">
+                <rect x="4" y="4" width="11" height="14" rx="2" fill="rgba(var(--holo-rgb), 0.16)" stroke-dasharray="2.5 2"/>
+              </g>
+            </svg>
+          `;
+        case 'agenda_schedule':
+          return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="elo-fx-bell-body" d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              <circle class="elo-fx-cal-dot" cx="18" cy="5.5" r="2" fill="currentColor" stroke="none"/>
+            </svg>
+            <div class="elo-fx-sheen"></div>
+          `;
+        default:
+          return '';
+      }
+    }
+
+    let currentMode = 'cycle';
+    const layerEl = document.getElementById('elo-action-effects-layer');
+    const activeSlots = new Map();
+    let seq = 1;
+
+    function createChipEl(spec, state) {
+      const chip = document.createElement('div');
+      chip.className = 'elo-fx-chip';
+      if (spec.cyan) chip.classList.add('cyan-theme');
+      chip.dataset.action = spec.action;
+      if (state === 'started') chip.dataset.streaming = 'true';
+      if (state === 'failed') chip.dataset.status = 'failed';
+      if (state === 'succeeded') chip.classList.add('is-done');
+
+      const stage = document.createElement('div');
+      stage.className = 'elo-fx-icon-stage';
+      stage.innerHTML = buildSvg(spec.action);
+
+      const meta = document.createElement('div');
+      meta.className = 'elo-fx-meta';
+      const kicker = document.createElement('span');
+      kicker.className = 'elo-fx-kicker';
+      kicker.textContent =
+        state === 'failed'
+          ? 'Não concluído'
+          : state === 'started'
+            ? spec.kickerStart
+            : spec.kickerDone;
+      const name = document.createElement('span');
+      name.className = 'elo-fx-name';
+      name.textContent = spec.sampleName;
+
+      meta.append(kicker, name);
+      chip.append(stage, meta);
+      return { chip, kicker };
+    }
+
+    function reflowFloating() {
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 800;
+      const cardW = vw < 680 ? Math.min(228, vw - 24) : 244;
+      let idx = 0;
+      for (const entry of activeSlots.values()) {
+        const x = Math.max(12, vw - cardW - 18);
+        const y = Math.max(152, vh - 84 - idx * 62);
+        entry.slotEl.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+        idx++;
+      }
+    }
+
+    function dismissFloating(id) {
+      const entry = activeSlots.get(id);
+      if (!entry || entry.closing) return;
+      entry.closing = true;
+      if (entry.timer) clearTimeout(entry.timer);
+      entry.chip.classList.remove('is-entering');
+      entry.chip.classList.add('is-exiting');
+      setTimeout(() => {
+        entry.slotEl.remove();
+        activeSlots.delete(id);
+        reflowFloating();
+      }, 420);
+    }
+
+    function spawnFloating(spec) {
+      if (activeSlots.size >= 6) {
+        const oldest = activeSlots.keys().next().value;
+        if (oldest) dismissFloating(oldest);
+      }
+      const id = `demo-${seq++}`;
+      const slotEl = document.createElement('div');
+      slotEl.className = 'elo-fx-slot';
+      const initialState = currentMode === 'cycle' ? 'started' : currentMode;
+      const { chip, kicker } = createChipEl(spec, initialState);
+      chip.classList.add('is-entering');
+      slotEl.appendChild(chip);
+      layerEl.appendChild(slotEl);
+
+      const entry = { id, slotEl, chip, kicker, timer: null, closing: false };
+      activeSlots.set(id, entry);
+      reflowFloating();
+
+      if (currentMode === 'cycle') {
+        entry.timer = setTimeout(() => {
+          chip.dataset.streaming = 'false';
+          chip.classList.add('is-done');
+          kicker.textContent = spec.kickerDone;
+          entry.timer = setTimeout(() => dismissFloating(id), 2100);
+        }, 1050);
+      } else {
+        entry.timer = setTimeout(() => dismissFloating(id), 2500);
+      }
+    }
+
+    function renderGrid(containerId, list) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = '';
+      const cardState = currentMode === 'cycle' ? 'succeeded' : currentMode;
+      for (const spec of list) {
+        const card = document.createElement('div');
+        card.className = 'demo-card';
+        card.innerHTML = `
+          <div class="demo-card-top">
+            <span class="demo-code">${spec.action}</span>
+            <span class="demo-tag">${spec.tag}</span>
+          </div>
+          <div class="demo-stage"></div>
+          <p class="demo-desc">${spec.desc}</p>
+          <div class="demo-tools">${spec.tools}</div>
+        `;
+        const { chip } = createChipEl(spec, cardState);
+        card.querySelector('.demo-stage').appendChild(chip);
+        card.addEventListener('click', () => spawnFloating(spec));
+        el.appendChild(card);
+      }
+    }
+
+    function renderAllGrids() {
+      renderGrid('grid-pack1', PACK_1);
+      renderGrid('grid-pack2', PACK_2);
+      renderGrid('grid-ref', REF_EXISTING);
+    }
+
+    document.querySelectorAll('[data-persona-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.body.dataset.persona = btn.dataset.personaBtn;
+        document.querySelectorAll('[data-persona-btn]').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+
+    document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.body.dataset.theme = btn.dataset.themeBtn;
+        document.querySelectorAll('[data-theme-btn]').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+
+    document.querySelectorAll('[data-mode-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentMode = btn.dataset.modeBtn;
+        document.querySelectorAll('[data-mode-btn]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderAllGrids();
+      });
+    });
+
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      for (const id of Array.from(activeSlots.keys())) dismissFloating(id);
+    });
+
+    let paradeTimers = [];
+    document.getElementById('btn-parade').addEventListener('click', () => {
+      paradeTimers.forEach(clearTimeout);
+      paradeTimers = [];
+      const allNew = [...PACK_1, ...PACK_2];
+      allNew.forEach((spec, i) => {
+        paradeTimers.push(setTimeout(() => spawnFloating(spec), i * 520));
+      });
+    });
+
+    window.addEventListener('resize', reflowFloating);
+    renderAllGrids();
+  </script>
+</body>
+</html>

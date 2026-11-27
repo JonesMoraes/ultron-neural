@@ -1,0 +1,16 @@
+{
+  "name": "browser-agent",
+  "version": "1.0.0",
+  "description": "CLI and agent tool to control Google Chrome via the official Codex Chrome extension native host",
+  "type": "module",
+  "main": "src/bridge.mjs",
+  "bin": {
+    "browser-agent": "./bin/browser-agent.mjs"
+  },
+  "scripts": {
+    "test": "node bin/browser-agent.mjs status"
+  },
+  "keywords": ["browser", "agent", "chrome", "automation"],
+  "author": "Sol & Dani",
+  "license": "MIT"
+}

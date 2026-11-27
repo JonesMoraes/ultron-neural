@@ -1,0 +1,258 @@
+[
+  {
+    "id": "Enceladus",
+    "name": "Enceladus (Voz Principal do ULTRON)",
+    "gender": "Masculina",
+    "description": "Voz masculina potente, poderosa, firme e carismática — o brother parceiro oficial do ULTRON.",
+    "is_default": true,
+    "is_primary": true
+  },
+  {
+    "id": "Despina",
+    "name": "Despina",
+    "gender": "Feminina",
+    "description": "Voz feminina suave, calma e acolhedora (tom médio).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Puck",
+    "name": "Puck",
+    "gender": "Masculina",
+    "description": "Voz masculina animada, dinâmica, expressiva e ágil.",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Charon",
+    "name": "Charon",
+    "gender": "Masculina",
+    "description": "Voz masculina informativa, confiante e acolhedora.",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Fenrir",
+    "name": "Fenrir",
+    "gender": "Masculina",
+    "description": "Voz masculina entusiasmada, encorpada e enérgica.",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Achird",
+    "name": "Achird",
+    "gender": "Masculina",
+    "description": "Voz masculina amigável, serena e pausada (tom médio-grave).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Algenib",
+    "name": "Algenib",
+    "gender": "Masculina",
+    "description": "Voz masculina rouca, executiva e profissional (tom grave).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Algieba",
+    "name": "Algieba",
+    "gender": "Masculina",
+    "description": "Voz masculina tranquila e ponderada (tom grave).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Alnilam",
+    "name": "Alnilam",
+    "gender": "Masculina",
+    "description": "Voz masculina firme, ressonante e profunda (tom médio-grave).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Iapetus",
+    "name": "Iapetus",
+    "gender": "Masculina",
+    "description": "Voz masculina clara, madura e compenetrada (tom médio-grave).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Orion",
+    "name": "Orion",
+    "gender": "Masculina",
+    "description": "Voz masculina clássica, articulada e firme.",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Orus",
+    "name": "Orus",
+    "gender": "Masculina",
+    "description": "Voz masculina firme, enérgica e direta (tom médio-grave).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Rasalgethi",
+    "name": "Rasalgethi",
+    "gender": "Masculina",
+    "description": "Voz masculina informativa, robusta e pausada (tom médio).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Sadachbia",
+    "name": "Sadachbia",
+    "gender": "Masculina",
+    "description": "Voz masculina alegre, atenta e paciente (tom grave).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Sadaltager",
+    "name": "Sadaltager",
+    "gender": "Masculina",
+    "description": "Voz masculina intelectual, técnica e objetiva (tom médio).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Schedar",
+    "name": "Schedar",
+    "gender": "Masculina",
+    "description": "Voz masculina equilibrada, firme e centrada (tom médio-grave).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Umbriel",
+    "name": "Umbriel",
+    "gender": "Masculina",
+    "description": "Voz masculina tranquila, grave e atmosférica (tom médio-grave).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Zubenelgenubi",
+    "name": "Zubenelgenubi",
+    "gender": "Masculina",
+    "description": "Voz masculina casual, audível e categórica (tom médio-grave).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Achernar",
+    "name": "Achernar",
+    "gender": "Feminina",
+    "description": "Voz feminina calma, nítida e suave (tom agudo/suave).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Aoede",
+    "name": "Aoede",
+    "gender": "Feminina",
+    "description": "Voz feminina descontraída, profunda e serena (tom médio).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Autonoe",
+    "name": "Autonoe",
+    "gender": "Feminina",
+    "description": "Voz feminina brilhante, calorosa e acolhedora (tom médio).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Callirrhoe",
+    "name": "Callirrhoe",
+    "gender": "Feminina",
+    "description": "Voz feminina descontraída, melódica e suave (tom médio).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Erinome",
+    "name": "Erinome",
+    "gender": "Feminina",
+    "description": "Voz feminina clara, precisa e equilibrada (tom médio).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Gacrux",
+    "name": "Gacrux",
+    "gender": "Feminina",
+    "description": "Voz feminina madura, estável e segura (tom médio).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Kore",
+    "name": "Kore",
+    "gender": "Feminina",
+    "description": "Voz feminina firme, carinhosa, amiga e companheira (tom médio).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Laomedeia",
+    "name": "Laomedeia",
+    "gender": "Feminina",
+    "description": "Voz feminina animada, refinada e fluida (tom agudo).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Leda",
+    "name": "Leda",
+    "gender": "Feminina",
+    "description": "Voz feminina jovem, afável e participativa (tom agudo).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Pulcherrima",
+    "name": "Pulcherrima",
+    "gender": "Feminina",
+    "description": "Voz feminina direta, nobre e harmoniosa (tom médio).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Sulafat",
+    "name": "Sulafat",
+    "gender": "Feminina",
+    "description": "Voz feminina calorosa, aberta e simpática (tom médio).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Ursa",
+    "name": "Ursa",
+    "gender": "Feminina",
+    "description": "Voz feminina firme, assertiva e confiável.",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Vindemiatrix",
+    "name": "Vindemiatrix",
+    "gender": "Feminina",
+    "description": "Voz feminina gentil, analítica e articulada (tom médio).",
+    "is_default": false,
+    "is_primary": false
+  },
+  {
+    "id": "Zephyr",
+    "name": "Zephyr (Voz Principal da JINX)",
+    "gender": "Feminina",
+    "description": "Voz feminina brilhante, jovem (~18 anos), suave, doce, alegre e animada — padrão oficial da JINX.",
+    "is_default": true,
+    "is_primary": true
+  }
+]

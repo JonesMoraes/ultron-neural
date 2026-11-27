@@ -1,0 +1,10 @@
+.mcp-test-history {
+  margin: 5px 0 0;
+  color: inherit;
+  opacity: .86;
+  font-size: .72rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.mcp-test-history[data-result="ok"] { color: #86efac; }
+.mcp-test-history[data-result="error"] { color: #fca5a5; }

@@ -1,0 +1,90 @@
+#top-left-controls {
+  gap: 8px;
+}
+#top-left-controls > button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  min-width: 0;
+  padding: 0;
+}
+#top-left-controls > button > svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+#top-left-controls > button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+#top-left-controls #mic-mode-label,
+#mute-button:not(.is-muted) .icon-mute-off,
+#mute-button.is-muted .icon-mute-on,
+#mic-mode-button:not(.is-protected) .icon-mic-mode-check,
+#mic-mode-button.is-protected .icon-mic-mode-wave {
+  display: none;
+}
+#top-left-controls .diary-badge-count,
+#top-left-controls .agenda-badge-count {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  box-sizing: border-box;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: 9px;
+}
+@media (max-width: 640px) {
+  #top-left-controls { gap: 6px; }
+}
+
+#settings-save-btn[hidden] { display: none !important; }
+
+.provider-heading {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.provider-key-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+  font-size: .72rem;
+  font-weight: 500;
+}
+.provider-key-identity {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: .86;
+}
+.provider-key-test {
+  white-space: nowrap;
+  font-size: .68rem;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 999px;
+}
+.provider-key-test[hidden] { display: none; }
+.provider-key-test[data-state="ok"] { color: #86efac; }
+.provider-key-test[data-state="limited"],
+.provider-key-test[data-state="auth"] { color: #fcd34d; }
+.provider-key-test[data-state="invalid"],
+.provider-key-test[data-state="failed"] { color: #fca5a5; }
+
+#tab-panel-remote-access [hidden] { display: none !important; }
+#ultron-remote-frame {
+  width: 100%;
+  max-height: min(70vh, 800px);
+  object-fit: contain;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 12px;
+}

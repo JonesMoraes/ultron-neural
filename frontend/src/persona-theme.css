@@ -1,0 +1,376 @@
+/* Shared UI palette. Original colors are restored automatically with Elo. */
+:root {
+  --ui-255-186-8: 255, 186, 8;
+  --ui-255-184-0: 255, 184, 0;
+  --ui-255-170-0: 255, 170, 0;
+  --ui-16-185-129: 16, 185, 129;
+  --ui-5-150-105: 5, 150, 105;
+  --ui-255-214-10: 255, 214, 10;
+  --ui-10-14-24: 10, 14, 24;
+  --ui-34-197-94: 34, 197, 94;
+  --ui-239-68-68: 239, 68, 68;
+  --ui-74-222-128: 74, 222, 128;
+  --ui-248-113-113: 248, 113, 113;
+  --ui-16-22-38: 16, 22, 38;
+  --ui-8-12-22: 8, 12, 22;
+  --ui-255-160-160: 255, 160, 160;
+  --ui-255-215-0: 255, 215, 0;
+  --ui-255-208-0: 255, 208, 0;
+  --ui-32-22-10: 32, 22, 10;
+  --ui-18-12-6: 18, 12, 6;
+  --ui-10-15-28: 10, 15, 28;
+  --ui-5-8-18: 5, 8, 18;
+  --ui-18-13-6: 18, 13, 6;
+  --ui-255-220-100: 255, 220, 100;
+  --ui-245-158-11: 245, 158, 11;
+  --ui-217-119-6: 217, 119, 6;
+  --ui-255-140-0: 255, 140, 0;
+  --ui-217-72-15: 217, 72, 15;
+  --ui-255-160-0: 255, 160, 0;
+  --ui-255-224-102: 255, 224, 102;
+  --ui-255-152-0: 255, 152, 0;
+  --ui-230-81-0: 230, 81, 0;
+  --ui-255-100-0: 255, 100, 0;
+  --ui-0-229-255: 0, 229, 255;
+  --ui-128-240-255: 128, 240, 255;
+  --ui-0-168-232: 0, 168, 232;
+  --ui-0-119-182: 0, 119, 182;
+  --ui-0-180-216: 0, 180, 216;
+  --ui-20-14-6: 20, 14, 6;
+  --ui-252-165-165: 252, 165, 165;
+  --ui-10-16-28: 10, 16, 28;
+  --ui-6-10-20: 6, 10, 20;
+  --ui-0-240-255: 0, 240, 255;
+  --ui-255-194-51: 255, 194, 51;
+  --ui-255-95-86: 255, 95, 86;
+  --ui-255-189-46: 255, 189, 46;
+  --ui-39-201-63: 39, 201, 63;
+  --ui-12-17-30: 12, 17, 30;
+  --ui-255-30-39: 255, 30, 39;
+  --ui-4-7-16: 4, 7, 16;
+  --ui-0-195-255: 0, 195, 255;
+  --ui-8-16-26: 8, 16, 26;
+  --ui-4-9-18: 4, 9, 18;
+  --ui-0-255-204: 0, 255, 204;
+  --ui-255-59-48: 255, 59, 48;
+  --ui-205-127-50: 205, 127, 50;
+  --ui-255-136-0: 255, 136, 0;
+  --ui-255-51-102: 255, 51, 102;
+  --ui-14-18-28: 14, 18, 28;
+  --ui-52-211-153: 52, 211, 153;
+  --ui-30-45-39: 30, 45, 39;
+  --ui-46-30-18: 46, 30, 18;
+  --ui-255-215-100: 255, 215, 100;
+  --ui-255-251-240: 255, 251, 240;
+  --ui-230-57-70: 230, 57, 70;
+  --ui-255-117-143: 255, 117, 143;
+  --ui-144-224-239: 144, 224, 239;
+  --ui-226-232-240: 226, 232, 240;
+  --ui-255-209-102: 255, 209, 102;
+  --ui-254-240-138: 254, 240, 138;
+  --ui-56-189-248: 56, 189, 248;
+  --ui-255-200-0: 255, 200, 0;
+  --ui-255-251-235: 255, 251, 235;
+  --ui-12-18-32: 12, 18, 32;
+  --ui-112-214-255: 112, 214, 255;
+  --ui-255-243-176: 255, 243, 176;
+  --ui-203-213-225: 203, 213, 225;
+  --ui-71-85-105: 71, 85, 105;
+  --ui-110-231-183: 110, 231, 183;
+  --ui-148-163-184: 148, 163, 184;
+  --ui-20-15-8: 20, 15, 8;
+  --ui-255-237-213: 255, 237, 213;
+  --ui-8-16-30: 8, 16, 30;
+  --ui-16-26-38: 16, 26, 38;
+  --ui-6-12-20: 6, 12, 20;
+  --ui-16-18-28: 16, 18, 28;
+  --ui-20-16-8: 20, 16, 8;
+  --ui-255-115-0: 255, 115, 0;
+  --ui-255-60-60: 255, 60, 60;
+  --ui-255-119-0: 255, 119, 0;
+  --ui-179-71-0: 179, 71, 0;
+  --ui-24-18-10: 24, 18, 10;
+  --ui-255-112-188: 255, 112, 188;
+}
+html[data-persona="maya"] {
+  --ui-255-186-8: 255, 8, 132;
+  --ui-255-170-0: 255, 0, 128;
+  --ui-16-185-129: 185, 16, 101;
+  --ui-5-150-105: 150, 5, 78;
+  --ui-255-214-10: 255, 10, 133;
+  --ui-10-14-24: 26, 8, 17;
+  --ui-34-197-94: 197, 34, 116;
+  --ui-239-68-68: 239, 68, 154;
+  --ui-74-222-128: 222, 74, 148;
+  --ui-248-113-113: 248, 113, 180;
+  --ui-16-22-38: 42, 12, 27;
+  --ui-8-12-22: 23, 7, 15;
+  --ui-255-160-160: 255, 160, 208;
+  --ui-255-215-0: 255, 0, 128;
+  --ui-255-208-0: 255, 0, 128;
+  --ui-32-22-10: 33, 9, 21;
+  --ui-18-12-6: 19, 5, 12;
+  --ui-10-15-28: 29, 9, 19;
+  --ui-5-8-18: 18, 5, 12;
+  --ui-18-13-6: 19, 5, 12;
+  --ui-255-220-100: 255, 100, 178;
+  --ui-245-158-11: 245, 11, 128;
+  --ui-217-119-6: 217, 6, 112;
+  --ui-255-140-0: 255, 0, 128;
+  --ui-217-72-15: 217, 15, 116;
+  --ui-255-160-0: 255, 0, 128;
+  --ui-255-224-102: 255, 102, 179;
+  --ui-255-152-0: 255, 0, 128;
+  --ui-230-81-0: 230, 0, 115;
+  --ui-255-100-0: 255, 0, 128;
+  --ui-0-229-255: 255, 0, 128;
+  --ui-128-240-255: 255, 128, 192;
+  --ui-0-168-232: 232, 0, 116;
+  --ui-0-119-182: 182, 0, 91;
+  --ui-0-180-216: 216, 0, 108;
+  --ui-20-14-6: 20, 6, 13;
+  --ui-252-165-165: 252, 165, 209;
+  --ui-10-16-28: 29, 9, 19;
+  --ui-6-10-20: 20, 6, 13;
+  --ui-0-240-255: 255, 0, 128;
+  --ui-255-194-51: 255, 51, 153;
+  --ui-255-95-86: 255, 86, 171;
+  --ui-255-189-46: 255, 46, 151;
+  --ui-39-201-63: 201, 39, 120;
+  --ui-12-17-30: 33, 9, 21;
+  --ui-255-30-39: 255, 30, 143;
+  --ui-4-7-16: 16, 4, 10;
+  --ui-0-195-255: 255, 0, 128;
+  --ui-8-16-26: 26, 8, 17;
+  --ui-4-9-18: 18, 4, 11;
+  --ui-0-255-204: 255, 0, 128;
+  --ui-255-59-48: 255, 48, 152;
+  --ui-205-127-50: 205, 50, 128;
+  --ui-255-136-0: 255, 0, 128;
+  --ui-255-51-102: 255, 51, 153;
+  --ui-14-18-28: 33, 9, 21;
+  --ui-52-211-153: 211, 52, 132;
+  --ui-30-45-39: 58, 17, 38;
+  --ui-46-30-18: 50, 14, 32;
+  --ui-255-215-100: 255, 100, 178;
+  --ui-255-251-240: 255, 240, 248;
+  --ui-230-57-70: 230, 57, 144;
+  --ui-255-117-143: 255, 117, 186;
+  --ui-144-224-239: 239, 144, 192;
+  --ui-226-232-240: 245, 221, 233;
+  --ui-255-209-102: 255, 102, 179;
+  --ui-254-240-138: 254, 138, 196;
+  --ui-56-189-248: 248, 56, 152;
+  --ui-255-200-0: 255, 0, 128;
+  --ui-255-251-235: 255, 235, 245;
+  --ui-12-18-32: 34, 10, 22;
+  --ui-112-214-255: 255, 112, 184;
+  --ui-255-243-176: 255, 176, 216;
+  --ui-203-213-225: 237, 191, 214;
+  --ui-71-85-105: 136, 40, 88;
+  --ui-110-231-183: 231, 110, 171;
+  --ui-148-163-184: 215, 117, 166;
+  --ui-20-15-8: 22, 6, 14;
+  --ui-255-237-213: 255, 213, 234;
+  --ui-8-16-30: 30, 8, 19;
+  --ui-16-26-38: 42, 12, 27;
+  --ui-6-12-20: 20, 6, 13;
+  --ui-16-18-28: 34, 10, 22;
+  --ui-20-16-8: 22, 6, 14;
+  --ui-255-115-0: 255, 0, 128;
+  --ui-255-60-60: 255, 60, 158;
+  --ui-255-119-0: 255, 0, 128;
+  --ui-179-71-0: 179, 0, 90;
+  --ui-24-18-10: 26, 8, 17;
+  --ui-255-112-188: 255, 112, 184;
+  --ui-255-184-0: 255, 105, 180;
+}
+
+html[data-persona="maya"] #chat-panel {
+  background: linear-gradient(135deg, rgba(255, 255, 255, .07) 0%, rgba(83, 14, 55, .30) 35%, rgba(21, 8, 21, .44) 100%);
+  border-color: rgba(255, 130, 196, .28);
+  border-top-color: rgba(255, 200, 232, .46);
+  box-shadow:
+    0 20px 56px -14px rgba(0,0,0,.60),
+    0 0 28px rgba(255,45,151,.16),
+    inset 0 1px 1px rgba(255,210,232,.24),
+    inset 0 -1px 1px rgba(0,0,0,.22);
+}
+html[data-persona="maya"] .assistant-message {
+  background: rgba(255, 130, 196, .065);
+  border-color: rgba(255, 130, 196, .16);
+  border-top-color: rgba(255, 190, 224, .26);
+}
+html[data-persona="maya"] .chat-input-glow-frame,
+html[data-persona="maya"] .hud-song-card,
+html[data-persona="maya"] .hud-clock-card,
+html[data-persona="maya"] .hud-weather-card,
+html[data-persona="maya"] .hud-sports-card,
+html[data-persona="maya"] .hud-celestial-card,
+html[data-persona="maya"] .settings-input:focus,
+html[data-persona="maya"] .settings-textarea:focus,
+html[data-persona="maya"] #diary-search-input:focus {
+  --lights: conic-gradient(
+    from var(--turn),
+    rgba(25, 12, 28, 0.08) 0deg,
+    #ff2e93 24deg,
+    #ec4899 48deg,
+    #d946ef 72deg,
+    rgba(25, 12, 28, 0.08) 105deg,
+    rgba(14, 20, 32, 0.08) 180deg,
+    #00f0ff 204deg,
+    #25e7ff 228deg,
+    #38bdf8 252deg,
+    rgba(14, 20, 32, 0.08) 285deg,
+    rgba(25, 12, 28, 0.08) 360deg
+  );
+}
+html[data-persona="maya"] #chat-input { background: rgba(40,12,31,.26); }
+html[data-persona="maya"] .chat-input-glow-frame:focus-within #chat-input { background: rgba(38, 14, 30, 0.88); }
+
+html[data-persona="maya"] .hud-song-kicker {
+  color: #ffe0ef;
+}
+
+html[data-persona="maya"] .hud-music-spotify-card {
+  --lights: linear-gradient(135deg, #f76cae 4%, #f5a2cc 32%, #b4e6c6 69%, #1ed760 100%);
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(255, 112, 183, 0.19), transparent 67%),
+    linear-gradient(155deg, rgba(81, 28, 64, 0.52), rgba(23, 12, 27, 0.69));
+  border: 1px solid transparent !important;
+  box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.55), 0 0 22px rgba(244, 99, 173, 0.20) !important;
+}
+
+html[data-persona="maya"] .hud-music-spotify-card::after {
+  opacity: 0.86;
+}
+
+html[data-persona="maya"] .hud-spotify-btn-play {
+  background: linear-gradient(135deg, #ffc0de, #f477ba) !important;
+  color: #371329 !important;
+  box-shadow: 0 0 12px rgba(244, 119, 186, 0.4) !important;
+}
+
+html[data-persona="maya"] .hud-spotify-btn-play:hover {
+  background: linear-gradient(135deg, #ffdbed, #ff95cb) !important;
+}
+
+html[data-persona="maya"] .hud-music-spotify-card .hud-music-status-pill.is-live {
+  color: #ffc1e2;
+  background: rgba(248, 116, 184, 0.14);
+  border-color: rgba(248, 116, 184, 0.35);
+}
+
+html[data-persona="maya"] .settings-input:focus,
+html[data-persona="maya"] .settings-textarea:focus,
+html[data-persona="maya"] #diary-search-input:focus {
+  background: 
+    linear-gradient(#1c0a18, #1c0a18) padding-box,
+    var(--lights) border-box !important;
+  box-shadow: none !important;
+}
+html[data-persona="maya"] .hud-clock-card,
+html[data-persona="maya"] .hud-weather-card,
+html[data-persona="maya"] .hud-sports-card,
+html[data-persona="maya"] .hud-celestial-card,
+html[data-persona="maya"] .hud-conatus-card,
+html[data-persona="maya"] .hud-word-card {
+  box-shadow:
+    -10px -2px 28px -6px rgba(0, 240, 255, 0.28),
+    10px 2px 28px -6px rgba(255, 46, 147, 0.30),
+    0 24px 60px -15px rgba(0, 0, 0, 0.62),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 1px 0 rgba(0, 0, 0, 0.25);
+}
+html[data-persona="maya"] .hud-conatus-card,
+html[data-persona="maya"] .hud-word-card {
+  background: linear-gradient(145deg, rgba(0, 240, 255, 0.08) 0%, rgba(20, 14, 28, 0.38) 44%, rgba(255, 46, 147, 0.09) 76%, rgba(10, 6, 14, 0.52) 100%);
+}
+html[data-persona="maya"] .hud-clock-card::before,
+html[data-persona="maya"] .hud-weather-card::before,
+html[data-persona="maya"] .hud-sports-card::before,
+html[data-persona="maya"] .hud-celestial-card::before,
+html[data-persona="maya"] .hud-conatus-card::before,
+html[data-persona="maya"] .hud-word-card::before {
+  background:
+    radial-gradient(circle at 16% 84%, rgba(0, 240, 255, 0.18) 0%, rgba(56, 189, 248, 0.07) 34%, transparent 62%),
+    radial-gradient(circle at 84% 16%, rgba(255, 46, 147, 0.20) 0%, rgba(255, 20, 147, 0.07) 34%, transparent 62%);
+}
+html[data-persona="maya"] .hud-weather-time-indicator { color: #ff8bc3; }
+html[data-persona="maya"] .hud-clock-badge {
+  color: #f9a8d4;
+}
+html[data-persona="maya"] .hud-clock-digits {
+  color: #f0f9ff !important;
+  text-shadow:
+    0 0 18px rgba(56, 189, 248, 0.95),
+    0 0 38px rgba(0, 240, 255, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.72) !important;
+}
+html[data-persona="maya"] .hud-clock-colon {
+  color: #38bdf8 !important;
+  text-shadow: 0 0 16px rgba(56, 189, 248, 0.9) !important;
+}
+html[data-persona="maya"] .hud-clock-seconds {
+  color: #7dd3fc !important;
+  text-shadow: 0 0 14px rgba(56, 189, 248, 0.78) !important;
+}
+html[data-persona="maya"] .hud-sports-header {
+  background: linear-gradient(110deg, rgba(0, 240, 255, 0.14) 0%, rgba(28, 12, 34, 0.58) 50%, rgba(255, 46, 147, 0.18) 100%);
+  border-bottom-color: rgba(255, 46, 147, 0.22);
+}
+html[data-persona="maya"] .hud-sports-espn-tag.is-google {
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.24), rgba(255, 46, 147, 0.28));
+  border-color: rgba(255, 46, 147, 0.48);
+}
+html[data-persona="maya"] .hud-sports-vs-badge {
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(255, 46, 147, 0.22));
+  border-color: rgba(255, 46, 147, 0.48);
+  color: #fbcfe8;
+  text-shadow: 0 0 10px rgba(255, 46, 147, 0.45);
+}
+html[data-persona="maya"] .hud-sports-google-summary {
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.10), rgba(24, 12, 30, 0.65) 55%, rgba(255, 46, 147, 0.10));
+  border-color: rgba(255, 46, 147, 0.24);
+  border-left-color: rgba(255, 46, 147, 0.85);
+}
+
+/* Dynamic HUDs supply inline accents; keep those in the active persona too,
+   except Conatus cards/pills which must preserve each real emotion's color. */
+html[data-persona="maya"] [style*="--glow-accent"]:not(.hud-conatus-card),
+html[data-persona="maya"] [style*="--lamp-glow"] {
+  --glow-accent: #ff58ad !important;
+  --lamp-glow: #ff58ad !important;
+}
+html[data-persona="maya"] .hud-metric-val,
+html[data-persona="maya"] .hud-security-tile-value { color: #ff8bc3 !important; }
+html[data-persona="maya"] .hud-meter-fill,
+html[data-persona="maya"] .hud-image-badge-dot,
+html[data-persona="maya"] .hud-smart-pulse-dot {
+  background: #ff58ad !important;
+  box-shadow: 0 0 8px rgba(255,88,173,.5) !important;
+}
+html[data-persona="maya"] .hud-server-telemetry-card {
+  background: linear-gradient(
+    158deg,
+    rgba(22, 11, 30, 0.92) 0%,
+    rgba(12, 7, 20, 0.95) 55%,
+    rgba(7, 4, 14, 0.97) 100%
+  );
+  border-color: rgba(255, 88, 173, 0.32);
+  border-top-color: rgba(0, 240, 255, 0.85);
+  box-shadow:
+    -12px -2px 34px -6px rgba(0, 240, 255, 0.22),
+    12px 2px 34px -6px rgba(255, 46, 147, 0.26),
+    0 28px 70px -12px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+html[data-persona="maya"] .hud-telemetry-heading {
+  color: #f9a8d4;
+}
+html[data-persona="maya"] .hud-tech-corner {
+  border-color: rgba(255, 88, 173, 0.72);
+}
+html[data-persona="maya"] .hud-telemetry-sig {
+  color: rgba(249, 168, 212, 0.78);
+}

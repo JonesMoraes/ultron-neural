@@ -1,0 +1,933 @@
+:root {
+  --holo-color: #ffc64f;
+  --holo-rgb: 255, 184, 35;
+  --fx-duration-enter: 340ms;
+  --fx-duration-hold: 1650ms;
+  --fx-duration-exit: 420ms;
+  --fx-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --fx-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --fx-travel: 16px;
+  --fx-glow-alpha: 0.78;
+}
+
+html[data-persona="maya"] {
+  --holo-color: #ff80c2;
+  --holo-rgb: 255, 70, 163;
+}
+
+.elo-fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+}
+
+.elo-fx-slot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: transform 280ms var(--fx-ease-out);
+}
+
+.elo-fx-chip {
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 10px;
+  border-radius: 13px;
+  background: rgba(11, 15, 25, 0.72);
+  border: 1px solid rgba(var(--holo-rgb, 255, 184, 35), 0.34);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(3px) saturate(125%);
+  -webkit-backdrop-filter: blur(3px) saturate(125%);
+  color: #f5f0e6;
+  max-width: min(260px, 68vw);
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.elo-fx-layer[data-hide-names="true"] .elo-fx-chip {
+  padding: 9px;
+  gap: 0;
+  border-radius: 14px;
+}
+
+.elo-fx-layer[data-hide-names="true"] .elo-fx-meta {
+  display: none;
+}
+
+.elo-fx-chip.is-batch {
+  gap: 12px;
+}
+
+.elo-fx-chip.is-batch .elo-fx-icon-stage {
+  width: auto;
+  min-width: 56px;
+  height: auto;
+}
+
+.elo-fx-chip.is-batch .elo-fx-meta {
+  display: flex;
+}
+
+.elo-fx-icon-stage {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--holo-color, #ffc64f);
+  opacity: calc(0.65 + 0.35 * var(--fx-glow-alpha));
+}
+
+.elo-fx-icon-stage svg {
+  width: 28px;
+  height: 28px;
+  overflow: visible;
+}
+
+.elo-fx-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.elo-fx-kicker {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: rgba(var(--holo-rgb, 255, 184, 35), 0.92);
+  line-height: 1.15;
+}
+
+.elo-fx-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f5f0e6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+
+.elo-fx-rename-track {
+  position: relative;
+  height: 16px;
+  overflow: hidden;
+}
+
+.elo-fx-rename-old,
+.elo-fx-rename-new {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.elo-fx-rename-old {
+  color: #b6b0a6;
+  text-decoration: line-through;
+  opacity: 0.78;
+  animation: eloFxRenameOut 700ms var(--fx-ease-in-out) 260ms forwards;
+}
+
+.elo-fx-rename-new {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: eloFxRenameIn 480ms var(--fx-ease-out) 540ms forwards;
+}
+
+@keyframes eloFxChipSprout {
+  0% { opacity: 0; transform: translate3d(0, var(--fx-travel), 0) scale(0.76); }
+  65% { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.03); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes eloFxChipDissolve {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, calc(var(--fx-travel) * -0.7), 0) scale(0.92); }
+}
+
+.elo-fx-chip.is-entering {
+  animation: eloFxChipSprout var(--fx-duration-enter) var(--fx-ease-out) both;
+}
+
+.elo-fx-chip.is-exiting {
+  animation: eloFxChipDissolve var(--fx-duration-exit) var(--fx-ease-in-out) forwards;
+}
+
+.elo-fx-doc-line {
+  transform-box: fill-box;
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0.2;
+}
+
+.elo-fx-doc-line.l1 { animation: eloFxLineWrite 420ms var(--fx-ease-out) 160ms forwards; }
+.elo-fx-doc-line.l2 { animation: eloFxLineWrite 420ms var(--fx-ease-out) 380ms forwards; }
+.elo-fx-doc-line.l3 { animation: eloFxLineWrite 420ms var(--fx-ease-out) 600ms forwards; }
+.elo-fx-doc-line.l4 { animation: eloFxLineWrite 380ms var(--fx-ease-out) 820ms forwards; }
+
+.elo-fx-chip[data-streaming="true"] .elo-fx-doc-line.l2 {
+  animation: eloFxLineLoop 900ms var(--fx-ease-in-out) 380ms infinite alternate;
+}
+
+.elo-fx-chip[data-streaming="true"] .elo-fx-doc-line.l3 {
+  animation: eloFxLineLoop 900ms var(--fx-ease-in-out) 580ms infinite alternate;
+}
+
+@keyframes eloFxLineWrite {
+  from { transform: scaleX(0); opacity: 0.2; }
+  to { transform: scaleX(1); opacity: 0.95; }
+}
+
+@keyframes eloFxLineLoop {
+  0% { transform: scaleX(0.35); opacity: 0.45; }
+  100% { transform: scaleX(1); opacity: 0.95; }
+}
+
+.elo-fx-sheen {
+  position: absolute;
+  inset: 2px;
+  border-radius: 7px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.elo-fx-sheen::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  width: 55%;
+  left: -65%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  opacity: 0;
+  transform: translateX(0);
+}
+
+.elo-fx-chip.is-done .elo-fx-sheen::after {
+  animation: eloFxSheenPass 560ms var(--fx-ease-out) forwards;
+}
+
+@keyframes eloFxSheenPass {
+  0% { opacity: 0; transform: translateX(0); }
+  30% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateX(260%); }
+}
+
+.elo-fx-folder-front {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: eloFxFolderFlap 980ms var(--fx-ease-in-out) 140ms both;
+}
+
+@keyframes eloFxFolderFlap {
+  0% { transform: scaleY(1); }
+  35% { transform: scaleY(0.76) skewX(-6deg); }
+  72% { transform: scaleY(1.03) skewX(0deg); }
+  100% { transform: scaleY(1); }
+}
+
+.elo-fx-move-file {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxMoveArc 950ms var(--fx-ease-in-out) 120ms forwards;
+}
+
+.elo-fx-move-folder {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: eloFxReceiveFolder 950ms var(--fx-ease-in-out) 120ms forwards;
+}
+
+@keyframes eloFxMoveArc {
+  0% { opacity: 1; transform: translate(-11px, 2px) scale(0.95); }
+  45% { opacity: 1; transform: translate(0px, -11px) scale(0.88); }
+  85% { opacity: 0.95; transform: translate(8px, 1px) scale(0.68); }
+  100% { opacity: 0; transform: translate(9px, 4px) scale(0.5); }
+}
+
+@keyframes eloFxReceiveFolder {
+  0%, 50% { transform: scale(1); }
+  72% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+.elo-fx-copy-ghost {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxCopySlide 860ms var(--fx-ease-out) 150ms forwards;
+}
+
+@keyframes eloFxCopySlide {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.9); }
+  35% { opacity: 0.72; transform: translate(4px, -3px) scale(0.98); }
+  100% { opacity: 0.85; transform: translate(8px, 4px) scale(0.95); }
+}
+
+@keyframes eloFxRenameOut {
+  from { opacity: 0.8; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-9px); }
+}
+
+@keyframes eloFxRenameIn {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.elo-fx-chip[data-action="delete"] .elo-fx-icon-stage {
+  color: rgba(var(--holo-rgb, 255, 184, 35), 0.78);
+}
+
+.elo-fx-delete-body {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxDeleteFade 1100ms var(--fx-ease-in-out) 180ms forwards;
+}
+
+.elo-fx-dust {
+  opacity: 0;
+}
+
+.elo-fx-dust.d1 { animation: eloFxDustFloat1 1050ms var(--fx-ease-out) 260ms forwards; }
+.elo-fx-dust.d2 { animation: eloFxDustFloat2 1050ms var(--fx-ease-out) 330ms forwards; }
+.elo-fx-dust.d3 { animation: eloFxDustFloat3 1050ms var(--fx-ease-out) 390ms forwards; }
+
+@keyframes eloFxDeleteFade {
+  0% { opacity: 1; transform: scale(1); }
+  60% { opacity: 0.45; transform: scale(0.86); }
+  100% { opacity: 0.14; transform: scale(0.72); }
+}
+
+@keyframes eloFxDustFloat1 {
+  0% { opacity: 0; transform: translate(0, 0); }
+  30% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(-8px, -11px) scale(0.5); }
+}
+
+@keyframes eloFxDustFloat2 {
+  0% { opacity: 0; transform: translate(0, 0); }
+  30% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(9px, -9px) scale(0.45); }
+}
+
+@keyframes eloFxDustFloat3 {
+  0% { opacity: 0; transform: translate(0, 0); }
+  30% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate(3px, -14px) scale(0.5); }
+}
+
+.elo-fx-chip[data-status="failed"] {
+  border-color: rgba(216, 200, 184, 0.38);
+}
+
+.elo-fx-chip[data-status="failed"] .elo-fx-icon-stage,
+.elo-fx-chip[data-status="failed"] .elo-fx-kicker {
+  color: #d8c8b8;
+}
+
+.elo-fx-chip[data-status="failed"] .elo-fx-icon-stage {
+  animation: eloFxNeutralShake 440ms var(--fx-ease-in-out) 110ms 2;
+}
+
+@keyframes eloFxNeutralShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.elo-fx-batch-icons {
+  display: grid;
+  grid-template-columns: repeat(4, 10px);
+  gap: 4px;
+  padding: 2px;
+}
+
+.elo-fx-batch-dot {
+  width: 9px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid rgba(var(--holo-rgb, 255, 184, 35), 0.72);
+  background: rgba(var(--holo-rgb, 255, 184, 35), 0.16);
+  opacity: 0;
+  transform: scale(0.5);
+  animation: eloFxBatchPop 280ms var(--fx-ease-out) forwards;
+}
+
+@keyframes eloFxBatchPop {
+  to { opacity: 1; transform: scale(1); }
+}
+
+.elo-fx-scan-beam {
+  transform-box: fill-box;
+  animation: eloFxScanBeam 1.2s var(--fx-ease-in-out) infinite alternate;
+}
+
+@keyframes eloFxScanBeam {
+  0% { transform: translateY(-2px); opacity: 0.45; }
+  100% { transform: translateY(8px); opacity: 1; }
+}
+
+.elo-fx-edit-pen {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxEditPen 1.0s var(--fx-ease-in-out) infinite alternate;
+}
+
+.elo-fx-edit-glow {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: eloFxLineLoop 1.0s var(--fx-ease-in-out) infinite alternate;
+}
+
+@keyframes eloFxEditPen {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  100% { transform: translate(2px, -2px) rotate(-6deg); }
+}
+
+.elo-fx-web-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxWebSpin 2.4s linear infinite;
+}
+
+@keyframes eloFxWebSpin {
+  to { transform: rotate(360deg); }
+}
+
+.elo-fx-term-cursor {
+  animation: eloFxCursorBlink 720ms steps(2, start) infinite;
+}
+
+@keyframes eloFxCursorBlink {
+  0%, 45% { opacity: 1; }
+  50%, 100% { opacity: 0.15; }
+}
+
+.elo-fx-app-arrow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxAppLaunch 950ms var(--fx-ease-out) infinite alternate;
+}
+
+@keyframes eloFxAppLaunch {
+  0% { transform: translate(0, 0); }
+  100% { transform: translate(2px, -2px); }
+}
+
+.elo-fx-click-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxClickPulse 1.15s var(--fx-ease-out) infinite;
+}
+
+.elo-fx-click-cursor {
+  transform-box: fill-box;
+  transform-origin: top left;
+  animation: eloFxClickTap 1.15s var(--fx-ease-in-out) infinite;
+}
+
+@keyframes eloFxClickPulse {
+  0% { transform: scale(0.55); opacity: 0.95; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+@keyframes eloFxClickTap {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(0.86); }
+}
+
+.elo-fx-eq-bar {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.elo-fx-eq-bar.b1 { animation: eloFxEqPulse 680ms ease-in-out 0ms infinite alternate; }
+.elo-fx-eq-bar.b2 { animation: eloFxEqPulse 680ms ease-in-out 160ms infinite alternate; }
+.elo-fx-eq-bar.b3 { animation: eloFxEqPulse 680ms ease-in-out 310ms infinite alternate; }
+.elo-fx-eq-bar.b4 { animation: eloFxEqPulse 680ms ease-in-out 110ms infinite alternate; }
+
+@keyframes eloFxEqPulse {
+  0% { transform: scaleY(0.42); opacity: 0.68; }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+
+.elo-fx-mem-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxMemPulse 1.25s var(--fx-ease-in-out) infinite alternate;
+}
+
+@keyframes eloFxMemPulse {
+  0% { transform: scale(0.82); opacity: 0.65; }
+  100% { transform: scale(1.16); opacity: 1; }
+}
+
+.elo-fx-diag-wave {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: eloFxDiagDraw 1.3s linear infinite;
+}
+
+@keyframes eloFxDiagDraw {
+  0% { stroke-dashoffset: 28; opacity: 0.5; }
+  50% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -28; opacity: 0.6; }
+}
+
+.elo-fx-cal-frame {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: eloFxCalOpen 520ms var(--fx-ease-out) both;
+}
+
+.elo-fx-cal-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxMemPulse 950ms var(--fx-ease-in-out) infinite alternate;
+}
+
+@keyframes eloFxCalOpen {
+  0% { transform: scaleY(0.6); opacity: 0.4; }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+
+.elo-fx-close-card {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxCloseCollapse 640ms var(--fx-ease-in-out) forwards;
+}
+
+.elo-fx-close-x {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: eloFxCloseXDraw 420ms var(--fx-ease-out) 140ms forwards;
+}
+
+@keyframes eloFxCloseCollapse {
+  0% { transform: scale(1.04); opacity: 0.9; }
+  100% { transform: scale(0.84); opacity: 0.55; }
+}
+
+@keyframes eloFxCloseXDraw {
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+
+.elo-fx-bell-body {
+  transform-box: fill-box;
+  transform-origin: center 3px;
+  animation: eloFxBellRing 720ms ease-in-out 2;
+}
+
+@keyframes eloFxBellRing {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(12deg); }
+  55% { transform: rotate(-11deg); }
+  80% { transform: rotate(6deg); }
+}
+
+.elo-fx-check-draw {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  animation: eloFxCloseXDraw 520ms var(--fx-ease-out) 120ms forwards;
+}
+
+.elo-fx-slider-knob {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.elo-fx-slider-knob.k1 { animation: eloFxSliderSweepA 1.1s var(--fx-ease-in-out) infinite alternate; }
+.elo-fx-slider-knob.k2 { animation: eloFxSliderSweepB 1.1s var(--fx-ease-in-out) 180ms infinite alternate; }
+.elo-fx-slider-knob.k3 { animation: eloFxSliderSweepA 1.1s var(--fx-ease-in-out) 320ms infinite alternate; }
+
+@keyframes eloFxSliderSweepA {
+  0% { transform: translateX(-2.5px); }
+  100% { transform: translateX(3.5px); }
+}
+
+@keyframes eloFxSliderSweepB {
+  0% { transform: translateX(2.5px); }
+  100% { transform: translateX(-3.5px); }
+}
+
+@keyframes eloFxStaticFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes eloFxStaticFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .elo-fx-slot,
+  .elo-fx-chip,
+  .elo-fx-chip *,
+  .elo-fx-sheen::after {
+    animation: none !important;
+    transition: opacity 160ms linear !important;
+  }
+  .elo-fx-chip.is-entering {
+    animation: eloFxStaticFadeIn 180ms linear both !important;
+  }
+  .elo-fx-chip.is-exiting {
+    animation: eloFxStaticFadeOut 180ms linear forwards !important;
+  }
+  .elo-fx-doc-line {
+    transform: scaleX(1) !important;
+    opacity: 0.9 !important;
+  }
+  .elo-fx-rename-old {
+    display: none !important;
+  }
+  .elo-fx-rename-new {
+    opacity: 1 !important;
+    transform: none !important;
+    position: static !important;
+  }
+}
+
+.elo-fx-chip.cyan-theme,
+.elo-fx-chip[data-theme="cyan"] {
+  border-color: rgba(var(--holo-rgb, 255, 184, 35), 0.42);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 16px rgba(var(--holo-rgb, 255, 184, 35), 0.22);
+}
+.elo-fx-chip.cyan-theme .elo-fx-icon-stage,
+.elo-fx-chip[data-theme="cyan"] .elo-fx-icon-stage {
+  color: var(--holo-color, #ffc64f);
+}
+.elo-fx-chip.cyan-theme .elo-fx-kicker,
+.elo-fx-chip[data-theme="cyan"] .elo-fx-kicker {
+  color: rgba(var(--holo-rgb, 255, 184, 35), 0.95);
+}
+
+/* Micro-animações dos novos efeitos e SVGs */
+@keyframes eloFxPulseGlow {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+
+@keyframes eloFxRotateOrbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes eloFxExpandArrowAnim {
+  0% { transform: translate(-3px, 3px); opacity: 0.4; }
+  60% { transform: translate(1px, -1px); opacity: 1; }
+  100% { transform: translate(0, 0); opacity: 0.95; }
+}
+
+@keyframes eloFxScanlinePass {
+  0% { transform: translateY(0); opacity: 0.8; }
+  50% { transform: translateY(8px); opacity: 1; }
+  100% { transform: translateY(0); opacity: 0.8; }
+}
+
+@keyframes eloFxSunRays {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(180deg); }
+}
+
+.elo-fx-anim-pulse { transform-box: fill-box; transform-origin: center; animation: eloFxPulseGlow 1.8s ease-in-out infinite; }
+.elo-fx-anim-orbit { transform-box: fill-box; transform-origin: center; animation: eloFxRotateOrbit 6s linear infinite; }
+.elo-fx-anim-expand { transform-box: fill-box; transform-origin: bottom left; animation: eloFxExpandArrowAnim 0.7s ease-out forwards; }
+.elo-fx-anim-scanline { animation: eloFxScanlinePass 1.4s ease-in-out infinite; }
+.elo-fx-anim-sun { transform-box: fill-box; transform-origin: center; animation: eloFxSunRays 12s linear infinite; }
+.elo-fx-img-sun { transform-box: fill-box; transform-origin: center; animation: eloFxMemPulse 1.6s ease-in-out infinite alternate; }
+
+/* Recolhimento do card/mini player do Spotify */
+.elo-fx-hud-fold {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: eloFxHudFold 1.35s var(--fx-ease-in-out) infinite;
+}
+.elo-fx-hud-note-dim {
+  animation: eloFxHudNoteDim 1.35s var(--fx-ease-in-out) infinite;
+}
+.elo-fx-retract-arrow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxRetractArrow 1.35s var(--fx-ease-out) infinite;
+}
+@keyframes eloFxHudFold {
+  0%, 16% { transform: translateY(0) scale(1, 1); opacity: 1; }
+  62%, 82% { transform: translateY(-2.4px) scale(0.92, 0.72); opacity: 0.45; }
+  100% { transform: translateY(0) scale(1, 1); opacity: 1; }
+}
+@keyframes eloFxHudNoteDim {
+  0%, 20% { opacity: 1; }
+  65%, 80% { opacity: 0.28; }
+  100% { opacity: 1; }
+}
+@keyframes eloFxRetractArrow {
+  0% { transform: translateY(2px); opacity: 0.35; }
+  45% { transform: translateY(-2.6px); opacity: 1; }
+  78% { transform: translateY(-3.4px); opacity: 0.25; }
+  100% { transform: translateY(2px); opacity: 0.35; }
+}
+
+/* Micro-animações dos Pacotes 1 & 2 (Spotify/Música + Memória/Aprendizado/Extras) */
+.elo-fx-skip-prev {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxSkipPrev 1.15s var(--fx-ease-out) infinite;
+}
+.elo-fx-skip-next {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxSkipNext 1.15s var(--fx-ease-out) infinite;
+}
+.elo-fx-skip-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxSkipBarPulse 1.15s var(--fx-ease-out) infinite;
+}
+@keyframes eloFxSkipPrev {
+  0%, 100% { transform: translateX(0); opacity: 1; }
+  35% { transform: translateX(-3px); opacity: 1; }
+  60% { transform: translateX(1px); opacity: 0.9; }
+}
+@keyframes eloFxSkipNext {
+  0%, 100% { transform: translateX(0); opacity: 1; }
+  35% { transform: translateX(3px); opacity: 1; }
+  60% { transform: translateX(-1px); opacity: 0.9; }
+}
+@keyframes eloFxSkipBarPulse {
+  0%, 100% { transform: scaleY(1); opacity: 0.85; }
+  40% { transform: scaleY(1.14); opacity: 1; }
+}
+
+.elo-fx-pause-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.elo-fx-pause-bar.p1 { animation: eloFxPauseSettle 1.3s var(--fx-ease-in-out) infinite alternate; }
+.elo-fx-pause-bar.p2 { animation: eloFxPauseSettle 1.3s var(--fx-ease-in-out) 160ms infinite alternate; }
+@keyframes eloFxPauseSettle {
+  0% { transform: scaleY(1.06); opacity: 1; }
+  100% { transform: scaleY(0.84); opacity: 0.72; }
+}
+
+.elo-fx-heart-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxHeartBeat 1.25s var(--fx-ease-out) infinite;
+}
+.elo-fx-heart-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+.elo-fx-heart-spark.s1 { animation: eloFxSparkBurst1 1.25s var(--fx-ease-out) infinite; }
+.elo-fx-heart-spark.s2 { animation: eloFxSparkBurst2 1.25s var(--fx-ease-out) 90ms infinite; }
+.elo-fx-heart-spark.s3 { animation: eloFxSparkBurst3 1.25s var(--fx-ease-out) 150ms infinite; }
+@keyframes eloFxHeartBeat {
+  0% { transform: scale(0.90); }
+  22% { transform: scale(1.17); }
+  42% { transform: scale(0.96); }
+  58% { transform: scale(1.08); }
+  100% { transform: scale(0.94); }
+}
+@keyframes eloFxSparkBurst1 {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  30% { opacity: 1; transform: translate(-3.5px, -3.5px) scale(1.1); }
+  100% { opacity: 0; transform: translate(-5.5px, -5.5px) scale(0.4); }
+}
+@keyframes eloFxSparkBurst2 {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  30% { opacity: 1; transform: translate(3.8px, -3.2px) scale(1.1); }
+  100% { opacity: 0; transform: translate(5.8px, -5px) scale(0.4); }
+}
+@keyframes eloFxSparkBurst3 {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  30% { opacity: 1; transform: translate(0, -4.2px) scale(1.05); }
+  100% { opacity: 0; transform: translate(0, -6.5px) scale(0.35); }
+}
+
+.elo-fx-heart-dim {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxHeartDim 1.2s var(--fx-ease-in-out) forwards;
+}
+@keyframes eloFxHeartDim {
+  0% { transform: scale(1.02); opacity: 0.92; }
+  100% { transform: scale(0.88); opacity: 0.52; }
+}
+
+.elo-fx-shuffle-path {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+}
+.elo-fx-shuffle-path.a { animation: eloFxShuffleFlow 1.45s var(--fx-ease-in-out) infinite; }
+.elo-fx-shuffle-path.b { animation: eloFxShuffleFlow 1.45s var(--fx-ease-in-out) 260ms infinite; }
+.elo-fx-shuffle-tip {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxSkipNext 1.45s var(--fx-ease-out) infinite;
+}
+@keyframes eloFxShuffleFlow {
+  0% { stroke-dashoffset: 28; opacity: 0.45; }
+  45% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0.92; }
+}
+
+.elo-fx-repeat-loop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxRepeatSpin 2.6s cubic-bezier(0.37, 0, 0.23, 1) infinite;
+}
+@keyframes eloFxRepeatSpin {
+  0% { transform: rotate(0deg); }
+  55% { transform: rotate(180deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.elo-fx-note-bob {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxNoteBob 1.3s var(--fx-ease-in-out) infinite alternate;
+}
+.elo-fx-badge-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxBadgePop 1.3s var(--fx-ease-out) infinite;
+}
+@keyframes eloFxNoteBob {
+  0% { transform: translateY(0) rotate(-3deg); }
+  100% { transform: translateY(-2.2px) rotate(4deg); }
+}
+@keyframes eloFxBadgePop {
+  0%, 100% { transform: scale(0.92); opacity: 0.85; }
+  45% { transform: scale(1.16); opacity: 1; }
+}
+
+.elo-fx-synapse-link {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  animation: eloFxSynapseFire 1.5s var(--fx-ease-in-out) infinite;
+}
+.elo-fx-synapse-link.l2 { animation-delay: 240ms; }
+.elo-fx-synapse-link.l3 { animation-delay: 480ms; }
+.elo-fx-synapse-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxSynapseNode 1.5s var(--fx-ease-in-out) infinite alternate;
+}
+.elo-fx-synapse-node.n2 { animation-delay: 220ms; }
+.elo-fx-synapse-node.n3 { animation-delay: 440ms; }
+@keyframes eloFxSynapseFire {
+  0% { stroke-dashoffset: 16; opacity: 0.35; }
+  50% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -16; opacity: 0.45; }
+}
+@keyframes eloFxSynapseNode {
+  0% { transform: scale(0.84); opacity: 0.65; }
+  100% { transform: scale(1.22); opacity: 1; }
+}
+
+.elo-fx-recall-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxRecallRipple 1.6s var(--fx-ease-out) infinite;
+}
+.elo-fx-recall-lens {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxRecallGlide 1.6s var(--fx-ease-in-out) infinite alternate;
+}
+@keyframes eloFxRecallRipple {
+  0% { transform: scale(0.7); opacity: 0.9; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+@keyframes eloFxRecallGlide {
+  0% { transform: translate(-1.5px, 1px); }
+  100% { transform: translate(1.5px, -1.2px); }
+}
+
+.elo-fx-clock-min {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: eloFxClockSweep 2.8s cubic-bezier(0.45, 0.05, 0.25, 1) infinite;
+}
+@keyframes eloFxClockSweep {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.elo-fx-spark-main {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxSparkTwinkle 1.5s var(--fx-ease-in-out) infinite alternate;
+}
+.elo-fx-spark-sub {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxSparkSub 1.2s var(--fx-ease-in-out) infinite alternate;
+}
+.elo-fx-spark-sub.s2 { animation-delay: 380ms; }
+@keyframes eloFxSparkTwinkle {
+  0% { transform: scale(0.82) rotate(-8deg); opacity: 0.72; }
+  100% { transform: scale(1.16) rotate(12deg); opacity: 1; }
+}
+@keyframes eloFxSparkSub {
+  0% { transform: scale(0.55); opacity: 0.35; }
+  100% { transform: scale(1.15); opacity: 1; }
+}
+
+.elo-fx-mcp-left {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxMcpJoinLeft 1.4s var(--fx-ease-in-out) infinite alternate;
+}
+.elo-fx-mcp-right {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxMcpJoinRight 1.4s var(--fx-ease-in-out) infinite alternate;
+}
+.elo-fx-mcp-bridge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eloFxMemPulse 0.9s var(--fx-ease-in-out) infinite alternate;
+}
+@keyframes eloFxMcpJoinLeft {
+  0% { transform: translateX(-1.6px); }
+  100% { transform: translateX(0.4px); }
+}
+@keyframes eloFxMcpJoinRight {
+  0% { transform: translateX(1.6px); }
+  100% { transform: translateX(-0.4px); }
+}
+
+.elo-fx-layer[data-face-mode="true"] .elo-fx-chip {
+  border-color: rgba(var(--holo-rgb, 255, 184, 35), 0.48);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.52),
+    0 0 18px rgba(var(--holo-rgb, 255, 184, 35), 0.16);
+}
+
+@media (max-width: 680px) {
+  .elo-fx-chip {
+    max-width: calc(100vw - 28px);
+    padding: 7px 10px 7px 8px;
+  }
+  .elo-fx-layer[data-face-mode="true"] .elo-fx-chip {
+    max-width: min(200px, calc(100vw - 24px));
+  }
+}

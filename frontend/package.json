@@ -1,0 +1,25 @@
+{
+  "name": "ultron-neural-ui",
+  "author": "Moreira Labs",
+  "homepage": "https://moreiralabs.com.br",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node build-recovered.mjs",
+    "preview": "vite preview",
+    "build:official": "tsc && vite build --outDir dist-official"
+  },
+  "dependencies": {
+    "@types/leaflet": "^1.9.22",
+    "leaflet": "^1.9.4",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.170.0",
+    "jsdom": "26.1.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
+  }
+}

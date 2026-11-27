@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="author" content="Moreira Labs" />
+    <meta name="publisher" content="Moreira Labs - https://moreiralabs.com.br" />
+    <title>ULTRON Neural</title>
+    <link id="ultron-app-icon" rel="icon" type="image/x-icon" href="./ultron-icons/04.ico" />
+    <style>
+      html, body {
+        background-color: #050508 !important;
+        color: #f1f5f9;
+        margin: 0;
+        padding: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-HTZ7x6qY-compact-controls-vault-mcp-startup.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Bwa90VEX.css">
+    <link rel="stylesheet" href="./assets/compact-controls.css">
+    <link rel="stylesheet" href="./assets/mcp-diagnostic.css">
+  </head>
+  <body>
+    <!-- Three.js renders here -->
+    <canvas id="orb-canvas"></canvas>
+
+    <!-- Subtle Static Corner Ambient Lighting (ULTRON: Cyan+Gold | JINX: Pink+Purple) -->
+    <div id="corner-ambient-lighting" aria-hidden="true">
+      <div class="corner-glow corner-glow-bl"></div>
+      <div class="corner-glow corner-glow-tr"></div>
+    </div>
+
+    <!-- Holographic Web Search HUD (Floating Browser Windows) -->
+    <div id="hud-search-container" class="hud-search-container" aria-live="polite"></div>
+
+    <!-- Holographic Blackboard HUD (Lousa Didática) -->
+    <div id="hud-blackboard-container" class="hud-blackboard-container" aria-live="polite"></div>
+
+    <!-- Status text above the label -->
+    <div id="status-text"></div>
+
+    <!-- Persistent label at the very bottom -->
+    <div id="assistant-label">ULTRON NEURAL</div>
+
+    <section id="chat-panel" class="is-collapsed" aria-label="Conversa com ULTRON">
+      <button id="chat-toggle" type="button" aria-expanded="false" aria-label="Expandir painel de conversa" title="Expandir painel de conversa">
+        <svg class="icon-minimize" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+        <svg class="icon-expand" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+        </svg>
+      </button>
+      <div class="chat-heading">
+        <span class="chat-kicker">Aplicativo local</span>
+        <strong>ULTRON</strong>
+      </div>
+      <div id="conversation-log" aria-live="polite">
+        <p class="assistant-message">Pronto, usuário. Sistemas operacionais. Pode falar comigo pelo microfone ou digitar aqui.</p>
+      </div>
+      <div id="chat-attachment-preview" class="chat-attachment-preview is-hidden"></div>
+      <p id="wake-listening-indicator" class="settings-desc" hidden>Microfone em escuta local para ativação</p>
+      <div class="chat-actions">
+        <button id="voice-button" type="button" aria-label="Falar por voz" title="Falar por voz">
+          <svg class="icon-mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" y1="19" x2="12" y2="22"></line>
+            <line x1="8" y1="22" x2="16" y2="22"></line>
+          </svg>
+          <svg class="icon-stop" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+          </svg>
+        </button>
+        <button id="vision-button" type="button" aria-label="Ativar Modo Visão (Compartilhar Tela)" title="Ativar Modo Visão (Compartilhar Tela)">
+          <svg class="icon-vision-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <svg class="icon-vision-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+            <line x1="8" y1="21" x2="16" y2="21"></line>
+            <line x1="12" y1="17" x2="12" y2="21"></line>
+            <circle cx="12" cy="10" r="2.5" fill="currentColor"></circle>
+          </svg>
+        </button>
+        <button id="camera-button" type="button" aria-label="Ativar Câmera Óptica" title="Ativar Câmera Óptica">
+          <svg class="icon-camera-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="4"></circle>
+          </svg>
+          <svg class="icon-camera-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="4" fill="currentColor"></circle>
+          </svg>
+        </button>
+        <button id="attach-button" type="button" aria-label="Anexar arquivo" title="Enviar imagem, documento ou configuração MCP">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+          </svg>
+        </button>
+        <input type="file" id="attach-file-input" style="display: none;" accept="image/*,.pdf,.docx,.xlsx,.xlsm,.rtf,.txt,.py,.js,.ts,.json,.csv,.md,.html,.css,.xml,.yaml,.yml,.log" />
+        <form id="chat-form">
+          <div class="chat-input-glow-frame">
+            <input id="chat-input" autocomplete="off" placeholder="Digite ou fale com o ULTRON..." />
+          </div>
+          <button id="send-button" type="submit" aria-label="Enviar mensagem" title="Enviar mensagem">
+            <svg class="icon-send" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+            </svg>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Holographic Clock, File Action, Sports & Media Containers -->
+    <div id="hud-clock-container"></div>
+    <div id="hud-file-action-container"></div>
+    <div id="hud-sports-container" class="hud-sports-container" aria-live="polite"></div>
+    <div id="hud-media-container" class="hud-media-container" aria-live="polite"></div>
+    <!-- Holographic Music Player HUD -->
+    <div id="hud-music-container" class="hud-music-container" aria-live="polite"></div>
+    <audio id="elo-music-player" preload="auto"></audio>
+    <!-- Holographic Word Typographic Display (Projeção Holográfica de Palavras na Tela) -->
+    <div id="hud-word-container" class="hud-word-container" aria-live="polite"></div>
+    <!-- Holographic Celestial Planet Telemetry Container (Projeção Planetária 3D no Orbe) -->
+    <div id="hud-celestial-container" class="hud-celestial-container" aria-live="polite"></div>
+    <!-- Holographic Internal Agenda Reminder Alerts -->
+    <div id="hud-agenda-container" class="hud-agenda-container" aria-live="polite"></div>
+
+    <!-- Holographic Camera PiP (Visão Óptica Neural) -->
+    <div id="camera-pip-container" class="camera-pip-container hidden" aria-label="Visão Óptica do ULTRON">
+      <div class="camera-pip-header">
+        <div class="camera-pip-status">
+          <span class="camera-pip-dot"></span>
+          <span class="camera-pip-title">VISÃO ÓPTICA // ULTRON EYE</span>
+        </div>
+        <button id="camera-pip-close" type="button" title="Fechar Câmera">✕</button>
+      </div>
+      <div class="camera-pip-viewport">
+        <video id="camera-pip-video" autoplay playsinline muted></video>
+        <div class="camera-pip-scanline"></div>
+        <div class="camera-pip-crosshair"></div>
+        <div class="camera-pip-reticle tl"></div>
+        <div class="camera-pip-reticle tr"></div>
+        <div class="camera-pip-reticle bl"></div>
+        <div class="camera-pip-reticle br"></div>
+      </div>
+      <div class="camera-pip-footer">
+        <span class="camera-pip-fps">640x480 • 1 FPS SYNC</span>
+        <span class="camera-pip-status-txt">ONLINE</span>
+      </div>
+    </div>
+
+    <!-- Diário Neural Drawer & Markdown Reader -->
+    <div id="diary-drawer" class="diary-drawer is-closed" aria-hidden="true">
+      <div class="diary-drawer-overlay" id="diary-drawer-overlay"></div>
+      <aside class="diary-drawer-content" aria-label="Diário Neural do ULTRON">
+        <div class="diary-header">
+          <div class="diary-header-branding">
+            <div class="diary-header-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                <path d="M9 8h8"/>
+                <path d="M9 12h5"/>
+              </svg>
+            </div>
+            <div class="diary-header-text">
+              <h2 class="diary-title">DIÁRIO NEURAL</h2>
+              <span class="diary-subtitle">Memórias, Preferências & Aprendizados</span>
+            </div>
+          </div>
+          <div class="diary-header-actions">
+            <button id="diary-folder-btn" class="diary-btn-action" type="button" title="Abrir pasta no Windows Explorer">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+              </svg>
+              <span>Pasta</span>
+            </button>
+            <button id="diary-refresh-btn" class="diary-btn-action" type="button" title="Atualizar notas">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+              </svg>
+            </button>
+            <button id="diary-close-btn" class="diary-btn-action is-close" type="button" title="Fechar diário">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="diary-search-bar">
+          <svg class="diary-search-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <input id="diary-search-input" type="text" placeholder="Buscar memórias por texto ou tag..." autocomplete="off" />
+        </div>
+
+        <div class="diary-filter-chips" id="diary-filter-chips">
+          <button class="diary-chip is-active" data-category="all">Todas</button>
+          <button class="diary-chip" data-category="preferencia">Preferências</button>
+          <button class="diary-chip" data-category="memoria">Memórias</button>
+          <button class="diary-chip" data-category="aprendizado">Aprendizados</button>
+          <button class="diary-chip" data-category="arquitetura">Arquitetura</button>
+        </div>
+
+        <div class="diary-body">
+          <div class="diary-list-pane" id="diary-list-pane">
+            <div class="diary-loading">
+              <div class="diary-loading-spinner"></div>
+              <span>Carregando memórias do ULTRON...</span>
+            </div>
+          </div>
+          <div class="diary-view-pane is-hidden" id="diary-view-pane">
+            <div class="diary-view-header">
+              <button id="diary-back-btn" class="diary-back-btn" type="button">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="19" y1="12" x2="5" y2="12"></line>
+                  <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                <span>Voltar às notas</span>
+              </button>
+              <div class="diary-view-meta" id="diary-view-meta"></div>
+            </div>
+            <article class="diary-view-body" id="diary-view-body"></article>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Lembranças & Calendário Drawer (Agenda Interna, Tarefas e Listas) -->
+    <div id="agenda-drawer" class="agenda-drawer is-closed" aria-hidden="true">
+      <div class="agenda-drawer-overlay" id="agenda-drawer-overlay"></div>
+      <aside class="agenda-drawer-content" aria-label="Lembranças e Calendário do ULTRON">
+        <div class="diary-header agenda-header">
+          <div class="diary-header-branding">
+            <div class="diary-header-icon agenda-header-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="17" rx="3" ry="3"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+                <circle class="agenda-cal-accent" cx="8.5" cy="14.5" r="1.2" fill="currentColor" stroke="none"></circle>
+                <circle cx="12" cy="14.5" r="1.1" fill="currentColor" stroke="none" opacity="0.7"></circle>
+                <circle class="agenda-cal-accent" cx="15.5" cy="14.5" r="1.2" fill="currentColor" stroke="none"></circle>
+              </svg>
+            </div>
+            <div class="diary-header-text">
+              <h2 class="diary-title agenda-title">LEMBRANÇAS &amp; CALENDÁRIO</h2>
+              <span class="diary-subtitle">Agenda Interna, Tarefas &amp; Listas Inteligentes</span>
+            </div>
+          </div>
+          <div class="diary-header-actions">
+            <button id="agenda-refresh-btn" class="diary-btn-action" type="button" title="Atualizar agenda">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+              </svg>
+            </button>
+            <button id="agenda-close-btn" class="diary-btn-action is-close" type="button" title="Fechar agenda">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="agenda-tabs" id="agenda-tabs" role="tablist">
+          <div class="agenda-tab-pill" id="agenda-tab-pill" aria-hidden="true"></div>
+          <button class="agenda-tab-btn is-active" type="button" role="tab" data-agenda-tab="calendar" aria-pressed="true" aria-selected="true">Calendário &amp; Lembretes</button>
+          <button class="agenda-tab-btn" type="button" role="tab" data-agenda-tab="tasks" aria-pressed="false" aria-selected="false">Tarefas</button>
+          <button class="agenda-tab-btn" type="button" role="tab" data-agenda-tab="lists" aria-pressed="false" aria-selected="false">Minhas Listas</button>
+        </div>
+
+        <div class="agenda-body">
+          <div id="agenda-pane-calendar" class="agenda-pane">
+            <div class="agenda-calendar-card">
+              <div class="agenda-calendar-nav">
+                <button id="agenda-cal-prev" class="diary-btn-action" type="button" title="Mês anterior">&lsaquo;</button>
+                <strong id="agenda-cal-month-label" class="agenda-cal-month-label">Novembro 2026</strong>
+                <div class="agenda-cal-nav-right">
+                  <button id="agenda-cal-today" class="agenda-chip-btn" type="button" title="Ir para hoje">Hoje</button>
+                  <button id="agenda-cal-clear-filter" class="agenda-chip-btn is-hidden" type="button">Todos os dias</button>
+                  <button id="agenda-cal-next" class="diary-btn-action" type="button" title="Próximo mês">&rsaquo;</button>
+                </div>
+              </div>
+              <div class="agenda-calendar-weekdays">
+                <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+              </div>
+              <div id="agenda-calendar-grid" class="agenda-calendar-grid"></div>
+            </div>
+
+            <form id="agenda-reminder-form" class="agenda-quick-form">
+              <div class="agenda-form-row is-primary">
+                <input id="agenda-rem-title" type="text" placeholder="O que lembrar? (ex.: Reunião com equipe)" required />
+                <input id="agenda-rem-theme" type="text" placeholder="Tema (ex.: Trabalho)" required />
+              </div>
+              <div class="agenda-form-row is-schedule">
+                <input id="agenda-rem-date" type="date" aria-label="Data do lembrete" required />
+                <input id="agenda-rem-time" type="time" aria-label="Horário do lembrete" required />
+                <button type="submit" class="agenda-submit-btn">+ Agendar</button>
+              </div>
+            </form>
+
+            <div id="agenda-reminders-list" class="agenda-items-list"></div>
+          </div>
+
+          <div id="agenda-pane-tasks" class="agenda-pane is-hidden">
+            <form id="agenda-task-form" class="agenda-quick-form">
+              <div class="agenda-form-row">
+                <input id="agenda-task-title" type="text" placeholder="Nova tarefa..." required />
+                <select id="agenda-task-priority" aria-label="Prioridade">
+                  <option value="alta">Alta</option>
+                  <option value="media" selected>Média</option>
+                  <option value="baixa">Baixa</option>
+                </select>
+                <input id="agenda-task-due" type="date" title="Prazo opcional" />
+                <button type="submit" class="agenda-submit-btn">+ Tarefa</button>
+              </div>
+            </form>
+            <div id="agenda-tasks-list" class="agenda-items-list"></div>
+          </div>
+
+          <div id="agenda-pane-lists" class="agenda-pane is-hidden">
+            <form id="agenda-list-form" class="agenda-quick-form">
+              <div class="agenda-form-row">
+                <input id="agenda-list-name" type="text" placeholder="Nome da lista (ex.: Compras, Estudo)" required />
+                <input id="agenda-list-initial-items" type="text" placeholder="Itens separados por vírgula (opcional)" />
+                <button type="submit" class="agenda-submit-btn">+ Lista</button>
+              </div>
+            </form>
+            <div id="agenda-lists-container" class="agenda-items-list"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Vision mode indicator bar — top center -->
+    <div id="vision-indicator" class="hidden">
+      <span class="vision-pulse-dot"></span>
+      <span class="vision-label">VISÃO ATIVA: Compartilhando tela com ULTRON</span>
+      <button id="vision-stop-btn" type="button" title="Parar compartilhamento de tela">✕ Parar</button>
+    </div>
+
+    <!-- Connection indicator — top-right -->
+    <div id="connection-badge">
+      <span id="connection-dot"></span>
+      <span id="connection-label">conectado</span>
+    </div>
+
+    <!-- Top Left Action Bar -->
+    <div id="top-left-controls">
+      <button id="mute-button" type="button" aria-pressed="false" aria-label="Mutar microfone" title="Mutar microfone">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="icon-mute-on">
+            <rect x="9" y="2" width="6" height="13" rx="3"/>
+            <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/>
+          </g>
+          <g class="icon-mute-off">
+            <path d="M9 9v3a3 3 0 0 0 4.7 2.5M15 9V5a3 3 0 0 0-5.6-1.5M5 10v2a7 7 0 0 0 12 4.9M19 10v2c0 .4 0 .7-.1 1M12 19v3M3 3l18 18"/>
+          </g>
+        </svg>
+      </button>
+      <button id="diary-button" type="button" aria-label="Abrir Diário Neural" title="Abrir Diário Neural do ULTRON">
+        <svg aria-hidden="true" class="icon-diary" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          <line x1="9" y1="7" x2="15" y2="7"></line>
+          <line x1="9" y1="11" x2="13" y2="11"></line>
+        </svg>
+        <span id="diary-badge-count" class="diary-badge-count is-hidden" aria-label="Novas memórias nas últimas 24 horas">0</span>
+      </button>
+      <button id="agenda-button" type="button" aria-label="Abrir Lembranças e Calendário" title="Lembranças, Calendário, Tarefas e Listas">
+        <svg aria-hidden="true" class="icon-agenda" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="17" rx="3" ry="3"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+          <circle class="agenda-cal-accent" cx="12" cy="15" r="1.7" fill="currentColor" stroke="none"></circle>
+        </svg>
+        <span id="agenda-badge-count" class="agenda-badge-count is-hidden">0</span>
+      </button>
+      <button id="settings-button" type="button" aria-label="Painel de Configurações" title="Painel de Configurações do ULTRON">
+        <svg aria-hidden="true" class="icon-settings" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+      <button id="mic-mode-button" type="button" class="mic-mode-button is-open-mode" aria-pressed="false" aria-label="Alternar modo de microfone" title="Modo Microfone Aberto Ativo (Barge-in contínuo, ideal para fones de ouvido: permite falar por cima do ULTRON). Clique para alternar para Anti Retorno Mic.">
+        <svg aria-hidden="true" class="icon-mic-mode" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path class="icon-mic-mode-shield" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          <path class="icon-mic-mode-check" d="m8.5 12 2.5 2.5 4.5-5"/>
+          <path class="icon-mic-mode-wave" d="M8.5 12h1l1.3-2.5 2.2 5 1.3-2.5h1"/>
+        </svg>
+        <span id="mic-mode-label" hidden>Mic Aberto</span>
+      </button>
+    </div>
+
+    <!-- Painel de Configurações do ULTRON (ULTRON V2 Control Panel) -->
+    <div id="settings-drawer" class="settings-drawer is-closed" aria-hidden="true">
+      <div class="settings-drawer-overlay" id="settings-drawer-overlay"></div>
+      <div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <header class="settings-header">
+          <div class="settings-branding">
+            <div class="settings-icon-badge">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+            </div>
+            <div class="settings-title-group">
+              <h2 id="settings-title">Painel de Controle • ULTRON Neural</h2>
+              <span class="settings-subtitle">Configurações do Agente, API, Voz e Conexões</span>
+            </div>
+          </div>
+          <button id="settings-close-btn" class="settings-close-btn" type="button" title="Fechar configurações">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </header>
+
+        <div class="settings-body">
+          <nav class="settings-nav-tabs" aria-label="Abas de configuração">
+            <button class="settings-tab-btn is-active" data-tab="general" type="button">
+              <span class="tab-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="7.5" cy="15.5" r="5.5"/>
+                  <path d="m21 2-9.6 9.6"/>
+                  <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+                </svg>
+              </span>
+              <span>Geral & Chave</span>
+            </button>
+            <button class="settings-tab-btn" data-tab="voice" type="button">
+              <span class="tab-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+              </span>
+              <span>Vozes (ULTRON & JINX)</span>
+            </button>
+            <button class="settings-tab-btn" data-tab="location" type="button">
+              <span class="tab-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                  <circle cx="12" cy="10" r="3"/>
+                </svg>
+              </span>
+              <span>Localização & Clima</span>
+            </button>
+            <button class="settings-tab-btn" data-tab="soul" type="button">
+              <span class="tab-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-5.04Z"/>
+                  <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-5.04Z"/>
+                </svg>
+              </span>
+              <span>SOUL do Agente</span>
+            </button>
+            <button class="settings-tab-btn" data-tab="conatus" type="button">
+              <span class="tab-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 21s-6.7-4.35-9.33-8.18C.64 9.86 2.13 5.5 6.08 4.65c2.2-.48 4.35.34 5.92 2.02 1.57-1.68 3.72-2.5 5.92-2.02 3.95.85 5.44 5.21 3.41 8.17C18.7 16.65 12 21 12 21z"/>
+                </svg>
+              </span>
+              <span>Conatus &amp; Emoções</span>
+            </button>
+            <button class="settings-tab-btn" data-tab="mcp" type="button">
+              <span class="tab-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2v6m0 0a4 4 0 0 1 4 4v4H8v-4a4 4 0 0 1 4-4z"/>
+                  <path d="M9 16v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4"/>
+                  <line x1="9" y1="2" x2="9" y2="6"/>
+                  <line x1="15" y1="2" x2="15" y2="6"/>
+                </svg>
+              </span>
+              <span>Conexões MCP</span>
+            </button>
+            <button class="settings-tab-btn" data-tab="telemetry" type="button">
+              <span class="tab-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                </svg>
+              </span>
+              <span>Cotas &amp; Consumo IA</span>
+            </button>
+          </nav>
+
+          <main class="settings-content-pane">
+            <div id="settings-guide-banner" class="settings-guide-banner" hidden>
+              <span id="settings-guide-banner-text"></span>
+              <button id="settings-guide-banner-close" type="button" class="settings-guide-banner-close" title="Fechar aviso">&times;</button>
+            </div>
+            <!-- Tab 1: Geral & API Key -->
+            <div id="tab-panel-general" class="settings-tab-panel is-active">
+              <h3 class="settings-section-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="7.5" cy="15.5" r="5.5"/>
+                  <path d="m21 2-9.6 9.6"/>
+                  <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+                </svg>
+                <span>Google Gemini API & Identidades</span>
+              </h3>
+              <p class="settings-desc">Configure sua chave da API do Google Gemini para alimentar a inteligência multimodal ao vivo do ULTRON.</p>
+              <div class="settings-gemini-links-row">
+                <a
+                  id="settings-aistudio-link"
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="settings-pill-link settings-pill-link-primary"
+                  title="Abrir Google AI Studio no navegador para criar e gerar sua chave grátis da API Gemini"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="7.5" cy="15.5" r="5.5"/>
+                    <path d="m21 2-9.6 9.6"/>
+                    <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+                  </svg>
+                  <span>Gerar chave grátis no Google AI Studio</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M7 17 17 7"/>
+                    <path d="M7 7h10v10"/>
+                  </svg>
+                </a>
+                <button
+                  id="btn-replay-tutorial"
+                  type="button"
+                  class="settings-pill-link settings-pill-link-secondary"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <polygon points="6 4 20 12 6 20 6 4"/>
+                  </svg>
+                  <span>Rever vídeo tutorial do ULTRON</span>
+                </button>
+              </div>
+
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-api-key">Chaves da API do Google Gemini (Banco & Failover Automático)</label>
+                <div class="settings-input-row">
+                  <input id="setting-api-key" class="settings-input" type="password" placeholder="Cole sua chave Gemini aqui..." autocomplete="off" />
+                  <input id="setting-api-key-label" class="settings-input settings-key-label-input" type="text" placeholder="Apelido opcional (ex: Principal)" maxlength="60" autocomplete="off" />
+                  <button id="settings-add-key-btn" class="settings-btn-inline settings-btn-primary-soft" type="button">Adicionar ao Banco</button>
+                  <button id="settings-test-key-btn" class="settings-btn-inline" type="button">Testar Chave</button>
+                </div>
+                <div id="settings-test-key-status" style="font-size:0.8rem; margin-top:6px;"></div>
+
+                <!-- Card Holográfico de Conexão e Teste da Chave API em Tempo Real -->
+                <div id="api-key-connection-hud" class="api-key-connection-hud is-hidden" role="status" aria-live="polite">
+                  <div class="api-key-conn-visual">
+                    <div class="api-key-conn-spinner">
+                      <span class="api-key-conn-ring ring-outer"></span>
+                      <span class="api-key-conn-ring ring-inner"></span>
+                      <span class="api-key-conn-core-icon" id="api-key-conn-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="7.5" cy="15.5" r="5.5"/>
+                          <path d="m21 2-9.6 9.6"/>
+                          <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+                        </svg>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="api-key-conn-body">
+                    <div class="api-key-conn-header">
+                      <span id="api-key-conn-title" class="api-key-conn-title">Conectando ao Google Gemini API...</span>
+                      <span id="api-key-conn-badge" class="api-key-conn-badge">TESTANDO CONEXÃO</span>
+                    </div>
+                    <div id="api-key-conn-detail" class="api-key-conn-detail">
+                      Autenticando credencial criptografada e verificando disponibilidade do motor multimodal ao vivo...
+                    </div>
+                    <div class="api-key-conn-steps">
+                      <span class="api-key-step" data-step="vault">
+                        <span class="api-key-step-dot"></span>
+                        <span class="api-key-step-label">Cofre Seguro</span>
+                      </span>
+                      <span class="api-key-step-sep">›</span>
+                      <span class="api-key-step" data-step="auth">
+                        <span class="api-key-step-dot"></span>
+                        <span class="api-key-step-label">Handshake Google</span>
+                      </span>
+                      <span class="api-key-step-sep">›</span>
+                      <span class="api-key-step" data-step="quota">
+                        <span class="api-key-step-dot"></span>
+                        <span class="api-key-step-label">Canal Multimodal Live</span>
+                      </span>
+                    </div>
+                    <div class="api-key-conn-bar">
+                      <div id="api-key-conn-bar-fill" class="api-key-conn-bar-fill"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="api-key-bank-box" class="api-key-bank-box">
+                  <div class="api-key-bank-header">
+                    <span class="api-key-bank-title">Banco de Chaves Cadastradas</span>
+                    <span id="api-key-bank-summary" class="api-key-bank-summary">Carregando banco...</span>
+                  </div>
+                  <div id="api-key-bank-list" class="api-key-bank-list"></div>
+                </div>
+              </div>
+
+              <div class="settings-form-group">
+                <label class="settings-label">
+                  <input id="setting-reasoning-enabled" type="checkbox" />
+                  Usar raciocínio externo automaticamente em tarefas complexas
+                </label>
+                <p>O Gemini envia o contexto necessário ao provedor escolhido. Se houver falha ou limite de cota, tenta o outro provedor configurado. Requer permissão de internet.</p>
+                <label class="settings-label" for="setting-reasoning-priority">Provedor prioritário</label>
+                <select id="setting-reasoning-priority" class="settings-input">
+                  <option value="openrouter">OpenRouter</option>
+                  <option value="groq">Groq</option>
+                </select>
+                <label class="settings-label" for="setting-openrouter-model">Modelo OpenRouter</label>
+                <input id="setting-openrouter-model" class="settings-input" type="text" maxlength="200" />
+                <label class="settings-label" for="setting-openrouter-key">Chave OpenRouter</label>
+                <div class="settings-input-row">
+                  <input id="setting-openrouter-key" class="settings-input" type="password" autocomplete="off" />
+                  <button id="setting-openrouter-test-key" title="Testa a chave digitada ou a chave salva no cofre" class="settings-btn-inline" type="button" aria-label="Testar chave OpenRouter">Testar Chave</button>
+                </div>
+                <div id="setting-openrouter-test-status" role="status" style="font-size:0.8rem; margin-top:6px;"></div>
+                <select id="setting-openrouter-models" class="settings-input" aria-label="Selecionar modelo OpenRouter" hidden></select>
+                <label><input id="setting-openrouter-clear" type="checkbox" /> Remover chave OpenRouter ao salvar</label>
+                <label class="settings-label" for="setting-groq-model">Modelo Groq</label>
+                <input id="setting-groq-model" class="settings-input" type="text" maxlength="200" />
+                <label class="settings-label" for="setting-groq-key">Chave Groq</label>
+                <div class="settings-input-row">
+                  <input id="setting-groq-key" class="settings-input" type="password" autocomplete="off" />
+                  <button id="setting-groq-test-key" title="Testa a chave digitada ou a chave salva no cofre" class="settings-btn-inline" type="button" aria-label="Testar chave Groq">Testar Chave</button>
+                </div>
+                <div id="setting-groq-test-status" role="status" style="font-size:0.8rem; margin-top:6px;"></div>
+                <select id="setting-groq-models" class="settings-input" aria-label="Selecionar modelo Groq" hidden></select>
+                <label><input id="setting-groq-clear" type="checkbox" /> Remover chave Groq ao salvar</label>
+              </div>
+
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-user-name">Seu Nome (Como o ULTRON deve te chamar)</label>
+                <input id="setting-user-name" class="settings-input" type="text" placeholder="Como prefere ser chamado?" />
+              </div>
+
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-agent-name">Nome do ULTRON</label>
+                <input id="setting-agent-name" class="settings-input" type="text" placeholder="Ex: ULTRON, JINX..." />
+              </div>
+              <fieldset class="settings-form-group app-icon-fieldset">
+                <legend class="settings-label">Ícone do ULTRON</legend>
+                <div id="setting-app-icons" class="app-icon-grid"></div>
+              </fieldset>
+
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-maya-name">Nome da JINX</label>
+                <input id="setting-maya-name" class="settings-input" type="text" placeholder="Ex: JINX, Aurora..." maxlength="200" />
+              </div>
+              <fieldset class="settings-form-group app-icon-fieldset">
+                <legend class="settings-label">Ícone da JINX</legend>
+                <div id="setting-jinx-icons" class="app-icon-grid"></div>
+              </fieldset>
+
+              <fieldset class="settings-form-group app-icon-fieldset">
+                <legend class="settings-label">Tarefas em segundo plano</legend>
+                <label class="settings-label" for="task-queue-query">Pesquisar na memória da persona ativa</label>
+                <input id="task-queue-query" class="settings-input" type="text" maxlength="200" placeholder="Digite um termo de busca" />
+                <button id="task-queue-start" class="settings-btn-inline" type="button">Iniciar pesquisa</button>
+                <p id="task-queue-status" class="settings-desc" role="status"></p>
+                <div id="task-queue-list"></div>
+              </fieldset>
+
+              <fieldset class="settings-form-group app-icon-fieldset">
+                <legend class="settings-label">Rotinas de pesquisa</legend>
+                <label class="settings-label" for="routine-name">Nome da rotina</label>
+                <input id="routine-name" class="settings-input" maxlength="80" type="text" />
+                <label class="settings-label" for="routine-query">Termo para pesquisar na memória</label>
+                <input id="routine-query" class="settings-input" maxlength="200" type="text" />
+                <label class="settings-label" for="routine-schedule">Horário diário (opcional)</label>
+                <input id="routine-schedule" class="settings-input" type="time" />
+                <p class="settings-desc">O horário é o do computador. As rotinas agendadas rodam com o aplicativo aberto.</p>
+                <button id="routine-create" class="settings-btn-inline" type="button">Salvar rotina</button>
+                <p id="routine-status" class="settings-desc" role="status"></p>
+                <div id="routine-list"></div>
+              </fieldset>
+
+              <fieldset id="settings-memory-facts" class="settings-form-group app-icon-fieldset">
+                <legend class="settings-label">Propostas de memória</legend>
+                <button id="memory-facts-refresh" class="settings-btn-inline" type="button">Atualizar propostas</button>
+                <p id="memory-facts-status" class="settings-desc" role="status"></p>
+                <div id="memory-facts-list"></div>
+              </fieldset>
+
+              <div class="settings-form-group">
+                <label class="settings-label" for="wake-phrase">Frase de ativação</label>
+                <input id="wake-phrase" class="settings-input" type="text" maxlength="80" value="Olá ULTRON" />
+                <button id="wake-toggle" class="settings-btn-inline" type="button" aria-pressed="false">Ativar escuta local</button>
+                <p id="wake-status" class="settings-desc" role="status">Escuta de ativação desligada.</p>
+              </div>
+
+              <div class="settings-form-group">
+                <button id="settings-desktop-shortcut" class="settings-btn-inline" type="button">Criar atalho na área de trabalho</button>
+                <p id="settings-desktop-shortcut-status" class="settings-desc" role="status"></p>
+              </div>
+
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-thinking-level">Inteligência & Raciocínio do ULTRON (Pensamento)</label>
+                <p class="settings-desc" style="margin-top:2px; margin-bottom:8px; font-size:12px; color:rgba(255,255,255,0.65);">
+                  Define o nível de raciocínio profundo da IA. O modo <strong>Média</strong> é o padrão recomendado de fábrica, equilibrando velocidade de fala e inteligência analítica.
+                </p>
+                <div class="thinking-level-selector" id="setting-thinking-selector">
+                  <button type="button" class="thinking-level-btn" data-level="LOW">
+                    <span class="thinking-level-title">Baixa</span>
+                    <span class="thinking-level-sub">Resposta imediata</span>
+                  </button>
+                  <button type="button" class="thinking-level-btn is-active" data-level="MEDIUM">
+                    <span class="thinking-level-title">Média (Padrão)</span>
+                    <span class="thinking-level-sub">Equilíbrio inteligente</span>
+                  </button>
+                  <button type="button" class="thinking-level-btn" data-level="HIGH">
+                    <span class="thinking-level-title">Alta</span>
+                    <span class="thinking-level-sub">Raciocínio profundo</span>
+                  </button>
+                </div>
+                <input type="hidden" id="setting-thinking-level" value="MEDIUM" />
+              </div>
+              <h3 class="settings-section-title">Permissões das ferramentas</h3>
+              <p class="settings-desc">Ative somente o que deseja permitir. Terminal e servidores MCP externos podem executar código: não são uma sandbox.</p>
+              <div class="settings-form-group">
+                <label class="settings-label"><input id="permission-files" type="checkbox" /> Arquivos nas pastas autorizadas</label>
+                <label class="settings-label"><input id="permission-internet" type="checkbox" /> Pesquisa e acesso à internet</label>
+                <label class="settings-label"><input id="permission-browser" type="checkbox" /> Automação do navegador (ponte externa)</label>
+                <label class="settings-label"><input id="permission-computer" type="checkbox" /> Controle do computador</label>
+                <label class="settings-label"><input id="permission-terminal" type="checkbox" /> Terminal e execução de código</label>
+                <label class="settings-label"><input id="permission-media" type="checkbox" /> Biblioteca de mídia local</label>
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-allowed-paths">Pastas autorizadas (uma por linha)</label>
+                <textarea id="setting-allowed-paths" class="settings-textarea" rows="3" style="min-height:100px" spellcheck="false" placeholder="Informe o caminho completo de cada pasta"></textarea>
+              </div>
+              <h3 class="settings-section-title">Efeitos Visuais de Ações (Arquivos e Pastas)</h3>
+              <p class="settings-desc">Micro-animações suaves em arco ao redor do Orbe quando arquivos, documentos ou pastas forem criados ou organizados.</p>
+              <div class="settings-form-group">
+                <label class="settings-label"><input id="setting-fx-enabled" type="checkbox" checked /> Mostrar efeitos ao redor do Orbe</label>
+                <label class="settings-label"><input id="setting-fx-show-filename" type="checkbox" checked /> Exibir nome do arquivo ou pasta (sem caminho completo)</label>
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-fx-intensity">Intensidade dos efeitos</label>
+                <!-- Select original mantido oculto para compatibilidade total -->
+                <select id="setting-fx-intensity" class="settings-input" style="display:none;">
+                  <option value="low">Baixa (bem sutil, até 3 efeitos)</option>
+                  <option value="medium" selected>Média (equilibrada, padrão)</option>
+                  <option value="high">Alta (mais destaque, até 8 efeitos)</option>
+                </select>
+
+                <!-- Dropdown Holográfico Customizado com Efeito Dourado do ULTRON -->
+                <div class="elo-custom-select-wrapper" id="custom-fx-intensity-wrapper">
+                  <button type="button" class="elo-custom-select-trigger" id="custom-fx-intensity-trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <div class="elo-custom-select-trigger-content">
+                      <span class="elo-custom-select-trigger-title" id="custom-fx-intensity-trigger-title">Média</span>
+                      <span class="elo-custom-select-trigger-desc" id="custom-fx-intensity-trigger-desc">Equilibrada, padrão (até 5 ações simultâneas)</span>
+                    </div>
+                    <div class="elo-custom-select-chevron">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m6 9 6 6 6-6"/>
+                      </svg>
+                    </div>
+                  </button>
+                  <div class="elo-custom-select-menu" id="custom-fx-intensity-menu" role="listbox" aria-labelledby="setting-fx-intensity">
+                    <div class="elo-custom-select-option" role="option" data-value="low" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">Baixa</div>
+                        <div class="elo-option-desc">Efeito suave e discreto (até 3 ações simultâneas)</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div class="elo-custom-select-option is-selected" role="option" data-value="medium" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">Média</div>
+                        <div class="elo-option-desc">Equilibrada, padrão (até 5 ações simultâneas)</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div class="elo-custom-select-option" role="option" data-value="high" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">Alta</div>
+                        <div class="elo-option-desc">Máximo destaque e visibilidade (até 8 ações simultâneas)</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="settings-form-group" id="performance-section">
+                <h3 class="settings-section-title">Desempenho &amp; Placa de Vídeo (GPU / CPU)</h3>
+                <p class="settings-desc">No modo Automático, o ULTRON detecta se o computador usa placa dedicada ou vídeo integrado (notebook/PC fraco) e equilibra partículas, desfoque e FPS entre GPU e processador.</p>
+                <label class="settings-label" for="setting-performance-mode">Perfil gráfico do Orbe e interface</label>
+                <!-- Select original mantido oculto para compatibilidade total -->
+                <select id="setting-performance-mode" class="settings-input" style="display:none;">
+                  <option value="auto" selected>Automático (detecta GPU/notebook e ajusta ao vivo)</option>
+                  <option value="balanced">Equilibrado (notebooks e vídeo integrado)</option>
+                  <option value="lite">PC Fraco / Modo Leve (poupa GPU/CPU, sem blur pesado)</option>
+                  <option value="high">Qualidade Máxima (GPU dedicada / 60 FPS)</option>
+                </select>
+
+                <!-- Dropdown Holográfico Customizado (ULTRON Glass & Gold) -->
+                <div class="elo-custom-select-wrapper" id="custom-performance-mode-wrapper">
+                  <button type="button" class="elo-custom-select-trigger" id="custom-performance-mode-trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <div class="elo-custom-select-trigger-content">
+                      <span class="elo-custom-select-trigger-title" id="custom-performance-mode-trigger-title">Automático</span>
+                      <span class="elo-custom-select-trigger-desc" id="custom-performance-mode-trigger-desc">Detecta GPU/notebook e calibra partículas, FPS e blur ao vivo</span>
+                    </div>
+                    <div class="elo-custom-select-chevron">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m6 9 6 6 6-6"/>
+                      </svg>
+                    </div>
+                  </button>
+                  <div class="elo-custom-select-menu" id="custom-performance-mode-menu" role="listbox" aria-labelledby="setting-performance-mode">
+                    <div class="elo-custom-select-option is-selected" role="option" data-value="auto" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">Automático</div>
+                        <div class="elo-option-desc">Detecta GPU/notebook e equilibra partículas, FPS e blur ao vivo</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div class="elo-custom-select-option" role="option" data-value="balanced" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">Equilibrado</div>
+                        <div class="elo-option-desc">Recomendado para notebooks e vídeo integrado (suave e estável)</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div class="elo-custom-select-option" role="option" data-value="lite" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">PC Fraco / Modo Leve</div>
+                        <div class="elo-option-desc">Poupa GPU/CPU, desativa blur pesado e maximiza agilidade</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div class="elo-custom-select-option" role="option" data-value="high" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">Qualidade Máxima</div>
+                        <div class="elo-option-desc">GPU dedicada, 60 FPS cravados e fidelidade visual total</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <span id="setting-performance-detected" style="display:block;font-size:11px;color:#93c5fd;margin-top:8px;">Hardware: detecção automática ativa</span>
+              </div>
+
+              <div class="settings-form-group" id="face-backdrop-section">
+                <h3 class="settings-section-title">Fundo no Modo Rosto (ULTRON &amp; JINX)</h3>
+                <p class="settings-desc">Escolha entre as ondas cósmicas animadas (PNG dourado no ULTRON e magenta na JINX, preservando nuvem e estrelas) ou reverta para as montanhas 3D originais.</p>
+                <div class="face-backdrop-tabs" role="radiogroup" aria-label="Fundo no Modo Rosto">
+                  <button type="button" class="face-backdrop-tab is-active" id="face-backdrop-btn-waves" data-mode="waves" role="radio" aria-checked="true">
+                    <span class="face-backdrop-title">Ondas Cósmicas (Imagem PNG)</span>
+                    <span class="face-backdrop-sub">Dourado no ULTRON · Magenta na JINX</span>
+                  </button>
+                  <button type="button" class="face-backdrop-tab" id="face-backdrop-btn-mountains" data-mode="mountains" role="radio" aria-checked="false">
+                    <span class="face-backdrop-title">Montanhas 3D Originais (Reverter)</span>
+                    <span class="face-backdrop-sub">Malha de energia procedural</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="elo-doctor-panel" class="elo-doctor-panel">
+                <div class="elo-doctor-header">
+                  <div>
+                    <h3 class="settings-section-title" style="margin:0;">ULTRON Doctor — Diagnóstico &amp; Relatório (.md)</h3>
+                    <p class="settings-desc" style="margin:4px 0 0 0;">Verifica chaves, permissões, pastas, DNS/rede, navegador, MCPs e logs recentes, gerando um prompt seguro em Markdown (sem expor segredos).</p>
+                  </div>
+                  <span id="elo-doctor-badge" class="elo-doctor-badge">Pronto</span>
+                </div>
+                <div class="elo-doctor-actions">
+                  <button id="elo-doctor-run-btn" type="button" class="settings-btn-inline settings-btn-primary-soft">Executar Diagnóstico (Doctor)</button>
+                  <button id="elo-doctor-copy-btn" type="button" class="settings-btn-inline" disabled>Copiar Prompt (.md)</button>
+                  <button id="elo-doctor-download-btn" type="button" class="settings-btn-inline" disabled>Baixar Relatório .md</button>
+                </div>
+                <div id="elo-doctor-checks" class="elo-doctor-checks"></div>
+                <textarea id="elo-doctor-markdown" class="settings-textarea elo-doctor-markdown" rows="8" readonly hidden aria-label="Relatório Markdown do ULTRON Doctor"></textarea>
+              </div>
+            </div>
+
+            <!-- Tab 2: Vozes (ULTRON & JINX) -->
+            <div id="tab-panel-voice" class="settings-tab-panel">
+              <!-- Seletor Rápido de Persona para Vozes -->
+              <div class="voice-persona-tabs">
+                <button type="button" class="voice-persona-tab is-active" id="voice-tab-btn-elo">
+                  <span class="voice-persona-dot elo-dot"></span>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="22"/>
+                  </svg>
+                  <span>Voz do ULTRON</span>
+                  <span class="voice-tab-badge">32 vozes</span>
+                </button>
+                <button type="button" class="voice-persona-tab" id="voice-tab-btn-maya">
+                  <span class="voice-persona-dot maya-dot"></span>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="22"/>
+                  </svg>
+                  <span>Voz da JINX</span>
+                  <span class="voice-tab-badge voice-tab-badge-maya">13 femininas</span>
+                </button>
+              </div>
+
+              <!-- SEÇÃO VOZ DO ULTRON -->
+              <div id="voice-section-elo" class="voice-persona-section">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <h3 class="settings-section-title" style="margin:0;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                      <line x1="12" y1="19" x2="12" y2="22"/>
+                    </svg>
+                    <span>Personalidade Vocal do ULTRON</span>
+                  </h3>
+                  <span class="voice-count-badge">17 VOZES MASCULINAS</span>
+                </div>
+                <p class="settings-desc">Escolha a voz que o ULTRON usará para conversar com você em tempo real via Gemini Live. Na voz nativa Enceladus, o ULTRON mantém sua assinatura potente, poderosa, parceiro e sempre leal.</p>
+
+                <!-- Barra de Filtros de Voz do ULTRON -->
+                <div class="voice-filter-bar">
+                  <div class="voice-filter-chips">
+                    <button class="voice-chip is-active" data-gender="masculina" type="button">Masculinas (17)</button>
+                    <button class="voice-chip" data-gender="all" type="button">Todas as Vozes (32)</button>
+                  </div>
+                  <div class="voice-search-wrapper">
+                    <svg class="voice-search-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                      <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                    <input id="voice-search-input" class="voice-search-input" type="text" placeholder="Buscar voz do ULTRON por nome..." autocomplete="off" />
+                  </div>
+                </div>
+
+                <div class="settings-form-group">
+                  <label class="settings-label" for="voice-effect-elo">Efeito metálico do ULTRON</label>
+                  <input id="voice-effect-elo" type="range" min="0" max="100" value="0" />
+                  <output id="voice-effect-elo-value" for="voice-effect-elo">0%</output>
+                </div>
+                <p class="settings-desc" data-voice-preview-status role="status"></p>
+                <div id="setting-voice-grid" class="voice-grid"></div>
+              </div>
+
+              <!-- DIVISOR ULTRON / JINX -->
+              <div class="voice-section-divider">
+                <div class="voice-divider-line"></div>
+                <div class="voice-divider-badge">
+                  <span class="voice-divider-icon">✨</span>
+                  <span>VOZ FEMININA DA JINX</span>
+                </div>
+                <div class="voice-divider-line"></div>
+              </div>
+
+              <!-- SEÇÃO VOZ DA JINX -->
+              <div id="voice-section-maya" class="voice-persona-section">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <h3 class="settings-section-title settings-section-title-maya" style="margin:0;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                      <line x1="12" y1="19" x2="12" y2="22"/>
+                    </svg>
+                    <span>Personalidade Vocal da JINX</span>
+                  </h3>
+                  <span class="voice-count-badge voice-count-badge-maya">15 VOZES FEMININAS</span>
+                </div>
+                <p class="settings-desc">Escolha o timbre que a JINX usará quando você alternar para ela em tempo real via Gemini Live. Em qualquer voz escolhida, ela mantém sempre sua assinatura feminina jovem, suave, calma, doce, tranquila, jovial, carinhosa, amiga, acolhedora e companheira.</p>
+
+                <!-- Barra de Filtros de Voz da JINX -->
+                <div class="voice-filter-bar">
+                  <div class="voice-filter-chips">
+                    <button class="voice-chip-maya is-active" data-maya-gender="feminina" type="button">Femininas (15)</button>
+                    <button class="voice-chip-maya" data-maya-gender="all" type="button">Todas as Vozes (32)</button>
+                  </div>
+                  <div class="voice-search-wrapper">
+                    <svg class="voice-search-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                      <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                    <input id="voice-maya-search-input" class="voice-search-input voice-search-input-maya" type="text" placeholder="Buscar voz da JINX por nome..." autocomplete="off" />
+                  </div>
+                </div>
+
+                <!-- Grid de Cards da JINX -->
+                <div class="settings-form-group">
+                  <label class="settings-label" for="voice-effect-maya">Efeito metálico da JINX</label>
+                  <input id="voice-effect-maya" type="range" min="0" max="100" value="0" />
+                  <output id="voice-effect-maya-value" for="voice-effect-maya">0%</output>
+                </div>
+                <p class="settings-desc" data-voice-preview-status role="status"></p>
+                <div id="setting-maya-voice-grid" class="voice-grid voice-grid-maya"></div>
+
+                <!-- Select oculto para sincronização e compatibilidade de formulários -->
+                <select id="setting-maya-voice" class="settings-input" style="display:none;" aria-label="Voz da JINX"></select>
+              </div>
+            </div>
+
+            <!-- Tab 3: Localização & Clima -->
+            <div id="tab-panel-location" class="settings-tab-panel">
+              <h3 class="settings-section-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                  <circle cx="12" cy="10" r="3"/>
+                </svg>
+                <span>Sua Cidade & Região</span>
+              </h3>
+              <p class="settings-desc">ULTRON e JINX consultam a previsão MET Norway da localização confirmada quando você perguntar. Sem chave de clima, GPS ou localização por IP. Ative a permissão Internet para consultar.</p>
+
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-city">Cidade</label>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                  <input id="setting-city" class="settings-input" type="text" placeholder="Ex: São Paulo, Belo Horizonte, Curitiba, Rio de Janeiro..." style="flex: 1;" />
+                  <button type="button" id="btn-geocode-city" class="settings-btn" style="white-space: nowrap; padding: 8px 12px; font-size: 0.82rem; background: rgba(59, 130, 246, 0.2); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; border-radius: 6px; cursor: pointer;">🔍 Buscar Coordenadas</button>
+                </div>
+                <span id="geocode-feedback" style="display: block; font-size: 0.78rem; margin-top: 4px; color: #94a3b8;"></span>
+              </div>
+
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-state">Estado (UF)</label>
+                <input id="setting-state" class="settings-input" type="text" maxlength="2" placeholder="Ex: SP, MG, RJ, PR..." />
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-country">País (código de duas letras)</label>
+                <input id="setting-country" class="settings-input" type="text" maxlength="2" placeholder="BR, PT..." />
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-latitude">Latitude</label>
+                <input id="setting-latitude" class="settings-input" type="number" min="-90" max="90" step="any" placeholder="-23.5505" />
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-longitude">Longitude</label>
+                <input id="setting-longitude" class="settings-input" type="number" min="-180" max="180" step="any" placeholder="-46.6333" />
+                <p class="settings-desc">Preenchidas automaticamente ao informar Cidade e Estado (UF), ou edite manualmente conferindo em um mapa.</p>
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-location-confirmed"><input id="setting-location-confirmed" type="checkbox" /> Conferi que estas coordenadas correspondem à cidade e ao país acima.</label>
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-weather-identity">Identificação pública do aplicativo no MET</label>
+                <input id="setting-weather-identity" class="settings-input" type="text" maxlength="300" placeholder="NomeDoApp/1 https://seusite.exemplo/contato" />
+                <p class="settings-desc">Nome/versão e contato público real (URL HTTPS ou e-mail), enviados como User-Agent ao MET. Não coloque senha ou chave. Vazio desativa consultas de clima até configurar.</p>
+              </div>
+            </div>
+
+            <!-- Tab 4: SOUL do Agente -->
+            <div id="tab-panel-soul" class="settings-tab-panel">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <h3 class="settings-section-title" style="margin:0;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-5.04Z"/>
+                    <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-5.04Z"/>
+                  </svg>
+                  <span>SOUL do Agente (Diretrizes Cognitivas)</span>
+                </h3>
+                <button id="settings-restore-soul-btn" class="settings-btn-inline" type="button">Restaurar Padrão</button>
+              </div>
+              <p class="settings-desc">Edite a essência comportamental, o tom de conversa e as instruções de trabalho do seu agente (ELO_SOUL.md).</p>
+              <textarea id="setting-soul" class="settings-textarea" spellcheck="false"></textarea>
+              <label class="settings-label" for="setting-maya-soul">SOUL da JINX (independente do ULTRON)</label>
+              <textarea id="setting-maya-soul" class="settings-textarea" spellcheck="false"></textarea>
+            </div>
+
+            <!-- Tab 5: Conexões MCP -->
+            <div id="tab-panel-mcp" class="settings-tab-panel">
+              <div class="mcp-panel-header">
+                <div>
+                  <h3 class="settings-section-title" style="margin:0;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2v6m0 0a4 4 0 0 1 4 4v4H8v-4a4 4 0 0 1 4-4z"/>
+                      <path d="M9 16v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4"/>
+                      <line x1="9" y1="2" x2="9" y2="6"/>
+                      <line x1="15" y1="2" x2="15" y2="6"/>
+                    </svg>
+                    <span>Motores & Ferramentas MCP</span>
+                  </h3>
+                  <p class="settings-desc" style="margin:4px 0 0 0;">Conecte ferramentas, automações e motores do ecossistema ULTRON Neural via servidores MCP configurados.</p>
+                </div>
+                <div class="mcp-header-actions">
+                  <button id="mcp-btn-add" class="settings-btn-inline" type="button">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                      <line x1="12" y1="5" x2="12" y2="19"></line>
+                      <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    <span>Adicionar MCP</span>
+                  </button>
+                  <button id="mcp-btn-toggle-json" class="settings-btn-inline" type="button" title="Alternar entre cartões visuais e JSON">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                      <line x1="16" y1="13" x2="8" y2="13"></line>
+                      <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                    <span>Ver JSON</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Visual Cards View -->
+              <div id="mcp-cards-view" class="mcp-cards-view">
+                <div class="mcp-section-subheader">
+                  <span class="mcp-section-label">Servidores MCP conectados</span>
+                  <span id="mcp-connected-count" class="mcp-count-badge">0</span>
+                </div>
+
+                <div id="mcp-connected-list" class="mcp-list-container">
+                  <!-- Dynamic cards injected via settings.ts -->
+                </div>
+
+                <!-- Repositório de MCPs Populares / Ecossistema ULTRON -->
+                <div class="mcp-repo-wrapper">
+                  <div class="mcp-section-subheader" style="margin-top:24px;">
+                    <div>
+                      <span class="mcp-section-label">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:6px; color:var(--settings-accent-primary, #f59e0b);">
+                          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                          <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                          <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                        </svg>
+                        Plugins MCP Oficiais (Ativação em 1 Clique)
+                      </span>
+                      <span class="mcp-repo-subtitle" style="display:block; font-size:0.75rem; color:rgba(255,255,255,0.55); margin-top:2px;">Ative a chave abaixo para conectar integrações prontas como ChatGPT / OpenAI Codex sem editar JSON</span>
+                    </div>
+                  </div>
+                  <div id="mcp-repo-grid" class="mcp-repo-grid">
+                    <!-- Repository cards injected via settings.ts -->
+                  </div>
+                </div>
+              </div>
+
+              <!-- Raw JSON View (Hidden by default) -->
+              <div id="mcp-json-view" class="mcp-json-view" style="display:none;">
+                <p class="settings-desc">Edição avançada em JSON bruto dos servidores MCP do motor ULTRON:</p>
+                <textarea id="setting-mcp" class="settings-textarea" spellcheck="false" placeholder='{\n  "servers": [\n    ...\n  ]\n}'></textarea>
+              </div>
+            </div>
+
+            <!-- Tab 6: Conatus & Emoções (Monitor Somente Leitura) -->
+            <div id="tab-panel-conatus" class="settings-tab-panel">
+              <div class="conatus-settings-topbar">
+                <div>
+                  <h3 class="settings-section-title" style="margin-bottom:4px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 21s-6.7-4.35-9.33-8.18C.64 9.86 2.13 5.5 6.08 4.65c2.2-.48 4.35.34 5.92 2.02 1.57-1.68 3.72-2.5 5.92-2.02 3.95.85 5.44 5.21 3.41 8.17C18.7 16.65 12 21 12 21z"/>
+                    </svg>
+                    <span>Conatus Neural &amp; Estado Emocional</span>
+                  </h3>
+                  <p class="settings-desc" style="margin:0;">
+                    Monitor em tempo real dos sentimentos, pontuação e modulação vocal. Somente leitura — evolui automaticamente pelas suas conversas, acertos e elogios.
+                  </p>
+                </div>
+                <span class="conatus-readonly-pill" title="Motor afetivo autônomo — não editável manualmente">Somente Leitura</span>
+              </div>
+
+              <div class="conatus-settings-controls">
+                <div class="conatus-persona-switch" role="tablist" aria-label="Selecionar consciência para consultar Conatus">
+                  <button type="button" id="conatus-view-elo-btn" class="conatus-persona-btn is-active" data-conatus-persona="elo">ULTRON</button>
+                  <button type="button" id="conatus-view-maya-btn" class="conatus-persona-btn" data-conatus-persona="maya">JINX</button>
+                </div>
+                <div class="conatus-settings-actions">
+                  <button type="button" id="conatus-project-hud-btn" class="conatus-action-btn" title="Projetar este painel na tela principal">
+                    ✨ Projetar na Tela
+                  </button>
+                  <button type="button" id="conatus-refresh-btn" class="conatus-action-btn" title="Atualizar leitura do Conatus">
+                    ↻ Atualizar
+                  </button>
+                </div>
+              </div>
+
+              <div id="conatus-settings-stage" class="conatus-settings-stage">
+                <div class="conatus-settings-loading">Carregando estado emocional do Conatus...</div>
+              </div>
+
+              <div class="conatus-settings-hint">
+                💡 <strong>Dica de voz:</strong> pergunte <em>“Como você está se sentindo?”</em> (ou <em>“ULTRON, como está o seu Conatus?”</em>) para acionar e projetar o card holográfico na tela a qualquer momento.
+              </div>
+            </div>
+
+            <!-- Tab 7: Cotas & Telemetria de IA -->
+            <div id="tab-panel-telemetry" class="settings-tab-panel">
+              <div class="mcp-panel-header">
+                <div>
+                  <h3 class="settings-section-title" style="margin:0;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                    </svg>
+                    <span>Telemetria de Cotas &amp; Consumo da API</span>
+                  </h3>
+                  <p class="settings-desc" style="margin:4px 0 0 0;">Acompanhe o volume de tokens, custos estimados em Reais e Dólares e limites da Google Gemini API (Flash &amp; Live Áudio).</p>
+                </div>
+                <div class="conatus-settings-actions">
+                  <button type="button" id="telemetry-project-hud-btn" class="conatus-action-btn" title="Projetar este card de vidro na tela principal">
+                    ✨ Projetar na Tela
+                  </button>
+                  <button type="button" id="telemetry-refresh-btn" class="conatus-action-btn" title="Recarregar dados de consumo">
+                    ↻ Atualizar
+                  </button>
+                </div>
+              </div>
+
+              <div id="telemetry-settings-stage" class="telemetry-settings-stage">
+                <div class="telemetry-settings-loading">Carregando métricas de cotas e telemetria...</div>
+              </div>
+
+              <div class="conatus-settings-hint" style="margin-top:16px;">
+                💡 <strong>Dica de voz:</strong> pergunte <em>“Como está o consumo de tokens?”</em> ou <em>“Qual o status da cota de IA?”</em> para projetar o card holográfico diretamente na tela a qualquer momento.
+              </div>
+            </div>
+          </main>
+        </div>
+
+        <footer class="settings-footer">
+          <div class="settings-status-indicator">
+            <span id="settings-footer-dot" class="settings-dot"></span>
+            <span id="settings-footer-status">Carregando status...</span>
+            <span style="color:rgba(255,255,255,0.2); margin:0 8px;">•</span>
+            <a href="https://moreiralabs.com.br" target="_blank" rel="noopener" style="color:rgba(255,255,255,0.45); text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;">Moreira Labs</a>
+          </div>
+          <div class="settings-footer-actions">
+            <button id="settings-cancel-btn" class="settings-btn-cancel" type="button">Cancelar</button>
+            <button id="settings-save-btn" class="settings-btn-save" type="button">Salvar Alterações</button>
+          </div>
+        </footer>
+
+        <!-- Modal / Submenu Expansivo para Adicionar / Configurar MCP -->
+        <div id="mcp-edit-dialog" class="mcp-dialog-backdrop is-closed">
+          <div class="mcp-dialog-card">
+            <div class="mcp-dialog-header">
+              <div>
+                <h4 id="mcp-dialog-title" style="margin:0; font-size:1.1rem; font-weight:700;">Configurar Servidor MCP</h4>
+                <p id="mcp-dialog-subtitle" style="margin:4px 0 0 0; font-size:0.75rem; color:rgba(255,255,255,0.45);">Defina o executável, caminhos e variáveis para o motor ULTRON</p>
+              </div>
+              <button id="mcp-dialog-close" class="settings-close-btn" type="button" title="Fechar">&times;</button>
+            </div>
+            <div class="mcp-dialog-body">
+              <input type="hidden" id="mcp-form-id" />
+              <div class="settings-form-group">
+                <label class="settings-label" for="mcp-form-name">Nome Amigável do Servidor</label>
+                <input id="mcp-form-name" class="settings-input" type="text" placeholder="Ex: ULTRON Browser Agent (Chrome)" />
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="mcp-form-command">Comando (Binário / Interpretador)</label>
+                <input id="mcp-form-command" class="settings-input" type="text" placeholder="Ex: node, python, py, npx..." />
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="mcp-form-args">Argumentos (um por linha ou caminho do script)</label>
+                <textarea id="mcp-form-args" class="settings-textarea" style="height:80px; min-height:80px;" placeholder="Ex: "></textarea>
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="mcp-form-env">Variáveis de Ambiente (JSON opcional)</label>
+                <input id="mcp-form-env" class="settings-input" type="text" placeholder='Ex: {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}' />
+              </div>
+              <div class="mcp-form-switch-row">
+                <label class="mcp-toggle-switch">
+                  <input id="mcp-form-enabled" type="checkbox" checked />
+                  <span class="mcp-toggle-slider"></span>
+                </label>
+                <span class="mcp-form-switch-label">Habilitar servidor MCP ao iniciar o ULTRON</span>
+              </div>
+            </div>
+            <div class="mcp-dialog-footer">
+              <button id="mcp-form-delete-btn" class="mcp-btn-danger" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:4px;">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+                Excluir
+              </button>
+              <div style="display:flex; gap:10px;">
+                <button id="mcp-dialog-cancel" class="settings-btn-cancel" type="button">Cancelar</button>
+                <button id="mcp-form-save-btn" class="settings-btn-save" type="button">Salvar MCP</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HUD de Inicialização Cyber / Demonstração ULTRON -> JINX -> Orbe -->
+    <div id="elo-cyber-loader" class="is-closed" style="position: fixed; inset: 0; z-index: 99985; display: none; align-items: flex-end; justify-content: center; padding: 24px 16px 34px; background: transparent; pointer-events: none;">
+      <div style="pointer-events: auto; position: relative; width: 92%; max-width: 500px; padding: 16px 20px; background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(10, 16, 28, 0.72) 30%, rgba(6, 10, 20, 0.84) 100%); border: 1px solid rgba(255, 255, 255, 0.16); border-top: 1.5px solid rgba(251, 191, 36, 0.65); border-bottom: 1px solid rgba(255, 255, 255, 0.08); border-radius: 18px; backdrop-filter: blur(5px) saturate(155%); -webkit-backdrop-filter: blur(5px) saturate(155%); box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.75), inset 0 1px 1px 0 rgba(255, 255, 255, 0.25), 0 0 28px rgba(245, 158, 11, 0.2); color: #f1f5f9; display: flex; flex-direction: column; gap: 11px; animation: eloProjectionIn 0.4s cubic-bezier(0.16, 1, 0.3, 1); font-family: inherit;">
+        
+        <!-- Header do Loader -->
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(251, 191, 36, 0.2); padding-bottom: 8px; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 10px #fbbf24; animation: pulseProjectionDot 0.8s infinite alternate;"></span>
+            <span id="cyber-loader-title" style="font-size: 0.74rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #fbbf24;">INICIALIZAÇÃO NEURAL // DEMONSTRAÇÃO 3D</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span id="cyber-loader-pct" style="font-size: 0.76rem; font-family: monospace; font-weight: 700; color: #fbbf24; text-shadow: 0 0 10px rgba(251, 191, 36, 0.75);">0%</span>
+            <button id="cyber-intro-skip-btn" type="button" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #e2e8f0; border-radius: 999px; padding: 3px 10px; font-size: 0.72rem; cursor: pointer;">Pular &rarr;</button>
+          </div>
+        </div>
+
+        <!-- Terminal Status Lines -->
+        <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.72rem; color: #94a3b8; display: flex; flex-direction: column; gap: 4px; line-height: 1.38;">
+          <div id="cyber-status-1" style="color: #fef08a; transition: all 0.3s;">&gt; Fase 1/3: Condensando partículas no rosto do ULTRON...</div>
+          <div id="cyber-status-2" style="color: #64748b; opacity: 0.38; transition: all 0.3s;">&gt; Fase 2/3: Morphing quântico para a persona JINX...</div>
+          <div id="cyber-status-3" style="color: #64748b; opacity: 0.38; transition: all 0.3s;">&gt; Fase 3/3: Restaurando Orbe Dourado padrão // Pronto...</div>
+        </div>
+
+        <!-- Barra de Progresso Cyber (Dourado Puro Radiante) -->
+        <div style="width: 100%; height: 6px; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 999px; overflow: hidden; position: relative; box-shadow: inset 0 1px 3px rgba(0,0,0,0.6);">
+          <div id="cyber-loader-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #b45309 0%, #d97706 20%, #f59e0b 45%, #fef08a 70%, #ffffff 85%, #fbbf24 100%); background-size: 200% 100%; box-shadow: 0 0 14px rgba(251, 191, 36, 0.95), 0 0 28px rgba(245, 158, 11, 0.7); animation: eloGoldBarShimmer 2.2s linear infinite; transition: width 0.05s linear; border-radius: 999px;"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Projeção Holográfica do Tutorial de Boas-Vindas do ULTRON -->
+    <div id="onboarding-modal" class="onboard-backdrop is-closed">
+      <div class="onboard-holo-card" role="dialog" aria-modal="true" aria-labelledby="onboard-header-title">
+        
+        <!-- Header da Projeção -->
+        <div class="onboard-header">
+          <div class="onboard-header-left">
+            <span class="onboard-pulse-dot" aria-hidden="true"></span>
+            <span id="onboard-header-title" class="onboard-header-title">PROJEÇÃO HOLOGRÁFICA // BEM-VINDO AO ULTRON NEURAL</span>
+            <span class="onboard-stage-badge">Guia Rápido</span>
+          </div>
+          <button id="onboard-close-btn" type="button" class="onboard-close-btn" aria-label="Pular e abrir painel" title="Pular introdução e abrir o painel de controle">
+            <span>Pular</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18"/>
+              <path d="m6 6 12 12"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Viewport do Vídeo Tutorial com Credenciais Desfocadas em Alta Definição -->
+        <div class="onboard-video-stage">
+          <span class="onboard-corner onboard-corner-tl" aria-hidden="true"></span>
+          <span class="onboard-corner onboard-corner-tr" aria-hidden="true"></span>
+          <span class="onboard-corner onboard-corner-bl" aria-hidden="true"></span>
+          <span class="onboard-corner onboard-corner-br" aria-hidden="true"></span>
+          <video id="onboard-tutorial-video" src="./Gravacao_Tutorial_Google_Gemini_Blur.mp4" autoplay loop muted playsinline class="onboard-video-el"></video>
+          <div class="onboard-video-tag">
+            <span class="onboard-video-tag-dot" aria-hidden="true"></span>
+            <span>Tutorial • Google AI Studio</span>
+          </div>
+        </div>
+
+        <!-- Faixa de Áudio da Voz do ULTRON & Status -->
+        <div class="onboard-voice-strip">
+          <div id="onboard-voice-avatar" class="onboard-voice-avatar">
+            <img src="./elo-icon.png?v=2.2-neon" alt="ULTRON" class="onboard-voice-avatar-img" onerror="this.src='/favicon.ico'" />
+          </div>
+          <div class="onboard-voice-meta">
+            <div class="onboard-voice-top">
+              <div class="onboard-voice-status-wrap">
+                <div id="onboard-eq-bars" class="onboard-eq-bars" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+                <span id="onboard-voice-title" class="onboard-voice-title">ULTRON Neural Falando...</span>
+              </div>
+              <span id="onboard-voice-timer" class="onboard-voice-timer">0s / 45s</span>
+            </div>
+            <!-- Barra de progresso do áudio -->
+            <div class="onboard-progress-track">
+              <div id="onboard-voice-progress" class="onboard-progress-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Prompt de clique se o navegador exigir interação para áudio -->
+        <div id="onboard-autoplay-notice" class="onboard-autoplay-notice">
+          <span>🔊 Clique aqui para ouvir a voz do ULTRON</span>
+        </div>
+
+        <!-- Ação Direta para Google AI Studio + Rodapé -->
+        <div class="onboard-footer">
+          <div class="onboard-footer-info">
+            <a
+              id="onboard-aistudio-btn"
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="onboard-btn-aistudio"
+              title="Abrir Google AI Studio diretamente para criar sua chave grátis da API Gemini"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="7.5" cy="15.5" r="5.5"/>
+                <path d="m21 2-9.6 9.6"/>
+                <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+              </svg>
+              <span>Criar sua chave grátis (Google AI Studio)</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7"/>
+                <path d="M7 7h10v10"/>
+              </svg>
+            </a>
+            <span class="onboard-footer-hint">
+              Ao terminar as instruções, o <b>Painel de Controle</b> abrirá automaticamente.
+            </span>
+          </div>
+          <button id="onboard-skip-btn" type="button" class="onboard-btn-primary">
+            <span>Abrir Painel Agora</span>
+            <span aria-hidden="true">➔</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Error / info toast -->
+    <div id="error-text"></div>
+
+
+
+  </body>
+</html>

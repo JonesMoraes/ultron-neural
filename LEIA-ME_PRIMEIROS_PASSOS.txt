@@ -1,0 +1,33 @@
+====================================================================
+  ULTRON NEURAL v2.8 — GUIA RÁPIDO DE PRIMEIROS PASSOS (Jones Moraes)
+====================================================================
+
+Obrigado por instalar o ULTRON Neural & JINX!
+Este aplicativo já inclui tudo o que você precisa para conversar por
+voz ou texto sem precisar instalar Python nem dependências extras.
+
+1. COMO INICIAR
+   - Abra pelo atalho "ULTRON Neural" na Área de Trabalho ou Menu Iniciar
+     (ou execute ULTRON.exe nesta pasta).
+
+2. PRIMEIRA CONFIGURAÇÃO (1 MINUTO)
+   - Na tela inicial (ou clicando em "Painel" no topo):
+     a) Cole sua chave gratuita da API Google Gemini
+        (gerada em https://aistudio.google.com).
+     b) Informe como deseja ser chamado(a) e confirme seu microfone.
+     c) Clique em "Salvar Alterações".
+
+3. RECURSOS PRINCIPAIS NA TELA
+   - Modo Rosto / Esfera 3D: ULTRON (dourado) e JINX (rosa) alternam por voz
+     ou comando ("trocar para JINX", "voltar para o ULTRON").
+   - Painel > Desempenho & GPU: use "Automático" em PCs com placa de
+     vídeo dedicada ou "Econômico (Leve)" / "Equilibrado" em notebooks
+     mais simples.
+   - Diagnóstico (ULTRON Doctor): se algo falhar, peça ao ULTRON ou à JINX
+     para rodar o Doctor ou clique em diagnosticar nas configurações.
+
+4. ARMAZENAMENTO E SEGURANÇA
+   - Suas chaves de API ficam criptografadas localmente com Windows DPAPI
+     em %LOCALAPPDATA%\EloCommercial.
+   - Consulte também MANUAL_DO_USUARIO_ULTRON.pdf nesta pasta para o guia
+     completo de recursos, voz, chat e atalhos.

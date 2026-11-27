@@ -1,0 +1,428 @@
+{
+  "version": 2,
+  "policy": "Somente dados reais consultados ou fornecidos por usuário, sempre com fonte. Não inventar valores. Se a consulta falhar, informar indisponibilidade; nunca preencher com exemplos.",
+  "projections": [
+    {
+      "id": "bar",
+      "description": "Comparar valores",
+      "tool": "project_visualization",
+      "limits": "1–80 valores",
+      "data_schema": {
+        "labels": "string[]",
+        "values": "number[]",
+        "unit": "string"
+      },
+      "requires": "Fonte consultada ou dados fornecidos por usuário. illustrative=false. Sem dados disponíveis, não projetar."
+    },
+    {
+      "id": "line",
+      "description": "Evolução ao longo do tempo",
+      "tool": "project_visualization",
+      "limits": "1–80 valores",
+      "data_schema": {
+        "labels": "string[]",
+        "values": "number[]",
+        "unit": "string"
+      },
+      "requires": "Fonte consultada ou dados fornecidos por usuário. illustrative=false. Sem dados disponíveis, não projetar."
+    },
+    {
+      "id": "area",
+      "description": "Evolução com área preenchida",
+      "tool": "project_visualization",
+      "limits": "1–80 valores",
+      "data_schema": {
+        "labels": "string[]",
+        "values": "number[]",
+        "unit": "string"
+      },
+      "requires": "Fonte consultada ou dados fornecidos por usuário. illustrative=false. Sem dados disponíveis, não projetar."
+    },
+    {
+      "id": "donut",
+      "description": "Composição de um total",
+      "tool": "project_visualization",
+      "limits": "1–12 valores não negativos; soma positiva",
+      "data_schema": {
+        "labels": "string[]",
+        "values": "number[]",
+        "unit": "string"
+      },
+      "requires": "Fonte consultada ou dados fornecidos por usuário. illustrative=false. Sem dados disponíveis, não projetar."
+    },
+    {
+      "id": "scatter",
+      "description": "Relação entre duas variáveis",
+      "tool": "project_visualization",
+      "limits": "1–80 pontos numéricos",
+      "data_schema": {
+        "points": "{x:number,y:number,label:string}[]",
+        "x_label": "string",
+        "y_label": "string"
+      },
+      "requires": "Fonte consultada ou dados fornecidos por usuário. illustrative=false. Sem dados disponíveis, não projetar."
+    },
+    {
+      "id": "table",
+      "description": "Comparações detalhadas",
+      "tool": "project_visualization",
+      "limits": "1–6 colunas, 1–30 linhas",
+      "data_schema": {
+        "columns": "string[]",
+        "rows": "string[][]"
+      },
+      "requires": "Fonte consultada ou dados fornecidos por usuário. illustrative=false. Sem dados disponíveis, não projetar."
+    },
+    {
+      "id": "steps",
+      "description": "Etapas e processos",
+      "tool": "project_visualization",
+      "limits": "1–12 etapas",
+      "data_schema": {
+        "steps": "{title:string,description:string}[]"
+      },
+      "requires": "Fonte consultada ou dados fornecidos por usuário. illustrative=false. Sem dados disponíveis, não projetar."
+    },
+    {
+      "id": "network",
+      "description": "Conexões entre conceitos",
+      "tool": "project_visualization",
+      "limits": "1–16 nós, até 40 conexões",
+      "data_schema": {
+        "nodes": "{id:string,label:string}[]",
+        "edges": "{from:string,to:string,label:string}[]"
+      },
+      "requires": "Fonte consultada ou dados fornecidos por usuário. illustrative=false. Sem dados disponíveis, não projetar."
+    },
+    {
+      "id": "telemetry",
+      "description": "CPU, núcleos e memória RAM reais da máquina local",
+      "tool": "control_holographic_workspace",
+      "example": {
+        "action": "telemetry",
+        "target": ""
+      },
+      "limits": "Telemetria exige consulta disponível; capturas não atualizam automaticamente. Não altera serviços."
+    },
+    {
+      "id": "family_map",
+      "description": "Mapa dos serviços da família Servidor",
+      "tool": "control_holographic_workspace",
+      "example": {
+        "action": "family_map",
+        "target": ""
+      },
+      "limits": "Telemetria exige consulta disponível; capturas não atualizam automaticamente. Não altera serviços."
+    },
+    {
+      "id": "immersive_on",
+      "description": "Modo imersivo",
+      "tool": "control_holographic_workspace",
+      "example": {
+        "action": "immersive_on",
+        "target": ""
+      },
+      "limits": "Telemetria exige consulta disponível; capturas não atualizam automaticamente. Não altera serviços."
+    },
+    {
+      "id": "pin_left",
+      "description": "Fixar card à esquerda como captura",
+      "tool": "control_holographic_workspace",
+      "example": {
+        "action": "pin_left",
+        "target": ""
+      },
+      "limits": "Telemetria exige consulta disponível; capturas não atualizam automaticamente. Não altera serviços."
+    },
+    {
+      "id": "pin_right",
+      "description": "Fixar card à direita como captura",
+      "tool": "control_holographic_workspace",
+      "example": {
+        "action": "pin_right",
+        "target": ""
+      },
+      "limits": "Telemetria exige consulta disponível; capturas não atualizam automaticamente. Não altera serviços."
+    },
+    {
+      "id": "expand",
+      "description": "Ampliar o painel atual",
+      "tool": "control_holographic_workspace",
+      "example": {
+        "action": "expand",
+        "target": ""
+      },
+      "limits": "Telemetria exige consulta disponível; capturas não atualizam automaticamente. Não altera serviços."
+    },
+    {
+      "id": "waves",
+      "description": "Regular montanhas de energia",
+      "tool": "control_holographic_workspace",
+      "example": {
+        "action": "waves",
+        "target": ".6"
+      },
+      "limits": "Telemetria exige consulta disponível; capturas não atualizam automaticamente. Não altera serviços."
+    },
+    {
+      "id": "planetary_map",
+      "description": "Globo 3D holográfico com navegação orbital esférica e telemetria por cidades",
+      "tool": "project_planetary_map",
+      "example": {
+        "location": "Florianópolis"
+      },
+      "limits": "Geodados mundiais em tempo real sem custo de API via Open-Meteo e OpenStreetMap. Suporta navegação contínua entre múltiplas cidades no mesmo painel sem reabertura."
+    },
+    {
+      "id": "celestial_Sistema Solar",
+      "description": "Partículas: Sistema Solar",
+      "tool": "project_celestial_body",
+      "example": {
+        "body": "Sistema Solar",
+        "duration_seconds": 120
+      },
+      "limits": "Representação didática, tamanhos e distâncias adaptados. Não são posições astronômicas atuais."
+    },
+    {
+      "id": "celestial_Terra",
+      "description": "Partículas: Terra",
+      "tool": "project_celestial_body",
+      "example": {
+        "body": "Terra",
+        "duration_seconds": 120
+      },
+      "limits": "Representação didática, tamanhos e distâncias adaptados. Não são posições astronômicas atuais."
+    },
+    {
+      "id": "celestial_Marte",
+      "description": "Partículas: Marte",
+      "tool": "project_celestial_body",
+      "example": {
+        "body": "Marte",
+        "duration_seconds": 120
+      },
+      "limits": "Representação didática, tamanhos e distâncias adaptados. Não são posições astronômicas atuais."
+    },
+    {
+      "id": "celestial_Lua",
+      "description": "Partículas: Lua",
+      "tool": "project_celestial_body",
+      "example": {
+        "body": "Lua",
+        "duration_seconds": 120
+      },
+      "limits": "Representação didática, tamanhos e distâncias adaptados. Não são posições astronômicas atuais."
+    },
+    {
+      "id": "celestial_Sol",
+      "description": "Partículas: Sol",
+      "tool": "project_celestial_body",
+      "example": {
+        "body": "Sol",
+        "duration_seconds": 120
+      },
+      "limits": "Representação didática, tamanhos e distâncias adaptados. Não são posições astronômicas atuais."
+    },
+    {
+      "id": "celestial_Mercúrio",
+      "description": "Partículas: Mercúrio",
+      "tool": "project_celestial_body",
+      "example": {
+        "body": "Mercúrio",
+        "duration_seconds": 120
+      },
+      "limits": "Representação didática, tamanhos e distâncias adaptados. Não são posições astronômicas atuais."
+    },
+    {
+      "id": "celestial_Vênus",
+      "description": "Partículas: Vênus",
+      "tool": "project_celestial_body",
+      "example": {
+        "body": "Vênus",
+        "duration_seconds": 120
+      },
+      "limits": "Representação didática, tamanhos e distâncias adaptados. Não são posições astronômicas atuais."
+    },
+    {
+      "id": "celestial_Júpiter",
+      "description": "Partículas: Júpiter",
+      "tool": "project_celestial_body",
+      "example": {
+        "body": "Júpiter",
+        "duration_seconds": 120
+      },
+      "limits": "Representação didática, tamanhos e distâncias adaptados. Não são posições astronômicas atuais."
+    },
+    {
+      "id": "celestial_Saturno",
+      "description": "Partículas: Saturno",
+      "tool": "project_celestial_body",
+      "example": {
+        "body": "Saturno",
+        "duration_seconds": 120
+      },
+      "limits": "Representação didática, tamanhos e distâncias adaptados. Não são posições astronômicas atuais."
+    },
+    {
+      "id": "celestial_Urano",
+      "description": "Partículas: Urano",
+      "tool": "project_celestial_body",
+      "example": {
+        "body": "Urano",
+        "duration_seconds": 120
+      },
+      "limits": "Representação didática, tamanhos e distâncias adaptados. Não são posições astronômicas atuais."
+    },
+    {
+      "id": "celestial_Netuno",
+      "description": "Partículas: Netuno",
+      "tool": "project_celestial_body",
+      "example": {
+        "body": "Netuno",
+        "duration_seconds": 120
+      },
+      "limits": "Representação didática, tamanhos e distâncias adaptados. Não são posições astronômicas atuais."
+    },
+    {
+      "id": "face",
+      "description": "Rosto de partículas da persona atual",
+      "tool": "toggle_face_morph",
+      "example": {
+        "show_face": true
+      },
+      "limits": "ULTRON ou JINX conforme persona ativa."
+    },
+    {
+      "id": "reset",
+      "description": "Voltar ao orbe",
+      "tool": "reset_orb_to_normal",
+      "example": {},
+      "limits": "Encerra a transformação atual."
+    },
+    {
+      "id": "feeling",
+      "description": "Projetar uma palavra de sentimento",
+      "tool": "express_feeling",
+      "example": {
+        "feeling_word": "Alegria"
+      },
+      "limits": "Expressão visual, não medição de emoção."
+    },
+    {
+      "id": "blackboard",
+      "description": "Lousa com texto, receitas e diagramas didáticos",
+      "tool": "project_blackboard",
+      "example": {
+        "title": "Como funciona",
+        "content": "1. Receber\n2. Verificar\n3. Explicar",
+        "kind": "blueprint",
+        "diagram_type": "flowchart"
+      },
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    },
+    {
+      "id": "clock",
+      "description": "Relógio com horário atual",
+      "tool": "get_current_time",
+      "example": {},
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    },
+    {
+      "id": "weather",
+      "description": "Previsão do tempo consultada",
+      "tool": "get_weather_and_project",
+      "example": {
+        "location": "São Paulo",
+        "state": "SP"
+      },
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    },
+    {
+      "id": "web",
+      "description": "Resultados de pesquisa com links",
+      "tool": "search_web",
+      "example": {
+        "query": "astronomia",
+        "max_results": 5
+      },
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    },
+    {
+      "id": "images",
+      "description": "Projetar imagem encontrada na internet",
+      "tool": "search_and_project_image",
+      "example": {
+        "query": "Sistema Solar NASA",
+        "caption": "Referência astronômica"
+      },
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    },
+    {
+      "id": "news",
+      "description": "Projetar notícias consultadas",
+      "tool": "read_and_project_news",
+      "example": {
+        "query": "Ciência",
+        "article_index": 1
+      },
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    },
+    {
+      "id": "sports",
+      "description": "Placar esportivo consultado",
+      "tool": "get_sports_scoreboard",
+      "example": {
+        "query": "futebol"
+      },
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    },
+    {
+      "id": "servers",
+      "description": "Telemetria dos servidores configurados",
+      "tool": "get_servers_telemetry",
+      "example": {
+        "target": "all"
+      },
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    },
+    {
+      "id": "server_ram",
+      "description": "Processos por memória nos servidores",
+      "tool": "get_top_ram_processes",
+      "example": {
+        "server": "all"
+      },
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    },
+    {
+      "id": "agent_report",
+      "description": "Relatório dos agentes Servidor",
+      "tool": "get_hermes_agents_health",
+      "example": {},
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    },
+    {
+      "id": "guardian",
+      "description": "Relatório de segurança do Servidor",
+      "tool": "check_hermes_guardian_security",
+      "example": {},
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    },
+    {
+      "id": "diary",
+      "description": "Abrir diário existente",
+      "tool": "toggle_diary_drawer",
+      "example": {
+        "open_drawer": true
+      },
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    },
+    {
+      "id": "conatus",
+      "description": "Painel Conatus existente",
+      "tool": "get_conatus_status",
+      "example": {},
+      "limits": "Recurso existente. Consultas dependem da fonte/configuração; não inventar resultados indisponíveis. Usar somente a pedido ou quando pertinente."
+    }
+  ]
+}
