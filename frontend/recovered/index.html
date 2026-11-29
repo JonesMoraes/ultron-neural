@@ -17,6 +17,117 @@
       }
       #settings-installer-folder[hidden] { display: none; }
     </style>
+    <style>
+      #persona-toggle-button {
+        padding: 8px 14px;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-top: 1.5px solid rgba(255, 255, 255, 0.4);
+        border-radius: 999px;
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(16, 20, 36, 0.42) 40%, rgba(5, 8, 16, 0.52) 100%);
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 11px;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        font-weight: 600;
+        backdrop-filter: blur(4px) saturate(155%);
+        -webkit-backdrop-filter: blur(4px) saturate(155%);
+        box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.65), inset 0 1px 1px 0 rgba(255, 255, 255, 0.3), 0 0 16px rgba(255, 255, 255, 0.1);
+        cursor: pointer;
+        transition: all 0.22s ease;
+      }
+      #persona-toggle-button:hover {
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(24, 22, 38, 0.75) 40%, rgba(12, 10, 22, 0.85) 100%);
+        color: #ffffff;
+        border-color: rgba(255, 255, 255, 0.5);
+        box-shadow: 0 10px 28px -4px rgba(0, 0, 0, 0.75), inset 0 1px 1px 0 rgba(255, 255, 255, 0.5), 0 0 24px rgba(255, 255, 255, 0.2);
+        transform: translateY(-1px);
+      }
+      #persona-toggle-button.is-jinx {
+        border-color: rgba(244, 114, 182, 0.38);
+        border-top-color: rgba(244, 114, 182, 0.7);
+        background: linear-gradient(135deg, rgba(244, 114, 182, 0.12) 0%, rgba(24, 10, 18, 0.45) 40%, rgba(12, 5, 9, 0.55) 100%);
+        color: #f472b6;
+        box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.65), inset 0 1px 1px 0 rgba(255, 255, 255, 0.3), 0 0 18px rgba(244, 114, 182, 0.2);
+      }
+      #persona-toggle-button.is-jinx:hover {
+        background: linear-gradient(135deg, rgba(244, 114, 182, 0.24) 0%, rgba(40, 12, 26, 0.75) 40%, rgba(20, 6, 14, 0.85) 100%);
+        border-color: rgba(244, 114, 182, 0.75);
+        color: #ffffff;
+      }
+      .persona-badge {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.3);
+        display: inline-block;
+      }
+      html[data-persona="elo"] .persona-badge {
+        background: #b22222;
+        box-shadow: 0 0 10px rgba(178, 34, 34, 0.7);
+      }
+      html[data-persona="jinx"] .persona-badge {
+        background: #f472b6;
+        box-shadow: 0 0 8px rgba(244, 114, 182, 0.6);
+      }
+    </style>
+    <style>
+      .icon-persona {
+        transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), stroke 0.3s ease;
+        flex-shrink: 0;
+      }
+      #persona-toggle-button.is-jinx .icon-persona {
+        animation: personaSpin 0.5s ease-out;
+      }
+      @keyframes personaSpin {
+        0% { transform: rotate(0deg); }
+        25% { transform: rotate(-15deg); }
+        50% { transform: rotate(15deg); }
+        75% { transform: rotate(-8deg); }
+        100% { transform: rotate(0deg); }
+      }
+    </style>
+    <style>
+      :root {
+        --ui-255-186-8: 178, 34, 34;
+        --ui-255-184-0: 178, 34, 34;
+        --ui-255-170-0: 178, 34, 34;
+        --ui-255-214-10: 178, 34, 34;
+        --ui-255-215-0: 178, 34, 34;
+        --ui-255-208-0: 178, 34, 34;
+        --ui-255-220-100: 178, 34, 34;
+        --ui-245-158-11: 178, 34, 34;
+        --ui-217-119-6: 178, 34, 34;
+        --ui-255-140-0: 178, 34, 34;
+        --ui-217-72-15: 178, 34, 34;
+        --ui-255-160-0: 178, 34, 34;
+        --ui-255-224-102: 178, 34, 34;
+        --ui-255-152-0: 178, 34, 34;
+        --ui-230-81-0: 178, 34, 34;
+        --ui-255-100-0: 178, 34, 34;
+        --ui-255-194-51: 178, 34, 34;
+        --ui-255-189-46: 178, 34, 34;
+        --ui-255-136-0: 178, 34, 34;
+        --ui-255-215-100: 178, 34, 34;
+        --ui-255-209-102: 178, 34, 34;
+        --ui-254-240-138: 178, 34, 34;
+        --ui-255-200-0: 178, 34, 34;
+        --ui-255-243-176: 178, 34, 34;
+        --ui-255-237-213: 178, 34, 34;
+        --ui-255-115-0: 178, 34, 34;
+        --ui-255-119-0: 178, 34, 34;
+        --ui-179-71-0: 178, 34, 34;
+      }
+      html[data-persona="jinx"] {
+        --ui-255-186-8: 255, 8, 132;
+        --ui-255-170-0: 255, 0, 128;
+        --ui-255-214-10: 255, 10, 133;
+        --ui-255-208-0: 255, 0, 128;
+        --ui-255-215-0: 255, 0, 128;
+      }
+    </style>
     <script type="module" crossorigin src="./assets/index-HTZ7x6qY-painel-v3.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-Bwa90VEX.css">
     <link rel="stylesheet" href="./assets/compact-controls.css">
@@ -424,6 +535,16 @@
           <path class="icon-mic-mode-wave" d="M8.5 12h1l1.3-2.5 2.2 5 1.3-2.5h1"/>
         </svg>
         <span id="mic-mode-label" hidden>Mic Aberto</span>
+      </button>
+      <button id="persona-toggle-button" type="button" class="persona-toggle-button" aria-label="Alternar agente (ULTRON / JINX)" title="Alternar agente (ULTRON / JINX)">
+        <svg class="icon-persona" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2v20M12 20a8 8 0 1 0 0-16M12 20a8 8 0 1 1 0-16"></path>
+          <circle cx="8" cy="8" r="2"></circle>
+          <circle cx="16" cy="8" r="2"></circle>
+          <path d="M8 12h8M12 14v-2"></path>
+        </svg>
+        <span id="persona-toggle-label">ULTRON</span>
+        <span id="persona-badge" class="persona-badge"></span>
       </button>
     </div>
 
@@ -1649,5 +1770,44 @@
 
 
 
+    <script>
+      // ── Botão de Troca de Agente (ULTRON / JINX) ──────────────────────────
+      (function() {
+        var btn = document.getElementById('persona-toggle-button');
+        var lbl = document.getElementById('persona-toggle-label');
+        if (!btn) return;
+
+        function updateUI() {
+          var p = document.documentElement.dataset.persona || 'elo';
+          if (lbl) lbl.textContent = (p === 'jinx' ? 'JINX' : 'ULTRON');
+          btn.classList.toggle('is-jinx', p === 'jinx');
+        }
+
+        btn.addEventListener('click', function() {
+          var current = document.documentElement.dataset.persona || 'elo';
+          var next = current === 'elo' ? 'jinx' : 'elo';
+          document.documentElement.dataset.persona = next;
+          updateUI();
+
+          // Recarrega com a persona correta (o app le ?persona= na inicializacao)
+          try {
+            var url = new URL(window.location.href);
+            url.searchParams.set('persona', next);
+            window.location.href = url.toString();
+          } catch (e) {
+            // Fallback: notifica backend via chat API
+            var msg = next === 'jinx' ? 'ativa a JINX' : 'chama o ULTRON';
+            fetch('/api/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ message: msg, persona: current })
+            }).catch(function() {});
+          }
+        });
+
+        // Inicializa UI do botão com a persona atual
+        updateUI();
+      })();
+    </script>
   </body>
 </html>

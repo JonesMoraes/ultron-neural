@@ -12679,6 +12679,94 @@ html[data-persona="jinx"] .elo-doctor-check-cat {
   color: #ffffff;
 }
 
+/* ── Botão de Troca de Agente (ULTRON / JINX) ─────────────────────────────── */
+#persona-toggle-button {
+  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(var(--ui-10-14-24), 0.42) 40%, rgba(5, 8, 16, 0.52) 100%);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  font-weight: 600;
+  backdrop-filter: blur(4px) saturate(155%);
+  -webkit-backdrop-filter: blur(4px) saturate(155%);
+  box-shadow:
+    0 8px 24px -4px rgba(0, 0, 0, 0.65),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.3),
+    0 0 16px rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+#persona-toggle-button:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(24, 22, 38, 0.75) 40%, rgba(12, 10, 22, 0.85) 100%);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.5);
+  box-shadow:
+    0 10px 28px -4px rgba(0, 0, 0, 0.75),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.5),
+    0 0 24px rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
+}
+
+#persona-toggle-button.is-jinx {
+  border-color: rgba(244, 114, 182, 0.38);
+  border-top-color: rgba(244, 114, 182, 0.7);
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.12) 0%, rgba(24, 10, 18, 0.45) 40%, rgba(12, 5, 9, 0.55) 100%);
+  color: #f472b6;
+  box-shadow:
+    0 8px 24px -4px rgba(0, 0, 0, 0.65),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.3),
+    0 0 18px rgba(244, 114, 182, 0.2);
+}
+
+#persona-toggle-button.is-jinx:hover {
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.24) 0%, rgba(40, 12, 26, 0.75) 40%, rgba(20, 6, 14, 0.85) 100%);
+  border-color: rgba(244, 114, 182, 0.75);
+  color: #ffffff;
+}
+
+/* Ícone da persona — giro suave ao alternar */
+.icon-persona {
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), stroke 0.3s ease;
+  flex-shrink: 0;
+}
+
+#persona-toggle-button.is-jinx .icon-persona {
+  animation: personaSpin 0.5s ease-out;
+}
+
+@keyframes personaSpin {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(-15deg); }
+  50% { transform: rotate(15deg); }
+  75% { transform: rotate(-8deg); }
+  100% { transform: rotate(0deg); }
+}
+.persona-badge {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  display: inline-block;
+}
+
+html[data-persona="elo"] .persona-badge {
+  background: #b22222;
+  box-shadow: 0 0 10px rgba(178, 34, 34, 0.7);
+}
+
+html[data-persona="jinx"] .persona-badge {
+  background: #f472b6;
+  box-shadow: 0 0 8px rgba(244, 114, 182, 0.6);
+}
+
 /* ── HUD Mapa Planetário 3D (Three.js WebGL) ───────────────────────────────── */
 .hud-planetary-map-card {
   max-width: 1060px !important;

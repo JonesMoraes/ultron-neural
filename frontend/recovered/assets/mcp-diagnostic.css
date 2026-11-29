@@ -68,7 +68,7 @@
 }
 .integration-search-result small { opacity: .75; white-space: nowrap; }
 .integration-search-focus:focus {
-  outline: 2px solid var(--settings-accent-primary, #f59e0b);
+  outline: 2px solid var(--settings-accent-primary, #b22222);
   outline-offset: 2px;
 }
 .integration-access-note {

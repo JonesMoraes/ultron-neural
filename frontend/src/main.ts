@@ -46,6 +46,8 @@ const badgeLabelEl = document.getElementById(
 const muteButtonEl = document.getElementById("mute-button") as HTMLButtonElement;
 const micModeButtonEl = document.getElementById("mic-mode-button") as HTMLButtonElement | null;
 const micModeLabelEl = document.getElementById("mic-mode-label") as HTMLSpanElement | null;
+const personaToggleButtonEl = document.getElementById("persona-toggle-button") as HTMLButtonElement | null;
+const personaToggleLabelEl = document.getElementById("persona-toggle-label") as HTMLSpanElement | null;
 const chatFormEl = document.getElementById("chat-form") as HTMLFormElement;
 const chatInputEl = document.getElementById("chat-input") as HTMLInputElement;
 const voiceButtonEl = document.getElementById("voice-button") as HTMLButtonElement;
@@ -8274,6 +8276,10 @@ async function activatePersona(persona:Persona) {
     const wasLive=liveActive;
     if(wasLive) stopLiveConversation();
     showPersona(persona);
+    if (personaToggleLabelEl) personaToggleLabelEl.textContent = personaName(persona);
+    if (personaToggleButtonEl) {
+      personaToggleButtonEl.classList.toggle('is-jinx', persona === 'jinx');
+    }
     connect(); // Replace event subscription; old callbacks must not affect the new persona.
     conversationLogEl.innerHTML = '';
     await loadRecentMemory();
@@ -8284,7 +8290,12 @@ async function activatePersona(persona:Persona) {
     }
   } finally {personaSwitching=false;}
 }
+window.activatePersona = activatePersona;
 if(new URLSearchParams(location.search).get('persona')==='jinx') showPersona('jinx');
+if (personaToggleLabelEl) personaToggleLabelEl.textContent = personaName(activePersona);
+if (personaToggleButtonEl) {
+  personaToggleButtonEl.classList.toggle('is-jinx', activePersona === 'jinx');
+}
 if(new URLSearchParams(location.search).get('face')==='1') {
   isFaceActive = true;
   orb.setFaceMorph(true);
@@ -10650,6 +10661,11 @@ micModeButtonEl?.addEventListener("click", () => {
   applyMicProtectedMode(!isMicProtectedMode, true);
 });
 updateMicModeUI();
+
+personaToggleButtonEl?.addEventListener("click", () => {
+  const next = activePersona === "elo" ? "jinx" : "elo";
+  void activatePersona(next);
+});
 chatFormEl.addEventListener("submit", (event) => {
   event.preventDefault();
   void sendChatMessage(chatInputEl.value);
