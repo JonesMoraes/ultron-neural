@@ -32,7 +32,6 @@ class CodeAuditRegressionTests(unittest.TestCase):
                 "elo_conatus",
                 "elo_diary",
                 "elo_music",
-                "elo_spotify_cli",
                 "elo_tools",
                 "elo_doctor",
                 "mcp_runtime",
@@ -198,26 +197,6 @@ class CodeAuditRegressionTests(unittest.TestCase):
         parsed_missing = elo_diary.parse_diary_file(missing)
         self.assertIn("created_ts", parsed_missing)
         self.assertIn("is_recent_24h", parsed_missing)
-
-    def test_elo_spotify_cli_handles_null_items_and_dict_artists(self):
-        import elo_spotify_cli
-
-        with patch.object(elo_spotify_cli, "run_cli_command", return_value=(0, "ok", {"items": None})):
-            self.assertEqual(elo_spotify_cli.list_user_playlists(), [])
-
-        fake_search = {
-            "tracks": [
-                {
-                    "name": "Faixa X",
-                    "uri": "spotify:track:1",
-                    "artists": [{"name": "Artista A"}, {"name": "Artista B"}],
-                }
-            ]
-        }
-        with patch.object(elo_spotify_cli, "run_cli_command", return_value=(0, "ok", fake_search)):
-            items = elo_spotify_cli.search_catalog("Faixa X")
-        self.assertEqual(len(items), 1)
-        self.assertEqual(items[0]["artist"], "Artista A, Artista B")
 
 
 if __name__ == "__main__":

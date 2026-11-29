@@ -135,7 +135,7 @@ class LocalHTTPTests(unittest.TestCase):
         elo_tools.set_weather_hud_callback(events.append)
         self.addCleanup(elo_tools.set_weather_hud_callback, None)
         with patch.object(weather_agent, '_client', client), patch.object(weather_agent, '_identity', identity):
-            for persona in ('elo', 'maya'):
+            for persona in ('elo', 'jinx'):
                 with elo_memory.persona_scope(persona):
                     self.assertIn('Temperatura prevista: 20°C', elo_tools.get_weather_and_project())
             self.assertEqual(requests, ['https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=-10.9472&lon=-37.0731'])

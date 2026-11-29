@@ -34,12 +34,12 @@ class CloseProjectionToolTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         ws_src = (root / "ws_server.py").read_text(encoding="utf-8")
         elo_soul = (root / "ULTRON_SOUL.md").read_text(encoding="utf-8")
-        maya_soul = (root / "MAYA_SOUL.md").read_text(encoding="utf-8")
+        jinx_soul = (root / "JINX_SOUL.md").read_text(encoding="utf-8")
 
         self.assertEqual(ws_src.count("set_close_visual_hud_callback"), 2)
         self.assertIn("close_visual_hud", ws_src)
         self.assertIn("close_visual_projection", elo_soul)
-        self.assertIn("close_visual_projection", maya_soul)
+        self.assertIn("close_visual_projection", jinx_soul)
 
 
 if __name__ == "__main__":

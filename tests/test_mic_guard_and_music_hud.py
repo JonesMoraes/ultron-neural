@@ -1,6 +1,5 @@
 """Testes TDD para:
 1. Retorno instantâneo do microfone no modo Anti Retorno Mic (audio-capture-guard.ts).
-2. Desambiguação entre fechar o aplicativo Spotify (Windows) vs fechar o card/interface do Elo.
 """
 
 import json
@@ -9,7 +8,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -17,11 +16,10 @@ if str(ROOT) not in sys.path:
 
 NODE = shutil.which("node")
 
-import chatbot_gemini_text
 import elo_tools
 
 
-class TestMicGuardAndSpotifyClose(unittest.TestCase):
+class TestMicGuard(unittest.TestCase):
     def setUp(self):
         elo_tools.clear_recent_execution_guards()
 
@@ -153,17 +151,6 @@ console.log(JSON.stringify({{
         self.assertNotIn("const speechGain = 1.5;", main_ts, "Não deve aplicar ganho fixo 1.5x que distorce microfones dedicados como Fifine 48kHz")
         self.assertIn("anti-aliasing", main_ts.lower())
 
-    def test_close_visual_projection_with_bare_spotify_closes_desktop_app(self):
-        with patch.object(elo_tools, "close_application", return_value="Fechei o aplicativo 'Spotify' para você!") as mock_close_app:
-            events = []
-            elo_tools.set_close_visual_hud_callback(lambda p: events.append(p))
-            try:
-                res = elo_tools.close_visual_projection("spotify")
-            finally:
-                elo_tools.set_close_visual_hud_callback(None)
-            mock_close_app.assert_called_once_with("Spotify")
-            self.assertEqual(events, [])
-            self.assertIn("Spotify", res)
 
     def test_close_visual_projection_interface_target_closes_only_hud(self):
         with patch.object(elo_tools, "close_application") as mock_close_app:
@@ -171,7 +158,7 @@ console.log(JSON.stringify({{
             elo_tools.set_close_visual_hud_callback(lambda p: events.append(p))
             try:
                 res1 = elo_tools.close_visual_projection("music_hud")
-                res2 = elo_tools.close_visual_projection("spotify_interface")
+                res2 = elo_tools.close_visual_projection("mini_player")
             finally:
                 elo_tools.set_close_visual_hud_callback(None)
             mock_close_app.assert_not_called()
@@ -179,57 +166,12 @@ console.log(JSON.stringify({{
             self.assertIn("recolhido", res1.lower())
             self.assertIn("recolhido", res2.lower())
 
-    def test_close_application_spotify_terminates_process_even_after_wm_close(self):
-        fake_engine = MagicMock()
-        fake_engine.find_window.return_value = {"hwnd": 9999, "title": "Spotify Free"}
-        fake_engine.close_window.return_value = True
-        with (
-            patch.object(elo_tools, "_get_computer_engine", return_value=fake_engine),
-            patch.object(elo_tools, "_is_protected_elo_window", return_value=False),
-            patch("subprocess.run", return_value=MagicMock(returncode=0)) as mock_run,
-        ):
-            res = elo_tools.close_application("Spotify")
-        self.assertIn("Spotify", res)
-        # Deve garantir encerramento real do Spotify.exe (não apenas minimizar para bandeja via WM_CLOSE)
-        cmd_list = [call.args[0] for call in mock_run.call_args_list if call.args]
-        self.assertTrue(
-            any("Spotify.exe" in " ".join(map(str, c)) for c in cmd_list),
-            f"Esperava taskkill em Spotify.exe, recebeu: {cmd_list}",
-        )
 
-    def test_system_prompt_disambiguates_close_spotify_app_vs_interface(self):
-        prompt = chatbot_gemini_text.load_system_prompt("elo").lower()
-        self.assertIn("close_application", prompt)
-        self.assertIn("na sua interface", prompt)
-
-    def test_run_pycaw_with_com_skips_ole32_when_pycaw_missing(self):
-        with (
-            patch.object(elo_tools, "_is_pycaw_available", return_value=False),
-            patch("ctypes.WinDLL") as mock_windll,
-        ):
-            res = elo_tools._run_pycaw_with_com(lambda a, b: True)
-        self.assertFalse(res)
-        mock_windll.assert_not_called()
-
-    def test_run_pycaw_with_com_respects_rpc_e_changed_mode_hresult(self):
-        fake_ole32 = MagicMock()
-        # RPC_E_CHANGED_MODE (-2147417850) -> NÃO deve chamar CoUninitialize
-        fake_ole32.CoInitializeEx.return_value = -2147417850
-        fake_pycaw_mod = MagicMock()
-        with (
-            patch.object(elo_tools, "_is_pycaw_available", return_value=True),
-            patch("ctypes.WinDLL", return_value=fake_ole32),
-            patch.dict(sys.modules, {"pycaw": fake_pycaw_mod, "pycaw.pycaw": fake_pycaw_mod}),
-        ):
-            res = elo_tools._run_pycaw_with_com(lambda a, b: True)
-        self.assertTrue(res)
-        fake_ole32.CoUninitialize.assert_not_called()
-
-    def test_detect_external_playing_music_does_not_leak_desktop_handles(self):
+    def test_external_music_detection_does_not_open_desktop_handles(self):
         import inspect
-        src = inspect.getsource(elo_tools._detect_external_playing_music)
-        self.assertNotIn("OpenDesktopW", src)
-        self.assertNotIn("SetThreadDesktop", src)
+        source = inspect.getsource(elo_tools._detect_external_playing_music)
+        self.assertNotIn("OpenDesktopW", source)
+        self.assertNotIn("SetThreadDesktop", source)
 
 
 if __name__ == "__main__":

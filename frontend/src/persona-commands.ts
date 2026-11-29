@@ -1,8 +1,8 @@
-export type Persona = 'elo' | 'maya';
+export type Persona = 'elo' | 'jinx';
 
-let names: Record<Persona, string> = { elo: 'ULTRON', maya: 'Maya' };
-export function configurePersonaNames(cfg: { agent_name?: string; maya_name?: string }) {
-  names = { elo: cfg.agent_name?.trim() || 'ULTRON', maya: cfg.maya_name?.trim() || 'Maya' };
+let names: Record<Persona, string> = { elo: 'ULTRON', jinx: 'JINX' };
+export function configurePersonaNames(cfg: { agent_name?: string; jinx_name?: string }) {
+  names = { elo: cfg.agent_name?.trim() || 'ULTRON', jinx: cfg.jinx_name?.trim() || 'JINX' };
 }
 export function personaName(persona: Persona): string { return names[persona]; }
 function normalizedName(name: string): string {
@@ -25,9 +25,9 @@ export function personaCommand(text: string): Persona | null {
     return null;
   }
 
-  const aliases: Record<string, Persona> = { elo: 'elo', ello: 'elo', helo: 'elo', maya: 'maya', maia: 'maya' };
-  if (normalizedName(names.elo) !== normalizedName(names.maya)) {
-    for (const persona of ['elo', 'maya'] as Persona[]) {
+  const aliases: Record<string, Persona> = { ultron: 'elo', elo: 'elo', ello: 'elo', helo: 'elo', jinx: 'jinx', jinks: 'jinx' };
+  if (normalizedName(names.elo) !== normalizedName(names.jinx)) {
+    for (const persona of ['elo', 'jinx'] as Persona[]) {
       const name = normalizedName(names[persona]);
       if (!Object.prototype.hasOwnProperty.call(aliases, name)) aliases[name] = persona;
     }

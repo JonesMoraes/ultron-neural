@@ -205,7 +205,7 @@ class LiveAttachmentRoutingTests(unittest.TestCase):
 
     def test_live_active_routes_docx_directly_to_matching_persona_without_text_chat(self):
         elo_live, _ = self._start_live_bridge("elo")
-        maya_live, _ = self._start_live_bridge("maya")
+        jinx_live, _ = self._start_live_bridge("jinx")
         port = self._start_http_server()
 
         docx_raw = _build_docx_bytes("Relatório Estratégico Qwen")
@@ -228,7 +228,7 @@ class LiveAttachmentRoutingTests(unittest.TestCase):
 
         self.assertTrue(elo_live.event.wait(timeout=2), "Expected active Elo Live session to receive content")
         self.assertEqual(len(elo_live.calls), 1)
-        self.assertEqual(len(maya_live.calls), 0, "Maya Live session must remain isolated from Elo uploads")
+        self.assertEqual(len(jinx_live.calls), 0, "Jinx Live session must remain isolated from Elo uploads")
 
         turns, turn_complete = elo_live.calls[0]
         self.assertTrue(turn_complete)
@@ -243,10 +243,10 @@ class LiveAttachmentRoutingTests(unittest.TestCase):
 
         with elo_memory.persona_scope("elo"):
             elo_turns = elo_memory.get_current_session_turns()
-        with elo_memory.persona_scope("maya"):
-            maya_turns = elo_memory.get_current_session_turns()
+        with elo_memory.persona_scope("jinx"):
+            jinx_turns = elo_memory.get_current_session_turns()
         self.assertEqual(len([t for t in elo_turns if "pesquisa_qwen.docx" in t.get("content", "")]), 1)
-        self.assertEqual(maya_turns, [])
+        self.assertEqual(jinx_turns, [])
 
     def test_live_active_routes_rtf_directly_without_raw_control_codes(self):
         elo_live, _ = self._start_live_bridge("elo")

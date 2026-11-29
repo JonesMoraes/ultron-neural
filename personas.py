@@ -49,17 +49,16 @@ def requested_persona(text):
     cfg = elo_config.get_config()
     aliases = {
         'ultron': 'elo',
-        'jinx': 'maya',
+        'jinx': 'jinx',
         'elo': 'elo',
         'ello': 'elo',
         'helo': 'elo',
         'helio': 'elo',
         'ele': 'elo',
-        'maya': 'maya',
-        'maia': 'maya',
+        'jinks': 'jinx',
     }
-    custom = {_normalized(cfg['agent_name']): 'elo', _normalized(cfg['maya_name']): 'maya'}
-    if _normalized(cfg['agent_name']) != _normalized(cfg['maya_name']):
+    custom = {_normalized(cfg['agent_name']): 'elo', _normalized(cfg['jinx_name']): 'jinx'}
+    if _normalized(cfg['agent_name']) != _normalized(cfg['jinx_name']):
         for name, persona in custom.items():
             if name and name not in aliases:
                 aliases[name] = persona
@@ -82,14 +81,14 @@ def requested_persona(text):
 
 def persona_from_path(path):
     selected = parse_qs(urlparse(path).query).get('persona', ['elo'])[0]
-    return 'maya' if selected == 'maya' else 'elo'
+    return 'jinx' if selected.lower() == 'jinx' else 'elo'
 
 
 def persona_voice(persona, elo_voice):
     import elo_config
-    return elo_config.get_config()['maya_voice'] if persona == 'maya' else elo_voice
+    return elo_config.get_config()['jinx_voice'] if persona == 'jinx' else elo_voice
 
 
 def persona_prompt():
     import elo_config
-    return elo_config.get_soul('maya')
+    return elo_config.get_soul('jinx')

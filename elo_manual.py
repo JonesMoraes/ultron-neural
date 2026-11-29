@@ -13,7 +13,7 @@ MANUAL_TOPICS: dict[str, dict[str, Any]] = {
             "Capacidades integradas do ULTRON/JINX: conversar por voz em tempo real (Gemini Live) e chat de texto "
             "(alternando entre ULTRON e JINX), gerenciar arquivos e pastas autorizadas, criar documentos/PDFs, "
             "executar comandos PowerShell/Python no terminal, pesquisar na internet, consultar clima (MET Norway), "
-            "controlar navegador externo (Playwright/Chrome), inspecionar tela e webcam, controlar músicas locais e Spotify, "
+            "controlar navegador externo (Playwright/Chrome), inspecionar tela e webcam, controlar músicas locais, "
             "consultar telemetria de hardware do PC com animação de diagnóstico, acompanhar o motor afetivo Conatus & Emoções, "
             "registrar memórias no Diário Neural e conectar servidores MCP (incluindo plugin 1 clique do ChatGPT / OpenAI Codex)."
         ),
@@ -134,10 +134,10 @@ MANUAL_TOPICS: dict[str, dict[str, Any]] = {
             "Clique em 'Salvar Alterações' no rodapé para aplicar.",
         ],
     },
-    "voice-maya": {
+    "voice-jinx": {
         "title": "Como trocar a Voz feminina da JINX",
         "tab": "voice",
-        "highlight": "voice-section-maya",
+        "highlight": "voice-section-jinx",
         "summary": (
             "A JINX possui 13 vozes femininas selecionadas (e acesso a todas as 32 vozes do Gemini Live) com configuração independente do ULTRON."
         ),
@@ -146,16 +146,16 @@ MANUAL_TOPICS: dict[str, dict[str, Any]] = {
             "Escolha a voz desejada (ex.: Kore, Aoede, Leda) e clique em 'Salvar Alterações'.",
         ],
     },
-    "soul-maya": {
+    "soul-jinx": {
         "title": "SOUL da JINX — Personalidade da JINX",
         "tab": "soul",
-        "highlight": "setting-maya-soul",
+        "highlight": "setting-jinx-soul",
         "summary": (
-            "Edite livremente o comportamento, tom de voz, estilo e instruções permanentes da JINX (MAYA_SOUL.md)."
+            "Edite livremente o comportamento, tom de voz, estilo e instruções permanentes da JINX (JINX_SOUL.md)."
         ),
         "steps": [
             "Abra o Painel de Controle > aba 'SOUL do Agente'.",
-            "Edite o campo 'SOUL da JINX (MAYA_SOUL.md)' e clique em 'Salvar Alterações'.",
+            "Edite o campo 'SOUL da JINX (JINX_SOUL.md)' e clique em 'Salvar Alterações'.",
         ],
     },
     "soul": {
@@ -163,7 +163,7 @@ MANUAL_TOPICS: dict[str, dict[str, Any]] = {
         "tab": "soul",
         "highlight": "setting-soul",
         "summary": (
-            "Edite livremente o comportamento, tom de voz, estilo e instruções permanentes do ULTRON (ULTRON_SOUL.md) e da JINX (MAYA_SOUL.md) de forma independente."
+            "Edite livremente o comportamento, tom de voz, estilo e instruções permanentes do ULTRON (ULTRON_SOUL.md) e da JINX (JINX_SOUL.md) de forma independente."
         ),
         "steps": [
             "Abra o Painel de Controle > aba 'SOUL do Agente'.",
@@ -358,7 +358,7 @@ _TOPIC_ALIASES: dict[str, str] = {
     "meu nome": "identity",
     "identidade": "identity",
     "nome do elo": "identity",
-    "nome da maya": "identity",
+    "nome da jinx": "identity",
     "efeitos visuais": "effects",
     "efeitos": "effects",
     "intensidade": "effects",
@@ -366,14 +366,14 @@ _TOPIC_ALIASES: dict[str, str] = {
     "vídeo tutorial": "tutorial",
     "rever tutorial": "tutorial",
     "tutorial": "tutorial",
-    "soul da maya": "soul-maya",
-    "personalidade da maya": "soul-maya",
+    "soul da jinx": "soul-jinx",
+    "personalidade da jinx": "soul-jinx",
     "personalidade": "soul",
     "comportamento": "soul",
     "diretrizes": "soul",
     "alma": "soul",
     "soul": "soul",
-    "voz da maya": "voice-maya",
+    "voz da jinx": "voice-jinx",
     "vozes": "voice",
     "voz": "voice",
     "microfone": "audio",
@@ -423,8 +423,8 @@ def resolve_manual_topic(topic: str = "overview") -> str:
     for alias in sorted(_TOPIC_ALIASES.keys(), key=len, reverse=True):
         if alias in clean:
             resolved = _TOPIC_ALIASES[alias]
-            if resolved in ("soul", "voice") and "maya" in clean:
-                return f"{resolved}-maya"
+            if resolved in ("soul", "voice") and "jinx" in clean:
+                return f"{resolved}-jinx"
             return resolved
     return "all" if clean in ("all", "tudo", "completo") else "overview"
 

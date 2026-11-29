@@ -20,7 +20,7 @@ test('agents health boolean strings cannot announce an operational fleet', t => 
 });
 test('agents health missing and unrecognized status means unknown not a confirmed failure', t => {
   const {w,hud} = setup(t);
-  w.showHolographicAgentsHealth({agents:[{name:'Maya',status:'UNKNOWN'}]});
+  w.showHolographicAgentsHealth({agents:[{name:'Jinx',status:'UNKNOWN'}]});
   const chip = hud.querySelector('.hud-agent-chip');
   assert.ok(!chip.classList.contains('is-failed'));
   assert.ok(chip.textContent.includes('NÃO INFORMADO'));
@@ -40,7 +40,7 @@ test('agents health inconsistent or empty fleet counters never claim full operat
 });
 test('agents health preserves zero and updates the existing card without replacing unchanged chips', t => {
   const {w,hud} = setup(t);
-  const data = {total:1,online_count:0,offline_count:1,all_ok:false,agents:[{name:'Maya',status:'FAIL'}]};
+  const data = {total:1,online_count:0,offline_count:1,all_ok:false,agents:[{name:'Jinx',status:'FAIL'}]};
   w.showHolographicAgentsHealth(data);
   const card = hud.firstElementChild;
   const chip = hud.querySelector('.hud-agent-chip');
@@ -48,7 +48,7 @@ test('agents health preserves zero and updates the existing card without replaci
   w.showHolographicAgentsHealth(data);
   assert.equal(hud.firstElementChild,card);
   assert.equal(hud.querySelector('.hud-agent-chip'),chip);
-  w.showHolographicAgentsHealth({...data,online_count:1,offline_count:0,all_ok:true,agents:[{name:'Maya',status:'ONLINE'}]});
+  w.showHolographicAgentsHealth({...data,online_count:1,offline_count:0,all_ok:true,agents:[{name:'Jinx',status:'ONLINE'}]});
   assert.equal(hud.firstElementChild,card);
   assert.ok(hud.querySelector('.hud-agent-chip').classList.contains('is-online'));
   assert.ok(hud.querySelector('.hud-agents-banner').classList.contains('is-ok'));

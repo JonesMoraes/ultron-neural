@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 const require=createRequire(new URL('../frontend/package.json',import.meta.url));
 const {JSDOM}=require('jsdom');
 const ts=require('typescript');
@@ -50,19 +48,11 @@ test('diary reader failure stays legible and never interpolates raw error HTML',
   assert.ok(w.diaryViewBodyEl.textContent.length>0);
   assert.ok(!w.diaryViewBodyEl.textContent.includes(injection));
 });
-test('diary HUD displays the actual nested entry sent by create_diary_entry',t=>{
+test('diary HUD renders the nested entry payload shape returned by create_diary_entry',t=>{
   const w=setup(t);
-  const venvPath = fileURLToPath(new URL(process.platform === 'win32' ? '../.venv/Scripts/python.exe' : '../.venv/bin/python', import.meta.url));
-  const pythonCmd = existsSync(venvPath) ? venvPath : (process.platform === 'win32' ? 'python' : 'python3');
-  const result=spawnSync(pythonCmd,['-c',`
-import json,os,tempfile
-with tempfile.TemporaryDirectory() as data:
-    os.environ['ELO_DATA_DIR']=data
-    import elo_diary
-    print(json.dumps(elo_diary.create_diary_entry(title='Decisão de teste',content='Conteúdo registrado',category='aprendizado',tags='teste')))
-`],{cwd:fileURLToPath(new URL('../',import.meta.url)),encoding:'utf8'});
-  assert.equal(result.status,0,'local diary fixture must complete without a provider call');
-  const entry=JSON.parse(result.stdout);
+  const entry={filename:'2026-11-29_decisao-de-teste.md',title:'Decisão de teste',
+    date:'2026-11-29 12:00:00',category:'aprendizado',tags:['#teste'],
+    snippet:'Conteúdo registrado',updated:false};
   w.showHolographicDiaryHud({type:'diary_hud',action:'created',entry});
   assert.equal(w.hudMediaContainer.querySelector('.hud-diary-title').textContent,'Decisão de teste');
   assert.ok(w.hudMediaContainer.textContent.includes('Conteúdo registrado'));

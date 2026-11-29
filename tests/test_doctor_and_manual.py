@@ -224,7 +224,7 @@ class DoctorManualAndGuidanceTests(unittest.TestCase):
 
     def test_system_prompt_references_on_demand_manual_and_doctor(self):
         import chatbot_gemini_text
-        for persona in ("elo", "maya"):
+        for persona in ("elo", "jinx"):
             prompt = chatbot_gemini_text.load_system_prompt(persona)
             self.assertIn("consult_elo_manual", prompt)
             self.assertIn("run_elo_doctor", prompt)
@@ -258,7 +258,7 @@ class DoctorManualAndGuidanceTests(unittest.TestCase):
     def test_prompts_manual_and_doctor_explain_free_tier_vs_pay_as_you_go_billing(self):
         import chatbot_gemini_text
 
-        for persona in ("elo", "maya"):
+        for persona in ("elo", "jinx"):
             prompt = chatbot_gemini_text.load_system_prompt(persona).lower()
             self.assertIn("pay-as-you-go", prompt)
             self.assertIn("pré-pago", prompt)
@@ -297,7 +297,7 @@ class DoctorManualAndGuidanceTests(unittest.TestCase):
             encoding="utf-8",
         )
 
-        raw = self.tools.run_elo_doctor(include_network=False, open_panel=False, error_context="Maya estamos tendo algum problema?")
+        raw = self.tools.run_elo_doctor(include_network=False, open_panel=False, error_context="Jinx estamos tendo algum problema?")
         payload = json.loads(raw)
         self.assertEqual(payload["primary_origin"], "google_provider_external")
         log_analysis = payload.get("log_analysis")
@@ -336,7 +336,7 @@ class DoctorManualAndGuidanceTests(unittest.TestCase):
 
         # 2. Stuttered/repeating capture on webcam microphone -> repetition/webcam warning
         rep_res = self.ws.detect_live_audio_anomaly(
-            user_text="maya abre o youtube maya abre o youtube",
+            user_text="jinx abre o youtube jinx abre o youtube",
             recent_assistant_text="Boa noite! Como posso ajudar?",
             device_label="Logitech Webcam C270 Microphone",
         )
@@ -345,7 +345,7 @@ class DoctorManualAndGuidanceTests(unittest.TestCase):
 
         # 3. Clean speech on normal headset -> None
         clean_res = self.ws.detect_live_audio_anomaly(
-            user_text="Maya, qual a previsão do tempo hoje em Curitiba?",
+            user_text="Jinx, qual a previsão do tempo hoje em Curitiba?",
             recent_assistant_text="Estou aqui e pronta para te ajudar.",
             device_label="Headset HyperX Cloud Alpha",
         )
@@ -355,10 +355,10 @@ class DoctorManualAndGuidanceTests(unittest.TestCase):
         events = []
         self.tools.set_open_settings_panel_callback(events.append)
 
-        # SOUL da Maya must open tab='soul' and highlight='setting-maya-soul' (not voice!)
-        soul_data = json.loads(self.tools.consult_elo_manual("como editar a personalidade soul da maya"))
+        # SOUL da Jinx must open tab='soul' and highlight='setting-jinx-soul' (not voice!)
+        soul_data = json.loads(self.tools.consult_elo_manual("como editar a personalidade soul da jinx"))
         self.assertEqual(soul_data["tab"], "soul")
-        self.assertEqual(soul_data["highlight"], "setting-maya-soul")
+        self.assertEqual(soul_data["highlight"], "setting-jinx-soul")
 
         # Pastas autorizadas -> setting-allowed-paths
         folders_data = json.loads(self.tools.consult_elo_manual("configurar pastas autorizadas"))
@@ -370,10 +370,10 @@ class DoctorManualAndGuidanceTests(unittest.TestCase):
         self.assertEqual(billing_data["tab"], "general")
         self.assertEqual(billing_data["highlight"], "settings-aistudio-link")
 
-        # Voz da Maya -> voice + voice-section-maya
-        maya_voice = json.loads(self.tools.consult_elo_manual("trocar a voz da maya"))
-        self.assertEqual(maya_voice["tab"], "voice")
-        self.assertEqual(maya_voice["highlight"], "voice-section-maya")
+        # Voz da Jinx -> voice + voice-section-jinx
+        jinx_voice = json.loads(self.tools.consult_elo_manual("trocar a voz da jinx"))
+        self.assertEqual(jinx_voice["tab"], "voice")
+        self.assertEqual(jinx_voice["highlight"], "voice-section-jinx")
 
         # Audio / Microfone -> highlights elo-doctor-panel
         audio_data = json.loads(self.tools.consult_elo_manual("microfone ruim dando eco"))

@@ -10,7 +10,7 @@
   --fx-glow-alpha: 0.78;
 }
 
-html[data-persona="maya"] {
+html[data-persona="jinx"] {
   --holo-color: #ff80c2;
   --holo-rgb: 255, 70, 163;
 }
@@ -652,7 +652,7 @@ html[data-persona="maya"] {
 .elo-fx-anim-sun { transform-box: fill-box; transform-origin: center; animation: eloFxSunRays 12s linear infinite; }
 .elo-fx-img-sun { transform-box: fill-box; transform-origin: center; animation: eloFxMemPulse 1.6s ease-in-out infinite alternate; }
 
-/* Recolhimento do card/mini player do Spotify */
+/* Recolhimento do card/mini player de música */
 .elo-fx-hud-fold {
   transform-box: fill-box;
   transform-origin: center top;
@@ -683,7 +683,7 @@ html[data-persona="maya"] {
   100% { transform: translateY(2px); opacity: 0.35; }
 }
 
-/* Micro-animações dos Pacotes 1 & 2 (Spotify/Música + Memória/Aprendizado/Extras) */
+/* Micro-animações dos Pacotes 1 & 2 (Música + Memória/Aprendizado/Extras) */
 .elo-fx-skip-prev {
   transform-box: fill-box;
   transform-origin: center;

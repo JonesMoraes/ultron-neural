@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
-class GooglePrepAndSpotifyStoreTests(unittest.TestCase):
+class GooglePrepTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -105,47 +105,6 @@ class GooglePrepAndSpotifyStoreTests(unittest.TestCase):
         self.assertIn("connected", data)
         self.assertIn("calendar_sync_enabled", data)
         self.assertNotIn("refresh_token", data)
-
-    def test_open_microsoft_store_spotify_tool_and_prompt_tip(self):
-        import chatbot_gemini_text
-        import elo_tools
-        import tool_policy
-
-        self.assertIn("open_microsoft_store_spotify", tool_policy.GROUPS["media"])
-        self.assertIn("open_microsoft_store_spotify", elo_tools.TOOL_REGISTRY)
-
-        launched = []
-        with patch.object(os, "startfile", side_effect=lambda uri: launched.append(uri), create=True):
-            res = elo_tools.open_microsoft_store_spotify()
-
-        self.assertEqual(launched, ["ms-windows-store://pdp/?ProductId=9NCBCSZSJRSB"])
-        self.assertIn("microsoft store", res.lower())
-        self.assertIn("spotify", res.lower())
-
-        prompt = chatbot_gemini_text.load_system_prompt("elo")
-        self.assertIn("open_microsoft_store_spotify", prompt)
-        self.assertIn("Loja da Microsoft", prompt)
-
-    def test_spotify_installation_status_and_not_installed_recommendation(self):
-        import elo_tools
-        st = elo_tools._get_spotify_installation_status()
-        self.assertIsInstance(st, dict)
-        self.assertIn("installed", st)
-        self.assertIn("is_store", st)
-        self.assertIn("has_cli", st)
-        self.assertIn("is_running", st)
-
-        # Se simulamos que o Spotify não está instalado em lugar nenhum
-        with patch.object(elo_tools, "_get_spotify_installation_status", return_value={
-            "installed": False, "is_store": False, "has_cli": False, "is_running": False, "exe_path": None
-        }):
-            opened_urls = []
-            with patch.object(elo_tools, "open_browser_url", side_effect=lambda u, **kw: opened_urls.append(u)):
-                with patch.object(os, "startfile", side_effect=Exception("no startfile")):
-                    msg = elo_tools.play_spotify("coldplay")
-                    self.assertIn("não está instalado", msg.lower())
-                    self.assertIn("microsoft store", msg.lower())
-                    self.assertTrue(any("microsoft.com" in u for u in opened_urls))
 
 
 if __name__ == "__main__":

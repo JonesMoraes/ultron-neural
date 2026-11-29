@@ -351,7 +351,7 @@ body {
   text-shadow: 0 0 12px rgba(0, 240, 255, 0.28);
 }
 
-html[data-persona="maya"] #error-text.is-info {
+html[data-persona="jinx"] #error-text.is-info {
   color: rgba(249, 168, 212, 0.94);
   text-shadow: 0 0 12px rgba(244, 114, 182, 0.28);
 }
@@ -816,8 +816,7 @@ html[data-persona="maya"] #error-text.is-info {
 
 /* Borda neon nítida de 1.5px sobre o contorno */
 .chat-input-glow-frame::after,
-.hud-song-card::after,
-html[data-persona="maya"] .hud-music-spotify-card::after {
+.hud-song-card::after {
   content: "";
   position: absolute;
   z-index: 3;
@@ -5723,7 +5722,7 @@ html[data-persona="maya"] .hud-music-spotify-card::after {
   box-shadow: inset 0 0 0 1px rgba(var(--ui-255-208-0), 0.48);
 }
 
-html[data-persona="maya"] .conatus-persona-btn.is-active {
+html[data-persona="jinx"] .conatus-persona-btn.is-active {
   background: rgba(255, 88, 173, 0.2);
   box-shadow: inset 0 0 0 1px rgba(255, 88, 173, 0.55);
 }
@@ -9198,212 +9197,6 @@ html[data-persona="maya"] .conatus-persona-btn.is-active {
   animation: musicCardEnter 0.20s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* ── Spotify Dedicated Corner HUD ── */
-.hud-music-spotify-card {
-  max-width: 345px;
-  border-top: 1.8px solid #1ed760 !important;
-  border-left: 1px solid rgba(30, 215, 96, 0.3) !important;
-  box-shadow:
-    0 16px 36px -14px rgba(0, 0, 0, 0.55),
-    0 0 22px rgba(30, 215, 96, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
-  padding: 12px 14px !important;
-}
-
-.hud-music-badge-spotify {
-  display: inline-flex;
-  align-items: center;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  color: #1ed760;
-  background: rgba(30, 215, 96, 0.15);
-  border: 1px solid rgba(30, 215, 96, 0.45);
-  border-radius: 999px;
-  padding: 2.5px 8px;
-  box-shadow: 0 0 10px rgba(30, 215, 96, 0.25);
-}
-
-.hud-music-status-pill {
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.65);
-}
-
-.hud-music-status-pill.is-live {
-  color: #1ed760;
-  background: rgba(30, 215, 96, 0.12);
-  border: 1px solid rgba(30, 215, 96, 0.3);
-}
-
-.hud-spotify-main {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-.hud-spotify-icon-pulse {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(30, 215, 96, 0.22) 0%, rgba(10, 15, 20, 0.6) 80%);
-  border: 1px solid rgba(30, 215, 96, 0.4);
-  box-shadow: 0 0 14px rgba(30, 215, 96, 0.25);
-}
-
-.hud-spotify-icon-pulse.is-pulsing {
-  animation: spotifyGlowPulse 2.4s ease-in-out infinite;
-}
-
-@keyframes spotifyGlowPulse {
-  0%, 100% {
-    box-shadow: 0 0 10px rgba(30, 215, 96, 0.2);
-    transform: scale(1);
-  }
-  50% {
-    box-shadow: 0 0 22px rgba(30, 215, 96, 0.45);
-    transform: scale(1.04);
-  }
-}
-
-.hud-spotify-info {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.hud-spotify-info .hud-music-title {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #ffffff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-bottom: 2px;
-}
-
-.hud-spotify-info .hud-music-artist {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.72);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-bottom: 5px;
-}
-
-.hud-spotify-meta-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.hud-spotify-controls {
-  padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.hud-music-spotify-card .hud-spotify-btn-group {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(68px, 1.2fr) minmax(0, 1fr);
-  align-items: center;
-  width: 100%;
-  gap: 6px;
-}
-
-.hud-spotify-btn-group .hud-music-btn {
-  min-width: 0;
-  min-height: 32px;
-  justify-content: center;
-  gap: 3px;
-  font-size: 11px;
-  padding: 5px 3px;
-  white-space: nowrap;
-  border-radius: 999px;
-}
-
-.hud-spotify-btn-group .hud-music-btn svg {
-  flex: none;
-}
-
-@media (max-width: 390px) {
-  #hud-music-container:has(.hud-music-spotify-card) {
-    top: 76px;
-  }
-
-  .hud-music-spotify-card .hud-spotify-btn-group {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.hud-spotify-btn-play {
-  background: linear-gradient(135deg, #1ed760 0%, #159b43 100%) !important;
-  color: #000000 !important;
-  font-weight: 700 !important;
-  border: none !important;
-  box-shadow: 0 0 12px rgba(30, 215, 96, 0.4) !important;
-}
-
-.hud-spotify-btn-play:hover {
-  background: linear-gradient(135deg, #24e569 0%, #17ad4b 100%) !important;
-  box-shadow: 0 0 18px rgba(30, 215, 96, 0.6) !important;
-  transform: scale(1.03);
-}
-
-.hud-spotify-like-btn {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  color: rgba(255, 255, 255, 0.88) !important;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-}
-
-.hud-spotify-like-btn svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.35;
-  stroke-linejoin: round;
-}
-
-.hud-spotify-like-btn.is-liked svg {
-  fill: currentColor;
-}
-
-.hud-spotify-like-btn:hover {
-  background: rgba(255, 75, 110, 0.2) !important;
-  border-color: rgba(255, 75, 110, 0.55) !important;
-  color: #ff4b6e !important;
-  transform: scale(1.03);
-  box-shadow: 0 0 12px rgba(255, 75, 110, 0.35) !important;
-}
-
-.hud-spotify-like-btn.is-liked {
-  background: rgba(255, 75, 110, 0.25) !important;
-  border-color: #ff4b6e !important;
-  color: #ff4b6e !important;
-  box-shadow: 0 0 10px rgba(255, 75, 110, 0.4) !important;
-  font-weight: 700 !important;
-}
-
-.hud-spotify-mute-btn {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  color: rgba(255, 255, 255, 0.85) !important;
-}
-
-.hud-spotify-mute-btn:hover {
-  background: rgba(255, 255, 255, 0.18) !important;
-  border-color: rgba(255, 255, 255, 0.35) !important;
-}
-
 .hud-music-card.is-exiting {
   pointer-events: none !important;
   transform-origin: center top;
@@ -10085,7 +9878,7 @@ html[data-persona="maya"] .conatus-persona-btn.is-active {
 
 
 
-html[data-persona="maya"] #assistant-label {
+html[data-persona="jinx"] #assistant-label {
   color: rgb(var(--ui-255-112-188));
   text-shadow: 0 0 14px #ff288455;
 }
@@ -10285,13 +10078,6 @@ html[data-persona="maya"] #assistant-label {
     width: calc(100vw - 20px);
     max-width: calc(100vw - 20px);
     padding: 20px 18px;
-  }
-}
-
-@media (max-width: 390px) {
-  body:has(#hud-music-container:not([style*="display: none"]) .hud-music-spotify-card) .hud-word-container:has(.hud-song-card) {
-    top: max(320px, 45%);
-    transform: translateX(-50%);
   }
 }
 
@@ -11153,8 +10939,8 @@ body.elo-soft-graphics .corner-glow-tr::before {
   box-shadow: 4px -4px 20px rgba(var(--corner-secondary-rgb), 0.25);
 }
 
-/* Adaptação de cores para Maya: Rosa vibrante + Roxo */
-html[data-persona="maya"] #corner-ambient-lighting {
+/* Adaptação de cores para Jinx: Rosa vibrante + Roxo */
+html[data-persona="jinx"] #corner-ambient-lighting {
   --corner-primary: #f472b6;
   --corner-primary-rgb: 244, 114, 182;
   --corner-secondary: #a855f7;
@@ -11220,18 +11006,18 @@ html[data-persona="maya"] #corner-ambient-lighting {
   filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.85));
 }
 
-html[data-persona="maya"] #agenda-button .icon-agenda {
+html[data-persona="jinx"] #agenda-button .icon-agenda {
   color: #f472b6;
   filter: drop-shadow(0 0 6px rgba(244, 114, 182, 0.78));
 }
 
-html[data-persona="maya"] #agenda-button .agenda-cal-accent,
-html[data-persona="maya"] .agenda-header-icon .agenda-cal-accent {
+html[data-persona="jinx"] #agenda-button .agenda-cal-accent,
+html[data-persona="jinx"] .agenda-header-icon .agenda-cal-accent {
   color: #c084fc;
   filter: drop-shadow(0 0 4px rgba(168, 85, 247, 0.85));
 }
 
-html[data-persona="maya"] #agenda-button {
+html[data-persona="jinx"] #agenda-button {
   border-color: rgba(244, 114, 182, 0.32);
   border-top-color: rgba(244, 114, 182, 0.52);
   background: linear-gradient(135deg, rgba(244, 114, 182, 0.14) 0%, rgba(28, 12, 34, 0.45) 45%, rgba(16, 8, 22, 0.56) 100%);
@@ -11239,7 +11025,7 @@ html[data-persona="maya"] #agenda-button {
   box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.65), 0 0 18px rgba(168, 85, 247, 0.22);
 }
 
-html[data-persona="maya"] #agenda-button:hover {
+html[data-persona="jinx"] #agenda-button:hover {
   background: linear-gradient(135deg, rgba(244, 114, 182, 0.26) 0%, rgba(52, 18, 64, 0.82) 100%);
   color: #ffffff;
   border-color: rgba(249, 168, 212, 0.65);
@@ -11358,7 +11144,7 @@ html[data-persona="maya"] #agenda-button:hover {
   box-sizing: border-box;
 }
 
-/* Camada estática suave Azul Ciano + Dourado na gaveta da Agenda (Rosa + Roxo na Maya) */
+/* Camada estática suave Azul Ciano + Dourado na gaveta da Agenda (Rosa + Roxo na Jinx) */
 .agenda-drawer-content::before {
   content: "";
   position: absolute;
@@ -11398,7 +11184,7 @@ html[data-persona="maya"] #agenda-button:hover {
   transform: translate3d(-22px, 0, 0) scale(0.985);
 }
 
-html[data-persona="maya"] .agenda-drawer-content {
+html[data-persona="jinx"] .agenda-drawer-content {
   --agenda-c1: 244, 114, 182;
   --agenda-c2: 168, 85, 247;
   border-right-color: rgba(244, 114, 182, 0.32);
@@ -11429,13 +11215,13 @@ html[data-persona="maya"] .agenda-drawer-content {
   -webkit-text-fill-color: transparent;
 }
 
-html[data-persona="maya"] .agenda-header-icon {
+html[data-persona="jinx"] .agenda-header-icon {
   border-color: rgba(244, 114, 182, 0.5);
   background: linear-gradient(135deg, rgba(244, 114, 182, 0.26) 0%, rgba(168, 85, 247, 0.22) 100%);
   color: #f9a8d4;
 }
 
-html[data-persona="maya"] .agenda-title {
+html[data-persona="jinx"] .agenda-title {
   background: linear-gradient(120deg, #ffffff 25%, #f472b6 68%, #c084fc 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -11544,7 +11330,7 @@ html[data-persona="maya"] .agenda-title {
   letter-spacing: 0.5px;
 }
 
-html[data-persona="maya"] .agenda-cal-month-label {
+html[data-persona="jinx"] .agenda-cal-month-label {
   background: linear-gradient(90deg, #f8fafc 30%, #f9a8d4 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -11638,7 +11424,7 @@ html[data-persona="maya"] .agenda-cal-month-label {
   margin-top: 2px;
 }
 
-html[data-persona="maya"] .agenda-cal-dot {
+html[data-persona="jinx"] .agenda-cal-dot {
   background: #f472b6;
   box-shadow: 0 0 6px rgba(244, 114, 182, 0.9);
 }
@@ -11728,12 +11514,12 @@ html[data-persona="maya"] .agenda-cal-dot {
   filter: drop-shadow(0 0 7px rgba(103, 232, 249, 0.9));
 }
 
-html[data-persona="maya"] .agenda-quick-form input[type="date"]::-webkit-calendar-picker-indicator {
+html[data-persona="jinx"] .agenda-quick-form input[type="date"]::-webkit-calendar-picker-indicator {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f472b6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='3'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3Ccircle cx='12' cy='15' r='1.5' fill='%23c084fc' stroke='none'/%3E%3C/svg%3E");
   filter: drop-shadow(0 0 4px rgba(244, 114, 182, 0.55));
 }
 
-html[data-persona="maya"] .agenda-quick-form input[type="time"]::-webkit-calendar-picker-indicator {
+html[data-persona="jinx"] .agenda-quick-form input[type="time"]::-webkit-calendar-picker-indicator {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c084fc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpolyline points='12 7 12 12 15.5 14' stroke='%23f472b6'/%3E%3C/svg%3E");
   filter: drop-shadow(0 0 4px rgba(168, 85, 247, 0.55));
 }
@@ -11838,7 +11624,7 @@ html[data-persona="maya"] .agenda-quick-form input[type="time"]::-webkit-calenda
   font-weight: 700;
 }
 
-html[data-persona="maya"] .agenda-card-date-time {
+html[data-persona="jinx"] .agenda-card-date-time {
   color: #f472b6;
 }
 
@@ -11868,7 +11654,7 @@ html[data-persona="maya"] .agenda-card-date-time {
   letter-spacing: 0.4px;
 }
 
-html[data-persona="maya"] .agenda-theme-pill {
+html[data-persona="jinx"] .agenda-theme-pill {
   color: #fbcfe8;
 }
 
@@ -12142,7 +11928,7 @@ html[data-persona="maya"] .agenda-theme-pill {
   color: #fde68a;
 }
 
-html[data-persona="maya"] .agenda-list-counter {
+html[data-persona="jinx"] .agenda-list-counter {
   color: #fbcfe8;
 }
 
@@ -12205,7 +11991,7 @@ html[data-persona="maya"] .agenda-list-counter {
   flex-shrink: 0;
 }
 
-html[data-persona="maya"] .agenda-list-item-row input[type="checkbox"] {
+html[data-persona="jinx"] .agenda-list-item-row input[type="checkbox"] {
   accent-color: #f472b6;
 }
 
@@ -12287,17 +12073,17 @@ html[data-persona="maya"] .agenda-list-item-row input[type="checkbox"] {
   color: #fde047;
 }
 
-html[data-persona="maya"] .hud-agenda-toast {
+html[data-persona="jinx"] .hud-agenda-toast {
   border-color: rgba(244, 114, 182, 0.5);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), 0 0 24px rgba(168, 85, 247, 0.25);
 }
 
-html[data-persona="maya"] .hud-agenda-toast--upcoming {
+html[data-persona="jinx"] .hud-agenda-toast--upcoming {
   border-color: rgba(244, 114, 182, 0.78);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68), 0 0 26px rgba(236, 72, 153, 0.32);
 }
 
-/* ── Motor de Exibição HUD & Elo/Maya Doctor: Container + Botão Redondo Transparente ── */
+/* ── Motor de Exibição HUD & Elo/Jinx Doctor: Container + Botão Redondo Transparente ── */
 .hud-card-close-btn,
 .hud-doctor-close-btn,
 .hud-celestial-close-btn,
@@ -12362,12 +12148,12 @@ html[data-persona="maya"] .hud-agenda-toast--upcoming {
   transform: scale(1.08);
 }
 
-html[data-persona="maya"] .hud-card-close-btn,
-html[data-persona="maya"] .hud-doctor-close-btn,
-html[data-persona="maya"] .hud-celestial-close-btn,
-html[data-persona="maya"] .hud-news-close-btn,
-html[data-persona="maya"] .hud-blackboard-close-btn,
-html[data-persona="maya"] .hud-music-close-btn {
+html[data-persona="jinx"] .hud-card-close-btn,
+html[data-persona="jinx"] .hud-doctor-close-btn,
+html[data-persona="jinx"] .hud-celestial-close-btn,
+html[data-persona="jinx"] .hud-news-close-btn,
+html[data-persona="jinx"] .hud-blackboard-close-btn,
+html[data-persona="jinx"] .hud-music-close-btn {
   background: radial-gradient(
     circle at 30% 25%,
     rgba(255, 255, 255, 0.16) 0%,
@@ -12383,12 +12169,12 @@ html[data-persona="maya"] .hud-music-close-btn {
     inset 0 1px 1px rgba(255, 255, 255, 0.34) !important;
 }
 
-html[data-persona="maya"] .hud-card-close-btn:hover,
-html[data-persona="maya"] .hud-doctor-close-btn:hover,
-html[data-persona="maya"] .hud-celestial-close-btn:hover,
-html[data-persona="maya"] .hud-news-close-btn:hover,
-html[data-persona="maya"] .hud-blackboard-close-btn:hover,
-html[data-persona="maya"] .hud-music-close-btn:hover {
+html[data-persona="jinx"] .hud-card-close-btn:hover,
+html[data-persona="jinx"] .hud-doctor-close-btn:hover,
+html[data-persona="jinx"] .hud-celestial-close-btn:hover,
+html[data-persona="jinx"] .hud-news-close-btn:hover,
+html[data-persona="jinx"] .hud-blackboard-close-btn:hover,
+html[data-persona="jinx"] .hud-music-close-btn:hover {
   background: radial-gradient(
     circle at 30% 25%,
     rgba(251, 207, 232, 0.38) 0%,
@@ -12447,8 +12233,8 @@ html[data-persona="maya"] .hud-music-close-btn:hover {
     inset 0 1px 1px rgba(255, 255, 255, 0.24);
 }
 
-/* Maya: Container rosa translúcido acompanhando a identidade visual da Maya */
-html[data-persona="maya"] .hud-doctor-card {
+/* Jinx: Container rosa translúcido acompanhando a identidade visual da Jinx */
+html[data-persona="jinx"] .hud-doctor-card {
   background:
     radial-gradient(circle at 86% 12%, rgba(244, 114, 182, 0.2) 0%, transparent 50%),
     radial-gradient(circle at 12% 88%, rgba(217, 70, 239, 0.14) 0%, transparent 52%),
@@ -12471,7 +12257,7 @@ html[data-persona="maya"] .hud-doctor-card {
   border-bottom: 1px solid rgba(251, 191, 36, 0.22);
 }
 
-html[data-persona="maya"] .hud-doctor-header {
+html[data-persona="jinx"] .hud-doctor-header {
   border-bottom-color: rgba(244, 114, 182, 0.25);
 }
 
@@ -12490,7 +12276,7 @@ html[data-persona="maya"] .hud-doctor-header {
   flex-shrink: 0;
 }
 
-html[data-persona="maya"] .hud-doctor-pulse {
+html[data-persona="jinx"] .hud-doctor-pulse {
   background: #f472b6;
   box-shadow: 0 0 16px #ec4899;
 }
@@ -12508,7 +12294,7 @@ html[data-persona="maya"] .hud-doctor-pulse {
   text-transform: uppercase;
 }
 
-html[data-persona="maya"] .hud-doctor-eyebrow {
+html[data-persona="jinx"] .hud-doctor-eyebrow {
   color: #f9a8d4;
 }
 
@@ -12521,7 +12307,7 @@ html[data-persona="maya"] .hud-doctor-eyebrow {
   text-shadow: 0 0 18px rgba(251, 191, 36, 0.28);
 }
 
-html[data-persona="maya"] .hud-doctor-title {
+html[data-persona="jinx"] .hud-doctor-title {
   text-shadow: 0 0 18px rgba(236, 72, 153, 0.34);
 }
 
@@ -12548,7 +12334,7 @@ html[data-persona="maya"] .hud-doctor-title {
   color: #fde68a;
 }
 
-html[data-persona="maya"] .hud-doctor-status-pill.is-warning {
+html[data-persona="jinx"] .hud-doctor-status-pill.is-warning {
   background: rgba(236, 72, 153, 0.18);
   border-color: rgba(244, 114, 182, 0.58);
   color: #fbcfe8;
@@ -12577,7 +12363,7 @@ html[data-persona="maya"] .hud-doctor-status-pill.is-warning {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-html[data-persona="maya"] .hud-doctor-metric-box {
+html[data-persona="jinx"] .hud-doctor-metric-box {
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.05), rgba(34, 10, 24, 0.56));
   border-color: rgba(244, 114, 182, 0.28);
 }
@@ -12590,7 +12376,7 @@ html[data-persona="maya"] .hud-doctor-metric-box {
   text-transform: uppercase;
 }
 
-html[data-persona="maya"] .hud-doctor-metric-label {
+html[data-persona="jinx"] .hud-doctor-metric-label {
   color: #f9a8d4;
 }
 
@@ -12628,7 +12414,7 @@ html[data-persona="maya"] .hud-doctor-metric-label {
   border: 1px solid rgba(251, 191, 36, 0.22);
 }
 
-html[data-persona="maya"] .hud-doctor-check-pill {
+html[data-persona="jinx"] .hud-doctor-check-pill {
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.04), rgba(30, 10, 22, 0.52));
   border-color: rgba(244, 114, 182, 0.24);
 }
@@ -12638,7 +12424,7 @@ html[data-persona="maya"] .hud-doctor-check-pill {
   background: linear-gradient(145deg, rgba(251, 191, 36, 0.12), rgba(38, 26, 10, 0.56));
 }
 
-html[data-persona="maya"] .hud-doctor-check-pill.is-warning {
+html[data-persona="jinx"] .hud-doctor-check-pill.is-warning {
   border-color: rgba(244, 114, 182, 0.58);
   background: linear-gradient(145deg, rgba(236, 72, 153, 0.14), rgba(44, 12, 30, 0.58));
 }
@@ -12663,7 +12449,7 @@ html[data-persona="maya"] .hud-doctor-check-pill.is-warning {
   text-transform: uppercase;
 }
 
-html[data-persona="maya"] .hud-doctor-check-cat {
+html[data-persona="jinx"] .hud-doctor-check-cat {
   color: #f472b6;
 }
 
@@ -12692,7 +12478,7 @@ html[data-persona="maya"] .hud-doctor-check-cat {
   line-height: 1.3;
 }
 
-html[data-persona="maya"] .hud-doctor-check-fix {
+html[data-persona="jinx"] .hud-doctor-check-fix {
   color: #fbcfe8;
 }
 
@@ -12706,7 +12492,7 @@ html[data-persona="maya"] .hud-doctor-check-fix {
   flex-wrap: wrap;
 }
 
-html[data-persona="maya"] .hud-doctor-footer {
+html[data-persona="jinx"] .hud-doctor-footer {
   border-top-color: rgba(244, 114, 182, 0.24);
 }
 
@@ -12745,19 +12531,19 @@ html[data-persona="maya"] .hud-doctor-footer {
   color: #ffffff;
 }
 
-html[data-persona="maya"] .hud-doctor-btn {
+html[data-persona="jinx"] .hud-doctor-btn {
   color: #fce7f3;
   background: rgba(40, 12, 28, 0.68);
   border-color: rgba(244, 114, 182, 0.38);
 }
 
-html[data-persona="maya"] .hud-doctor-btn:hover {
+html[data-persona="jinx"] .hud-doctor-btn:hover {
   border-color: rgba(249, 168, 212, 0.85);
   background: rgba(236, 72, 153, 0.25);
   color: #ffffff;
 }
 
-html[data-persona="maya"] .hud-doctor-btn.is-primary {
+html[data-persona="jinx"] .hud-doctor-btn.is-primary {
   background: linear-gradient(135deg, rgba(236, 72, 153, 0.36), rgba(168, 85, 247, 0.26));
   border-color: rgba(249, 168, 212, 0.72);
   color: #ffffff;
@@ -12809,7 +12595,7 @@ html[data-persona="maya"] .hud-doctor-btn.is-primary {
   margin-bottom: 2px;
 }
 
-html[data-persona="maya"] .elo-doctor-check-cat {
+html[data-persona="jinx"] .elo-doctor-check-cat {
   color: #f472b6;
 }
 

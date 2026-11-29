@@ -40,6 +40,20 @@ class DiaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.diary.ensure_persona_diary_dir("desconhecida")
 
+    def test_create_entry_returns_fields_used_by_diary_hud(self):
+        entry = self.diary.create_diary_entry(
+            title="Decisão de teste",
+            content="Conteúdo registrado",
+            category="aprendizado",
+            tags="teste",
+        )
+        self.assertEqual(entry["title"], "Decisão de teste")
+        self.assertEqual(entry["category"], "aprendizado")
+        self.assertEqual(entry["tags"], ["#teste"])
+        self.assertEqual(entry["snippet"], "Conteúdo registrado")
+        self.assertEqual(Path(entry["path"]).name, entry["filename"])
+        self.assertTrue(Path(entry["path"]).is_file())
+
     def test_failed_category_move_preserves_original_note(self):
         note = self.diary.create_diary_entry("Nota", "Texto original")
         original = Path(note["path"])
@@ -50,26 +64,26 @@ class DiaryTests(unittest.TestCase):
         self.assertEqual(original.read_bytes(), before)
 
     def test_notes_and_search_are_isolated_by_persona(self):
-        with self.memory.persona_scope('maya'):
-            maya = self.diary.create_diary_entry('Maya note', 'unique-maya-content')
+        with self.memory.persona_scope('jinx'):
+            jinx = self.diary.create_diary_entry('Jinx note', 'unique-jinx-content')
         elo = self.diary.create_diary_entry('Elo note', 'unique-elo-content')
         self.assertEqual([n['filename'] for n in self.diary.list_diary_entries()], [elo['filename']])
-        self.assertEqual(self.diary.search_diary_notes('unique-maya-content'), [])
-        self.assertIsNone(self.diary.get_diary_note_content(maya['filename']))
-        with self.memory.persona_scope('maya'):
-            self.assertEqual([n['filename'] for n in self.diary.list_diary_entries()], [maya['filename']])
-            self.assertIn('unique-maya-content', self.diary.get_diary_note_content(maya['filename'])['content'])
-        self.assertNotIn('unique-maya-content', str(self.memory.get_current_session_turns()))
+        self.assertEqual(self.diary.search_diary_notes('unique-jinx-content'), [])
+        self.assertIsNone(self.diary.get_diary_note_content(jinx['filename']))
+        with self.memory.persona_scope('jinx'):
+            self.assertEqual([n['filename'] for n in self.diary.list_diary_entries()], [jinx['filename']])
+            self.assertIn('unique-jinx-content', self.diary.get_diary_note_content(jinx['filename'])['content'])
+        self.assertNotIn('unique-jinx-content', str(self.memory.get_current_session_turns()))
 
     def test_thread_bound_notes_keep_persona_and_do_not_overwrite(self):
         def write(index):
             return self.diary.create_diary_entry('Same title', f'note-{index}')
-        bound = self.memory.bind_persona(write, 'maya')
+        bound = self.memory.bind_persona(write, 'jinx')
         with ThreadPoolExecutor(max_workers=8) as pool:
             notes = list(pool.map(bound, range(25)))
         self.assertEqual(len({n['filename'] for n in notes}), 25)
         self.assertEqual(self.diary.list_diary_entries(), [])
-        with self.memory.persona_scope('maya'):
+        with self.memory.persona_scope('jinx'):
             contents = [self.diary.get_diary_note_content(n['filename'])['content'] for n in notes]
             for i in range(25):
                 self.assertTrue(any(c.endswith(f'note-{i}') for c in contents))
@@ -78,11 +92,11 @@ class DiaryTests(unittest.TestCase):
         note = self.diary.create_diary_entry('Local note', 'local')
         self.assertIsNone(self.diary.get_diary_note_content('../elo/' + note['filename']))
 
-    def test_maya_note_uses_configured_author_not_elo(self):
+    def test_jinx_note_uses_configured_author_not_elo(self):
         sys.modules.pop('elo_config', None)
         config = importlib.import_module('elo_config')
-        config.save_config({'maya_name': 'Aurora'})
-        with self.memory.persona_scope('maya'):
+        config.save_config({'jinx_name': 'Aurora'})
+        with self.memory.persona_scope('jinx'):
             note = self.diary.create_diary_entry('Identity', 'my note')
         text = Path(note['path']).read_text(encoding='utf-8')
         self.assertIn('author: "Aurora Neural"', text)
@@ -97,30 +111,30 @@ class DiaryTests(unittest.TestCase):
 
     def test_shared_categories_accessible_to_both_and_memories_isolated(self):
         elo_pref = self.diary.create_diary_entry("Estilo Musical", "Gosta de Lo-Fi para programar", category="preferencia")
-        with self.memory.persona_scope('maya'):
-            maya_apr = self.diary.create_diary_entry("Novo Framework", "Aprendeu sobre FastAPI 2.0", category="aprendizado")
+        with self.memory.persona_scope('jinx'):
+            jinx_apr = self.diary.create_diary_entry("Novo Framework", "Aprendeu sobre FastAPI 2.0", category="aprendizado")
         elo_arq = self.diary.create_diary_entry("Microsserviços", "Decisão de usar SQLite WAL", category="arquitetura")
         elo_mem = self.diary.create_diary_entry("Momento Elo", "Conversou sobre o futuro com Dani", category="memoria")
-        with self.memory.persona_scope('maya'):
-            maya_mem = self.diary.create_diary_entry("Momento Maya", "Observou as estrelas com Dani", category="memoria")
+        with self.memory.persona_scope('jinx'):
+            jinx_mem = self.diary.create_diary_entry("Momento Jinx", "Observou as estrelas com Dani", category="memoria")
 
         elo_filenames = [n['filename'] for n in self.diary.list_diary_entries()]
         self.assertIn(elo_pref['filename'], elo_filenames)
-        self.assertIn(maya_apr['filename'], elo_filenames)
+        self.assertIn(jinx_apr['filename'], elo_filenames)
         self.assertIn(elo_arq['filename'], elo_filenames)
         self.assertIn(elo_mem['filename'], elo_filenames)
-        self.assertNotIn(maya_mem['filename'], elo_filenames)
+        self.assertNotIn(jinx_mem['filename'], elo_filenames)
 
-        self.assertIsNotNone(self.diary.get_diary_note_content(maya_apr['filename']))
-        self.assertIsNone(self.diary.get_diary_note_content(maya_mem['filename']))
+        self.assertIsNotNone(self.diary.get_diary_note_content(jinx_apr['filename']))
+        self.assertIsNone(self.diary.get_diary_note_content(jinx_mem['filename']))
 
-        with self.memory.persona_scope('maya'):
-            maya_filenames = [n['filename'] for n in self.diary.list_diary_entries()]
-            self.assertIn(elo_pref['filename'], maya_filenames)
-            self.assertIn(maya_apr['filename'], maya_filenames)
-            self.assertIn(elo_arq['filename'], maya_filenames)
-            self.assertIn(maya_mem['filename'], maya_filenames)
-            self.assertNotIn(elo_mem['filename'], maya_filenames)
+        with self.memory.persona_scope('jinx'):
+            jinx_filenames = [n['filename'] for n in self.diary.list_diary_entries()]
+            self.assertIn(elo_pref['filename'], jinx_filenames)
+            self.assertIn(jinx_apr['filename'], jinx_filenames)
+            self.assertIn(elo_arq['filename'], jinx_filenames)
+            self.assertIn(jinx_mem['filename'], jinx_filenames)
+            self.assertNotIn(elo_mem['filename'], jinx_filenames)
 
             self.assertIsNotNone(self.diary.get_diary_note_content(elo_pref['filename']))
             self.assertIsNotNone(self.diary.get_diary_note_content(elo_arq['filename']))
@@ -131,15 +145,15 @@ class DiaryTests(unittest.TestCase):
         self.assertIn("Novo Framework", elo_digest)
         self.assertIn("Microsserviços", elo_digest)
         self.assertIn("Momento Elo", elo_digest)
-        self.assertNotIn("Momento Maya", elo_digest)
+        self.assertNotIn("Momento Jinx", elo_digest)
 
-        with self.memory.persona_scope('maya'):
-            maya_digest = self.diary.build_diary_memory_digest()
-            self.assertIn("Estilo Musical", maya_digest)
-            self.assertIn("Novo Framework", maya_digest)
-            self.assertIn("Microsserviços", maya_digest)
-            self.assertIn("Momento Maya", maya_digest)
-            self.assertNotIn("Momento Elo", maya_digest)
+        with self.memory.persona_scope('jinx'):
+            jinx_digest = self.diary.build_diary_memory_digest()
+            self.assertIn("Estilo Musical", jinx_digest)
+            self.assertIn("Novo Framework", jinx_digest)
+            self.assertIn("Microsserviços", jinx_digest)
+            self.assertIn("Momento Jinx", jinx_digest)
+            self.assertNotIn("Momento Elo", jinx_digest)
 
     def test_legacy_shared_notes_migration_to_compartilhado(self):
         elo_dir = Path(self.temp.name) / 'diario' / 'elo'
@@ -155,10 +169,10 @@ class DiaryTests(unittest.TestCase):
             encoding='utf-8'
         )
 
-        with self.memory.persona_scope('maya'):
-            maya_notes = [n['filename'] for n in self.diary.list_diary_entries()]
-            self.assertIn("2026-11-22_antiga-preferencia.md", maya_notes)
-            self.assertNotIn("2026-11-22_antiga-memoria.md", maya_notes)
+        with self.memory.persona_scope('jinx'):
+            jinx_notes = [n['filename'] for n in self.diary.list_diary_entries()]
+            self.assertIn("2026-11-22_antiga-preferencia.md", jinx_notes)
+            self.assertNotIn("2026-11-22_antiga-memoria.md", jinx_notes)
 
         shared_file = Path(self.temp.name) / 'diario' / 'compartilhado' / "2026-11-22_antiga-preferencia.md"
         self.assertTrue(shared_file.exists())

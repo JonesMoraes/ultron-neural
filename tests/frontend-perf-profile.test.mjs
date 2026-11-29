@@ -88,7 +88,7 @@ test('settings UI exposes performance mode selector and saves performance.mode',
   const writes = [];
   const baseCfg = {
     has_api_key: true, api_key_masked: '********', user_name: 'Dani', agent_name: 'Elo',
-    maya_name: 'Maya', voice: 'Enceladus', maya_voice: 'Kore', soul: '', maya_soul: '',
+    jinx_name: 'Jinx', voice: 'Enceladus', jinx_voice: 'Kore', soul: '', jinx_soul: '',
     available_voices: [], permissions: { files: true, internet: true, browser: true, computer: true, terminal: true, media: true },
     allowed_paths: [], mcp_servers: [], location: { city: 'São Paulo', state: 'SP', country: 'BR', latitude: -23.5, longitude: -46.6, confirmed: true },
     performance: { mode: 'balanced' },
@@ -167,8 +167,8 @@ test('classifyHardware adapts integrated laptops/old GPUs with soft blur mode an
   dom.window.fetch = async () => ({
     ok: true,
     json: async () => ({
-      has_api_key: true, user_name: 'Dani', agent_name: 'Elo', maya_name: 'Maya',
-      voice: 'Enceladus', maya_voice: 'Kore', permissions: {}, allowed_paths: [],
+      has_api_key: true, user_name: 'Dani', agent_name: 'Elo', jinx_name: 'Jinx',
+      voice: 'Enceladus', jinx_voice: 'Kore', permissions: {}, allowed_paths: [],
       mcp_servers: [], location: { city: 'São Paulo', state: 'SP', country: 'BR', confirmed: true },
       performance: { mode: 'auto' },
     }),
@@ -243,7 +243,7 @@ test('high-priority close flows, projected doctor HUD, and media stream guards',
   assert.doesNotMatch(holoSrc, /o painel\|o relatorio/);
 });
 
-test('medium-priority optimizations, round glass close button, persona-reactive display engine, and Maya clock contrast', () => {
+test('medium-priority optimizations, round glass close button, persona-reactive display engine, and Jinx clock contrast', () => {
   const mainSrc = readFileSync(new URL('../frontend/src/main.ts', import.meta.url), 'utf8');
   const holoSrc = readFileSync(new URL('../frontend/src/holographic-workspace.ts', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../frontend/src/style.css', import.meta.url), 'utf8');
@@ -251,16 +251,15 @@ test('medium-priority optimizations, round glass close button, persona-reactive 
 
   // 1. Round glassmorphic close button (.hud-card-close-btn / .hud-doctor-close-btn) & persona-reactive Doctor HUD
   assert.match(css, /\.hud-card-close-btn[\s\S]{0,400}border-radius:\s*50%/);
-  assert.match(css, /html\[data-persona="maya"\]\s*\.hud-doctor-card/);
+  assert.match(css, /html\[data-persona="jinx"\]\s*\.hud-doctor-card/);
   assert.match(mainSrc, /summary\.warning\s*\?\?\s*summary\.counts\?\.warning/);
   assert.match(mainSrc, /item\.detail\s*\|\|\s*item\.summary/);
 
-  // 2. Maya clock time highlight (high-contrast digits while keeping pink container)
-  assert.match(personaCss, /html\[data-persona="maya"\]\s*\.hud-clock-digits/);
+  // 2. Jinx clock time highlight (high-contrast digits while keeping pink container)
+  assert.match(personaCss, /html\[data-persona="jinx"\]\s*\.hud-clock-digits/);
 
-  // 3. Music browser close_browser & Spotify local pause
+  // 3. Music browser close_browser
   assert.match(mainSrc, /act === "close_browser"/);
-  assert.match(mainSrc, /act === "spotify"[\s\S]{0,180}musicAudioEl\.pause\(\)/);
 
   // 4. Escape key closes visionActive & HUD projections, and showPersona dispatches elo:close-all-huds
   assert.match(mainSrc, /if\s*\(visionActive\)\s*\{\s*stopVisionMode\(\)/);

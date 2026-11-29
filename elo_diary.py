@@ -16,7 +16,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from commercial_paths import get_data_dir
+from commercial_paths import get_data_dir, persona_data_path
 
 RECENT_DIARY_WINDOW_SEC = 24 * 60 * 60
 
@@ -140,9 +140,9 @@ def ensure_persona_diary_dir(persona: Optional[str] = None) -> Path:
     """Cria e retorna o diretório de diário exclusivo da persona indicada (ou ativa), para memórias."""
     from elo_memory import current_persona
     p = (persona or current_persona() or "elo").strip().lower()
-    if p not in ("elo", "maya"):
+    if p not in ("elo", "jinx"):
         raise ValueError("Persona de diário desconhecida.")
-    directory = get_data_dir() / 'diario' / p
+    directory = persona_data_path(get_data_dir() / 'diario', p)
     directory.mkdir(parents=True, exist_ok=True)
     return directory
 
@@ -157,8 +157,8 @@ def _migrate_legacy_shared_entries() -> None:
     salvas em pastas individuais de personas para a pasta 'diario/compartilhado'."""
     data_dir = get_data_dir() / 'diario'
     shared_dir = ensure_shared_diary_dir()
-    for persona_name in ("elo", "maya"):
-        p_dir = data_dir / persona_name
+    for persona_name in ("elo", "jinx"):
+        p_dir = persona_data_path(data_dir, persona_name)
         if not p_dir.is_dir():
             continue
         for f in list(p_dir.glob("*.md")):
@@ -244,7 +244,7 @@ def _current_diary_author() -> str:
     import elo_config
     identity = current_persona()
     settings = elo_config._read_config_json()['app_settings']
-    return settings['maya_name' if identity == 'maya' else 'agent_name']
+    return settings['jinx_name' if identity == 'jinx' else 'agent_name']
 
 
 def _current_conatus_meta() -> tuple[str, int, str]:

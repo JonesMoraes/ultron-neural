@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 # Diretórios base de persistência
-from commercial_paths import get_data_dir
+from commercial_paths import get_data_dir, persona_data_path
 _active_persona = ContextVar('memory_persona', default='elo')
 _locks = {}
 _locks_guard = threading.Lock()
@@ -35,8 +35,8 @@ def current_persona() -> str:
 @contextmanager
 def persona_scope(persona: str):
     """Isola a conversa por tarefa; nunca altera um estado global compartilhado."""
-    if persona not in ('elo', 'maya'):
-        raise ValueError('Persona inválida: use elo ou maya.')
+    if persona not in ('elo', 'jinx'):
+        raise ValueError('Persona inválida: use elo ou jinx.')
     token = _active_persona.set(persona)
     try:
         yield
@@ -45,7 +45,7 @@ def persona_scope(persona: str):
 
 
 def _path(name: str) -> Path:
-    root = get_data_dir() / 'memory' / _active_persona.get()
+    root = persona_data_path(get_data_dir() / 'memory', current_persona())
     return root / name if name else root
 
 
@@ -112,8 +112,8 @@ def compact_tool_docstring(doc: str) -> str:
 
 def bind_persona(func, persona: str):
     """Mantém o escopo mesmo quando o SDK chama ferramentas em outra thread."""
-    if persona not in ('elo', 'maya'):
-        raise ValueError('Persona inválida: use elo ou maya.')
+    if persona not in ('elo', 'jinx'):
+        raise ValueError('Persona inválida: use elo ou jinx.')
     @wraps(func)
     def wrapped(*args, **kwargs):
         with persona_scope(persona):

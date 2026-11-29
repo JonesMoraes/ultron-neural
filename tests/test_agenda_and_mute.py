@@ -151,12 +151,12 @@ class AgendaAndMuteTests(unittest.TestCase):
             )
             self.assertTrue(all(it["checked"] for it in toggled_all["list"]["items"]))
 
-        with elo_memory.persona_scope("maya"):
-            maya_overview = elo_agenda.get_agenda_overview()
-            self.assertEqual(len(maya_overview["tasks"]), 1)
-            self.assertEqual(maya_overview["tasks"][0]["title"], "Publicar instalador")
-            self.assertEqual(len(maya_overview["lists"]), 1)
-            self.assertEqual(maya_overview["lists"][0]["name"], "Checklist Lançamento")
+        with elo_memory.persona_scope("jinx"):
+            jinx_overview = elo_agenda.get_agenda_overview()
+            self.assertEqual(len(jinx_overview["tasks"]), 1)
+            self.assertEqual(jinx_overview["tasks"][0]["title"], "Publicar instalador")
+            self.assertEqual(len(jinx_overview["lists"]), 1)
+            self.assertEqual(jinx_overview["lists"][0]["name"], "Checklist Lançamento")
 
     def test_safe_local_tools_and_self_mute_intent_detection(self) -> None:
         import elo_tools
@@ -187,7 +187,7 @@ class AgendaAndMuteTests(unittest.TestCase):
 
         self.assertIs(elo_tools.detect_self_mute_intent("Elo, espere um pouquinho"), True)
         self.assertIs(elo_tools.detect_self_mute_intent("se muta um pouquinho aí"), True)
-        self.assertIs(elo_tools.detect_self_mute_intent("Maya, fica muda um segundo"), True)
+        self.assertIs(elo_tools.detect_self_mute_intent("Jinx, fica muda um segundo"), True)
         self.assertIs(elo_tools.detect_self_mute_intent("pode desmutar agora"), False)
         self.assertIsNone(elo_tools.detect_self_mute_intent("não se muta ainda"))
         self.assertIsNone(elo_tools.detect_self_mute_intent("qual a previsão do tempo hoje?"))

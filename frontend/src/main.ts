@@ -4113,8 +4113,8 @@ function showHolographicDoctorReport(report: Record<string, unknown>): void {
       "Todos os subsistemas operacionais",
   );
   const doctorPersonaTitle =
-    activePersona === "maya"
-      ? "MAYA DOCTOR · TELEMETRIA NEURAL & HARDWARE"
+    activePersona === "jinx"
+      ? "JINX DOCTOR · TELEMETRIA NEURAL & HARDWARE"
       : "ULTRON DOCTOR · TELEMETRIA NEURAL & HARDWARE";
 
   const card = document.createElement("div");
@@ -4350,8 +4350,6 @@ function closeHolographicProjections(target: string = "all"): void {
   if (
     closeAll ||
     norm === "music_hud" ||
-    norm === "spotify_card" ||
-    norm === "spotify_hud" ||
     norm === "player" ||
     norm === "mini_player" ||
     norm === "music" ||
@@ -4925,7 +4923,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           <span class="chalk-stylus-chip gold"><span class="stylus-dot"></span>Giz Ouro</span>
           <span class="chalk-stylus-chip cyan"><span class="stylus-dot"></span>Ciano Neon</span>
           <span class="chalk-stylus-chip green"><span class="stylus-dot"></span>Esmeralda</span>
-          <span class="chalk-stylus-chip pink"><span class="stylus-dot"></span>Maya Glow</span>
+          <span class="chalk-stylus-chip pink"><span class="stylus-dot"></span>Jinx Glow</span>
         </div>
         <div class="hud-blackboard-voice-hint">
           <span>💬 Diga: "ULTRON, pode fechar a lousa" para recolher</span>
@@ -7142,14 +7140,8 @@ interface MusicHudData {
     | "volume"
     | "open_browser"
     | "library_updated"
-    | "like"
-    | "unlike"
-    | "spotify"
-    | "spotify_desktop"
-    | "spotify_playing"
     | "hide_hud"
-    | "show_hud"
-    | "media_key";
+    | "show_hud";
   track?: MusicTrack;
   tracks?: MusicTrack[];
   query?: string;
@@ -7385,156 +7377,6 @@ function renderMusicHud(): void {
 
   (container as unknown as { __attachMusicDrag?: () => void }).__attachMusicDrag = attachDragBehavior;
 
-  const isSpotify = Boolean((currentMusicTrack as any)?.is_spotify);
-
-  if (isSpotify) {
-    hudMusicContainer.innerHTML = `
-      <div class="hud-music-card hud-music-spotify-card ${isMusicPlaying ? "is-playing" : ""}" id="hud-music-card">
-        <div class="hud-music-header" title="Arraste para mover pela tela • Duplo clique restaura posição">
-          <div class="hud-music-tag-group">
-            <span class="hud-music-grip" aria-hidden="true">⋮⋮</span>
-            <span class="hud-music-badge-spotify">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="#1ed760" style="vertical-align: -2px; margin-right: 4px;">
-                <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.496 17.306c-.218.358-.684.472-1.042.254-2.856-1.745-6.452-2.14-10.686-1.173-.41.094-.814-.16-.908-.57-.094-.41.16-.814.57-.908 4.636-1.059 8.608-.614 11.812 1.345.358.218.472.684.254 1.052zm1.468-3.264c-.274.444-.858.587-1.302.313-3.269-2.008-8.252-2.59-12.118-1.416-.501.152-1.033-.133-1.185-.634-.152-.501.133-1.033.634-1.185 4.417-1.341 9.907-.693 13.658 1.62.444.274.587.858.313 1.302zm.126-3.41c-3.921-2.328-10.379-2.541-14.116-1.406-.601.182-1.242-.164-1.424-.765-.182-.601.164-1.242.765-1.424 4.301-1.305 11.43-1.054 15.932 1.619.539.32.715 1.02.395 1.559-.32.539-1.02.715-1.552.417z"/>
-              </svg>
-              SPOTIFY
-            </span>
-            <span class="hud-music-status-pill ${isMusicPlaying ? "is-live" : ""}">${isMusicPlaying ? "● TOCANDO" : "PAUSADO"}</span>
-          </div>
-          <button type="button" class="hud-music-close-btn" id="hud-music-close-btn" title="Ocultar Player">✕</button>
-        </div>
-
-        <div class="hud-music-main hud-spotify-main">
-          <div class="hud-spotify-icon-pulse ${isMusicPlaying ? "is-pulsing" : ""}">
-            <svg viewBox="0 0 24 24" width="36" height="36" fill="#1ed760">
-              <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.496 17.306c-.218.358-.684.472-1.042.254-2.856-1.745-6.452-2.14-10.686-1.173-.41.094-.814-.16-.908-.57-.094-.41.16-.814.57-.908 4.636-1.059 8.608-.614 11.812 1.345.358.218.472.684.254 1.052zm1.468-3.264c-.274.444-.858.587-1.302.313-3.269-2.008-8.252-2.59-12.118-1.416-.501.152-1.033-.133-1.185-.634-.152-.501.133-1.033.634-1.185 4.417-1.341 9.907-.693 13.658 1.62.444.274.587.858.313 1.302zm.126-3.41c-3.921-2.328-10.379-2.541-14.116-1.406-.601.182-1.242-.164-1.424-.765-.182-.601.164-1.242.765-1.424 4.301-1.305 11.43-1.054 15.932 1.619.539.32.715 1.02.395 1.559-.32.539-1.02.715-1.552.417z"/>
-            </svg>
-          </div>
-
-          <div class="hud-music-info hud-spotify-info">
-            <div class="hud-music-title"></div>
-            <div class="hud-music-artist"></div>
-            <div class="hud-spotify-meta-row">
-              <div class="hud-music-eq ${isMusicPlaying ? "is-active" : ""}">
-                <span class="hud-music-eq-bar"></span>
-                <span class="hud-music-eq-bar"></span>
-                <span class="hud-music-eq-bar"></span>
-                <span class="hud-music-eq-bar"></span>
-                <span class="hud-music-eq-bar"></span>
-              </div>
-              <span class="hud-music-duck-badge ${isAudioDucked ? "is-active" : ""}" id="hud-music-duck-badge">🎙️ Ducking 20%</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="hud-music-controls hud-spotify-controls">
-          <div class="hud-music-controls-row">
-            <div class="hud-music-btn-group hud-spotify-btn-group">
-              <button type="button" class="hud-music-btn hud-music-btn-nav" id="hud-music-prev-btn" title="Música Anterior (Voltar)">
-                <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M13 3v10L5 8zM3 3h2v10H3z"/></svg>
-                <span>Voltar</span>
-              </button>
-              <button type="button" class="hud-music-btn hud-music-btn-primary hud-spotify-btn-play" id="hud-music-play-pause-btn" title="${isMusicPlaying ? "Pausar Spotify" : "Continuar Spotify"}">
-                ${isMusicPlaying ? "⏸ Pausar" : "▶ Play"}
-              </button>
-              <button type="button" class="hud-music-btn hud-music-btn-nav" id="hud-music-next-btn" title="Próxima Música (Pular)">
-                <span>Pular</span>
-                <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M3 3v10l8-5zM11 3h2v10h-2z"/></svg>
-              </button>
-              <button type="button" class="hud-music-btn hud-spotify-like-btn ${(currentMusicTrack as any)?.is_liked ? "is-liked" : ""}" id="hud-spotify-like-btn" title="Curtir / Favoritar no Spotify" aria-pressed="${Boolean((currentMusicTrack as any)?.is_liked)}">
-                <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12"><path d="M8 13.2 2.9 8.4a3.1 3.1 0 0 1 4.4-4.4l.7.7.7-.7a3.1 3.1 0 0 1 4.4 4.4Z"/></svg>
-                <span>${(currentMusicTrack as any)?.is_liked ? "Curtido" : "Curtir"}</span>
-              </button>
-              <button type="button" class="hud-music-btn hud-spotify-mute-btn" id="hud-spotify-mute-btn" title="Mutar / Desmutar Som do Spotify">
-                🔇 Mudo
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-
-    for (const [selector, value] of [
-      [".hud-music-title", currentMusicTrack.title],
-      [".hud-music-artist", currentMusicTrack.artist],
-    ]) {
-      const node = hudMusicContainer.querySelector<HTMLElement>(selector);
-      if (node) {
-        node.textContent = value;
-        node.title = value;
-      }
-    }
-
-    const closeBtn = document.getElementById("hud-music-close-btn");
-    closeBtn?.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      hideMusicMiniHud(true);
-    });
-
-    const prevBtn = document.getElementById("hud-music-prev-btn");
-    prevBtn?.addEventListener("click", () => {
-      void fetch("/api/music/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "previous" }),
-      }).catch(() => {});
-    });
-
-    const nextBtn = document.getElementById("hud-music-next-btn");
-    nextBtn?.addEventListener("click", () => {
-      void fetch("/api/music/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "next" }),
-      }).catch(() => {});
-    });
-
-    const likeBtn = document.getElementById("hud-spotify-like-btn");
-    likeBtn?.addEventListener("click", () => {
-      const track = currentMusicTrack;
-      const isCurrentlyLiked = Boolean((track as any)?.is_liked);
-      const targetAction = isCurrentlyLiked ? "unlike" : "like";
-      void fetch("/api/music/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: targetAction }),
-      })
-        .then((r) => r.json())
-        .then((res) => {
-          if (!res?.ok || typeof res.liked !== "boolean" || !track || currentMusicTrack !== track) return;
-          (track as any).is_liked = res.liked;
-          likeBtn.classList.toggle("is-liked", res.liked);
-          likeBtn.setAttribute("aria-pressed", String(res.liked));
-          const label = likeBtn.querySelector("span");
-          if (label) label.textContent = res.liked ? "Curtido" : "Curtir";
-        })
-        .catch(() => {});
-    });
-
-    const playPauseBtn = document.getElementById("hud-music-play-pause-btn");
-    playPauseBtn?.addEventListener("click", () => {
-      void fetch("/api/music/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "play_pause" }),
-      }).catch(() => {});
-      isMusicPlaying = !isMusicPlaying;
-      if (!patchSpotifyCardInPlace()) renderMusicHud();
-    });
-
-    const muteBtn = document.getElementById("hud-spotify-mute-btn");
-    muteBtn?.addEventListener("click", () => {
-      void fetch("/api/music/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "mute_spotify" }),
-      }).catch(() => {});
-    });
-
-    attachDragBehavior();
-    return;
-  }
-
   const favBadgeHtml = currentMusicTrack.is_favorite
     ? `<span class="hud-music-badge-fav">⭐ Favorita do ULTRON</span>`
     : "";
@@ -7639,63 +7481,27 @@ function renderMusicHud(): void {
   const closeBtn = document.getElementById("hud-music-close-btn");
   closeBtn?.addEventListener("click", (ev) => {
     ev.stopPropagation();
-    if ((currentMusicTrack as any)?.is_spotify) {
-      if (hudMusicContainer) hudMusicContainer.style.display = "none";
-    } else {
-      stopMusic();
-    }
+    stopMusic();
   });
 
   const prevBtn = document.getElementById("hud-music-prev-btn");
   prevBtn?.addEventListener("click", () => {
-    if ((currentMusicTrack as any)?.is_spotify) {
-      void fetch("/api/music/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "previous" }),
-      }).catch(() => {});
-    } else {
-      void skipToPreviousTrack();
-    }
+    void skipToPreviousTrack();
   });
 
   const nextBtn = document.getElementById("hud-music-next-btn");
   nextBtn?.addEventListener("click", () => {
-    if ((currentMusicTrack as any)?.is_spotify) {
-      void fetch("/api/music/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "next" }),
-      }).catch(() => {});
-    } else {
-      void skipToNextTrack();
-    }
+    void skipToNextTrack();
   });
 
   const repeatBtn = document.getElementById("hud-music-repeat-btn");
   repeatBtn?.addEventListener("click", () => {
-    if ((currentMusicTrack as any)?.is_spotify) {
-      void fetch("/api/music/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "repeat" }),
-      }).catch(() => {});
-    } else {
-      repeatCurrentTrack();
-    }
+    repeatCurrentTrack();
   });
 
   const playPauseBtn = document.getElementById("hud-music-play-pause-btn");
   playPauseBtn?.addEventListener("click", () => {
-    if ((currentMusicTrack as any)?.is_spotify) {
-      void fetch("/api/music/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "play_pause" }),
-      }).catch(() => {});
-      isMusicPlaying = !isMusicPlaying;
-      renderMusicHud();
-    } else if (isMusicPlaying) {
+    if (isMusicPlaying) {
       pauseMusic();
     } else {
       resumeMusic();
@@ -7704,17 +7510,7 @@ function renderMusicHud(): void {
 
   const stopBtn = document.getElementById("hud-music-stop-btn");
   stopBtn?.addEventListener("click", () => {
-    if ((currentMusicTrack as any)?.is_spotify) {
-      void fetch("/api/music/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "play_pause" }),
-      }).catch(() => {});
-      isMusicPlaying = false;
-      renderMusicHud();
-    } else {
-      stopMusic();
-    }
+    stopMusic();
   });
 
   const folderBtn = document.getElementById("hud-music-folder-btn");
@@ -8233,52 +8029,6 @@ function clearMusicContainerExitTimer(): void {
   }
 }
 
-function patchSpotifyCardInPlace(): boolean {
-  if (!hudMusicContainer || !currentMusicTrack || !(currentMusicTrack as any).is_spotify) return false;
-  const card = hudMusicContainer.querySelector<HTMLElement>("#hud-music-card.hud-music-spotify-card");
-  if (!card) return false;
-
-  card.classList.remove("is-exiting");
-  card.classList.toggle("is-playing", isMusicPlaying);
-
-  const titleEl = card.querySelector<HTMLElement>(".hud-music-title");
-  if (titleEl && titleEl.textContent !== currentMusicTrack.title) {
-    titleEl.textContent = currentMusicTrack.title;
-    titleEl.title = currentMusicTrack.title;
-  }
-  const artistEl = card.querySelector<HTMLElement>(".hud-music-artist");
-  if (artistEl && artistEl.textContent !== currentMusicTrack.artist) {
-    artistEl.textContent = currentMusicTrack.artist;
-    artistEl.title = currentMusicTrack.artist;
-  }
-
-  const statusPill = card.querySelector<HTMLElement>(".hud-music-status-pill");
-  if (statusPill) {
-    statusPill.classList.toggle("is-live", isMusicPlaying);
-    statusPill.textContent = isMusicPlaying ? "● TOCANDO" : "PAUSADO";
-  }
-
-  card.querySelector<HTMLElement>(".hud-spotify-icon-pulse")?.classList.toggle("is-pulsing", isMusicPlaying);
-  card.querySelector<HTMLElement>(".hud-music-eq")?.classList.toggle("is-active", isMusicPlaying);
-  card.querySelector<HTMLElement>("#hud-music-duck-badge")?.classList.toggle("is-active", isAudioDucked);
-
-  const playPauseBtn = card.querySelector<HTMLButtonElement>("#hud-music-play-pause-btn");
-  if (playPauseBtn) {
-    playPauseBtn.title = isMusicPlaying ? "Pausar Spotify" : "Continuar Spotify";
-    playPauseBtn.textContent = isMusicPlaying ? "⏸ Pausar" : "▶ Play";
-  }
-
-  const isLiked = Boolean((currentMusicTrack as any)?.is_liked);
-  const likeBtn = card.querySelector<HTMLButtonElement>("#hud-spotify-like-btn");
-  if (likeBtn) {
-    likeBtn.classList.toggle("is-liked", isLiked);
-    likeBtn.setAttribute("aria-pressed", String(isLiked));
-    const label = likeBtn.querySelector("span");
-    if (label) label.textContent = isLiked ? "Curtido" : "Curtir";
-  }
-  return true;
-}
-
 let musicHudHiddenByUser = false;
 let musicHudHideTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -8341,61 +8091,6 @@ function handleMusicHudEvent(data: MusicHudData): void {
       renderMusicHud();
     } else if (hudMusicContainer) {
       hudMusicContainer.innerHTML = "";
-    }
-  } else if (act === "spotify" || act === "spotify_desktop" || act === "spotify_playing") {
-    if (musicAudioEl && !musicAudioEl.paused) {
-      musicAudioEl.pause();
-    }
-    const isPassiveWatcher = act === "spotify_playing";
-    const tData = data.track || {
-      title: (data as any).title || (data as any).query || "Spotify Desktop",
-      artist: (data as any).artist || "Spotify Desktop",
-      is_spotify: true,
-    };
-    currentMusicTrack = {
-      id: "spotify_live",
-      filename: "spotify",
-      title: (tData as any).title || "Spotify Desktop",
-      artist: (tData as any).artist || "Spotify Desktop",
-      duration: 0,
-      url: "",
-      is_favorite: false,
-      is_spotify: true,
-      is_liked: Boolean((tData as any).is_liked),
-    } as any;
-    isMusicPlaying = Boolean((tData as any).is_playing ?? true);
-    if (!isPassiveWatcher) {
-      musicHudHiddenByUser = false;
-    }
-    if (!musicHudHiddenByUser) {
-      if (musicHudHideTimer) {
-        clearTimeout(musicHudHideTimer);
-        musicHudHideTimer = null;
-      }
-      if (hudMusicContainer) {
-        hudMusicContainer.style.display = "";
-        clearMusicContainerExitTimer();
-      }
-      if (!patchSpotifyCardInPlace()) {
-        renderMusicHud();
-      }
-    }
-  } else if (act === "like" || act === "unlike") {
-    const liked = typeof data.liked === "boolean" ? data.liked : act === "like";
-    if (currentMusicTrack && (currentMusicTrack as any).is_spotify) {
-      const incomingTitle = (data.title || "").trim().toLowerCase();
-      const activeTitle = (currentMusicTrack.title || "").trim().toLowerCase();
-      if (!incomingTitle || !activeTitle || incomingTitle === activeTitle) {
-        (currentMusicTrack as any).is_liked = liked;
-        if (!musicHudHiddenByUser) {
-          if (!patchSpotifyCardInPlace()) renderMusicHud();
-        }
-      }
-    }
-  } else if (act === "media_key") {
-    if (!musicHudHiddenByUser && currentMusicTrack && (currentMusicTrack as any).is_spotify && hudMusicContainer) {
-      hudMusicContainer.style.display = "";
-      if (!patchSpotifyCardInPlace()) renderMusicHud();
     }
   } else if (act === "hide_hud" || act === "esconder_hud") {
     hideMusicMiniHud(true);
@@ -8589,7 +8284,7 @@ async function activatePersona(persona:Persona) {
     }
   } finally {personaSwitching=false;}
 }
-if(new URLSearchParams(location.search).get('persona')==='maya') showPersona('maya');
+if(new URLSearchParams(location.search).get('persona')==='jinx') showPersona('jinx');
 if(new URLSearchParams(location.search).get('face')==='1') {
   isFaceActive = true;
   orb.setFaceMorph(true);
@@ -8698,7 +8393,7 @@ function updateMicModeUI(): void {
   if (isMicProtectedMode) {
     micModeButtonEl.classList.remove("is-open-mode");
     micModeButtonEl.classList.add("is-protected");
-    micModeButtonEl.title = "Modo Anti Retorno Mic Ativo (Protegido para caixas de som e Spotify: bloqueia microfone durante a fala do ULTRON). Clique para alternar para Microfone Aberto.";
+    micModeButtonEl.title = "Modo Anti Retorno Mic Ativo (Protegido para caixas de som: bloqueia microfone durante a fala do ULTRON). Clique para alternar para Microfone Aberto.";
     micModeLabelEl.textContent = "Anti Retorno Mic";
     micModeButtonEl.setAttribute("aria-pressed", "true");
   } else {
@@ -8937,7 +8632,7 @@ async function sendChatMessage(text: string): Promise<void> {
     appendMessage('user',message, attachment);chatInputEl.value='';clearAttachment();
     await activatePersona(requestedPersona);return;
   }
-  if (/^(?:(?:maya|elo)[, ]+)?(?:me )?(?:mostra|mostre)(?: o| a| seu| sua)? (?:rosto|corpo|forma)[.!?]*$/i.test(message)) {
+  if (/^(?:(?:jinx|elo)[, ]+)?(?:me )?(?:mostra|mostre)(?: o| a| seu| sua)? (?:rosto|corpo|forma)[.!?]*$/i.test(message)) {
     appendMessage('user',message, attachment);chatInputEl.value='';clearAttachment();
     isFaceActive=true;orb.setFaceMorph(true);actionEffects.setFaceMode(true);return;
   }
@@ -9677,7 +9372,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
       holoWorkspace.message(data);
       if(data.type==='persona_switch') {
         const next=(data as {persona?:string}).persona;
-        if(next==='elo'||next==='maya') void scheduleGracefulPersonaSwitch(next as Persona);
+        if(next==='elo'||next==='jinx') void scheduleGracefulPersonaSwitch(next as Persona);
         return;
       }
       if (data.type === "interrupted") {

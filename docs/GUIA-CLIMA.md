@@ -18,7 +18,7 @@ O serviço não garante disponibilidade. Em distribuição de grande escala, os
 limites são por aplicativo, não uma cota independente para cada comprador;
 consulte os termos antes de escalar. Não é necessário contratar nada neste teste.
 
-Salve e pergunte sobre o clima da sua cidade. Elo e Maya usam a mesma configuração
+Salve e pergunte sobre o clima da sua cidade. Elo e Jinx usam a mesma configuração
 e cache MET. Perguntas sobre outra cidade exigem configurar/confirmar a nova
 localização; não há troca silenciosa nem consulta a provedor alternativo.
 

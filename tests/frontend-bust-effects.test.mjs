@@ -32,7 +32,7 @@ test('chestCorePulse intensifies chest heart scale and radiance during task exec
   assert.ok(exec.haloOpacity > base.haloOpacity);
 });
 
-test('evaluateChestGatherParticle streams outer particles directly into chest core for Elo gold and Maya pink', () => {
+test('evaluateChestGatherParticle streams outer particles directly into chest core for Elo gold and Jinx pink', () => {
   const mod = loadBustEffects();
   assert.equal(typeof mod.CHEST_GATHER_COUNT, 'number');
   assert.ok(mod.CHEST_GATHER_COUNT >= 48 && mod.CHEST_GATHER_COUNT <= 120);
@@ -59,11 +59,11 @@ test('evaluateChestGatherParticle streams outer particles directly into chest co
   const elo = mod.evaluateChestGatherParticle(3, 0.55, cx, cy, cz, 1.0, false, false, 1.0);
   assert.ok(elo.r > elo.g && elo.g > elo.b, 'Elo chest stream must be radiant amber/gold');
 
-  const maya = mod.evaluateChestGatherParticle(3, 0.55, cx, cy, cz, 1.0, true, false, 1.0);
-  assert.ok(maya.r > maya.b && maya.b > maya.g, 'Maya chest stream must be vibrant pink/rose');
+  const jinx = mod.evaluateChestGatherParticle(3, 0.55, cx, cy, cz, 1.0, true, false, 1.0);
+  assert.ok(jinx.r > jinx.b && jinx.b > jinx.g, 'Jinx chest stream must be vibrant pink/rose');
 });
 
-test('writeChestLightRays radiates golden Elo and pink Maya beams around chest during active tasks', () => {
+test('writeChestLightRays radiates golden Elo and pink Jinx beams around chest during active tasks', () => {
   const mod = loadBustEffects();
   assert.equal(typeof mod.CHEST_RAY_COUNT, 'number');
   assert.ok(mod.CHEST_RAY_COUNT >= 16 && mod.CHEST_RAY_COUNT <= 48);
@@ -93,7 +93,7 @@ test('writeChestLightRays radiates golden Elo and pink Maya beams around chest d
     mG += col[i * 3 + 1];
     mB += col[i * 3 + 2];
   }
-  assert.ok(mR > mB && mB > mG, 'Maya light rays must be vibrant rose/pink');
+  assert.ok(mR > mB && mB > mG, 'Jinx light rays must be vibrant rose/pink');
 });
 
 test('orb.ts keeps only clean chestCorePulse glow in Face Mode without starburst rays or stray chest dots', () => {
@@ -117,7 +117,7 @@ test('voice mouth distortion effect recovers immediately when speaking and is su
   // 2. hasActiveVoiceAudio detecta atividade de fala no analyser mesmo durante transição de estado
   assert.ok(orbSource.includes('hasActiveVoiceAudio'), 'orb.ts must detect active audio from analyser');
 
-  // 3. speechAura aceita treble para responder perfeitamente à voz da Maya e do Elo
+  // 3. speechAura aceita treble para responder perfeitamente à voz da Jinx e do Elo
   assert.ok(bustRefSource.includes('treble = 0') || bustRefSource.includes('treble'), 'speechAura must factor in treble');
 
   // 4. voiceLensStrength opera com limiar suave (face <= 0.85) sem cortar a refração

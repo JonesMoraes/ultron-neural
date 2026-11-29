@@ -22,9 +22,9 @@ export interface EloConfig {
   agent_name: string;
   thinking_level?: string;
   app_settings?: Record<string, any>;
-  maya_name: string;
-  maya_voice: string;
-  maya_soul: string;
+  jinx_name: string;
+  jinx_voice: string;
+  jinx_soul: string;
   permissions: Record<string, boolean>;
   allowed_paths: string[];
   voice: string;
@@ -117,9 +117,9 @@ export function initSettings() {
   const apiKeyBankList = document.getElementById("api-key-bank-list") as HTMLDivElement | null;
   const userNameInput = document.getElementById("setting-user-name") as HTMLInputElement | null;
   const agentNameInput = document.getElementById("setting-agent-name") as HTMLInputElement | null;
-  const mayaNameInput = document.getElementById("setting-maya-name") as HTMLInputElement | null;
-  const mayaVoiceInput = document.getElementById("setting-maya-voice") as HTMLSelectElement | null;
-  const mayaSoulInput = document.getElementById("setting-maya-soul") as HTMLTextAreaElement | null;
+  const jinxNameInput = document.getElementById("setting-jinx-name") as HTMLInputElement | null;
+  const jinxVoiceInput = document.getElementById("setting-jinx-voice") as HTMLSelectElement | null;
+  const jinxSoulInput = document.getElementById("setting-jinx-soul") as HTMLTextAreaElement | null;
   const allowedPathsInput = document.getElementById("setting-allowed-paths") as HTMLTextAreaElement | null;
   const fxEnabledInput = document.getElementById("setting-fx-enabled") as HTMLInputElement | null;
   const fxShowFilenameInput = document.getElementById("setting-fx-show-filename") as HTMLInputElement | null;
@@ -349,20 +349,20 @@ export function initSettings() {
 
   let currentConfig: EloConfig | null = null;
   let selectedVoice = "Enceladus";
-  let selectedMayaVoice = "Zephyr";
+  let selectedJinxVoice = "Zephyr";
   let currentGenderFilter = "masculina";
   let currentSearchQuery = "";
-  let mayaGenderFilter = "feminina";
-  let mayaSearchQuery = "";
+  let jinxGenderFilter = "feminina";
+  let jinxSearchQuery = "";
   let mcpList: McpServerItem[] = [];
   let isMcpJsonMode = false;
 
   const voiceSearchInput = document.getElementById("voice-search-input") as HTMLInputElement | null;
   const voiceChips = document.querySelectorAll<HTMLButtonElement>(".voice-chip");
-  const mayaVoiceSearchInput = document.getElementById("voice-maya-search-input") as HTMLInputElement | null;
-  const mayaVoiceChips = document.querySelectorAll<HTMLButtonElement>(".voice-chip-maya");
+  const jinxVoiceSearchInput = document.getElementById("voice-jinx-search-input") as HTMLInputElement | null;
+  const jinxVoiceChips = document.querySelectorAll<HTMLButtonElement>(".voice-chip-jinx");
   const voiceTabBtnElo = document.getElementById("voice-tab-btn-elo") as HTMLButtonElement | null;
-  const voiceTabBtnMaya = document.getElementById("voice-tab-btn-maya") as HTMLButtonElement | null;
+  const voiceTabBtnJinx = document.getElementById("voice-tab-btn-jinx") as HTMLButtonElement | null;
 
   if (voiceSearchInput) {
     voiceSearchInput.addEventListener("input", () => {
@@ -384,42 +384,42 @@ export function initSettings() {
     });
   });
 
-  if (mayaVoiceSearchInput) {
-    mayaVoiceSearchInput.addEventListener("input", () => {
-      mayaSearchQuery = mayaVoiceSearchInput.value.trim().toLowerCase();
+  if (jinxVoiceSearchInput) {
+    jinxVoiceSearchInput.addEventListener("input", () => {
+      jinxSearchQuery = jinxVoiceSearchInput.value.trim().toLowerCase();
       if (currentConfig) {
-        renderMayaVoiceCards(currentConfig.available_voices, selectedMayaVoice);
+        renderJinxVoiceCards(currentConfig.available_voices, selectedJinxVoice);
       }
     });
   }
 
-  mayaVoiceChips.forEach((chip) => {
+  jinxVoiceChips.forEach((chip) => {
     chip.addEventListener("click", () => {
-      mayaVoiceChips.forEach((c) => c.classList.remove("is-active"));
+      jinxVoiceChips.forEach((c) => c.classList.remove("is-active"));
       chip.classList.add("is-active");
-      mayaGenderFilter = chip.getAttribute("data-maya-gender") || "feminina";
+      jinxGenderFilter = chip.getAttribute("data-jinx-gender") || "feminina";
       if (currentConfig) {
-        renderMayaVoiceCards(currentConfig.available_voices, selectedMayaVoice);
+        renderJinxVoiceCards(currentConfig.available_voices, selectedJinxVoice);
       }
     });
   });
 
-  if (voiceTabBtnElo && voiceTabBtnMaya) {
+  if (voiceTabBtnElo && voiceTabBtnJinx) {
     voiceTabBtnElo.addEventListener("click", () => {
       voiceTabBtnElo.classList.add("is-active");
-      voiceTabBtnMaya.classList.remove("is-active");
+      voiceTabBtnJinx.classList.remove("is-active");
       document.getElementById("voice-section-elo")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
 
-    voiceTabBtnMaya.addEventListener("click", () => {
-      voiceTabBtnMaya.classList.add("is-active");
+    voiceTabBtnJinx.addEventListener("click", () => {
+      voiceTabBtnJinx.classList.add("is-active");
       voiceTabBtnElo.classList.remove("is-active");
-      document.getElementById("voice-section-maya")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("voice-section-jinx")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }
 
   // Ativação do efeito LED holográfico dual-glow em todos os inputs do painel
-  document.querySelectorAll<HTMLElement>(".settings-input, .settings-textarea, .voice-search-input, .voice-search-input-maya, #diary-search-input").forEach((el) => {
+  document.querySelectorAll<HTMLElement>(".settings-input, .settings-textarea, .voice-search-input, .voice-search-input-jinx, #diary-search-input").forEach((el) => {
     el.addEventListener("focus", () => el.classList.add("is-focused"));
     el.addEventListener("blur", () => el.classList.remove("is-focused"));
   });
@@ -441,10 +441,10 @@ export function initSettings() {
   // Conatus & Emoções (Monitor Somente Leitura)
   const conatusStageEl = document.getElementById("conatus-settings-stage") as HTMLDivElement | null;
   const conatusViewEloBtn = document.getElementById("conatus-view-elo-btn") as HTMLButtonElement | null;
-  const conatusViewMayaBtn = document.getElementById("conatus-view-maya-btn") as HTMLButtonElement | null;
+  const conatusViewJinxBtn = document.getElementById("conatus-view-jinx-btn") as HTMLButtonElement | null;
   const conatusRefreshBtn = document.getElementById("conatus-refresh-btn") as HTMLButtonElement | null;
   const conatusProjectHudBtn = document.getElementById("conatus-project-hud-btn") as HTMLButtonElement | null;
-  let conatusViewPersona: "elo" | "maya" = document.documentElement.dataset.persona === "maya" ? "maya" : "elo";
+  let conatusViewPersona: "elo" | "jinx" = document.documentElement.dataset.persona === "jinx" ? "jinx" : "elo";
   let lastLoadedConatusPayload: Record<string, any> | null = null;
 
   function escapeConatusHtml(value: unknown): string {
@@ -460,15 +460,15 @@ export function initSettings() {
     return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   }
 
-  function syncConatusPersonaButtons(persona: "elo" | "maya") {
+  function syncConatusPersonaButtons(persona: "elo" | "jinx") {
     conatusViewPersona = persona;
     conatusViewEloBtn?.classList.toggle("is-active", persona === "elo");
-    conatusViewMayaBtn?.classList.toggle("is-active", persona === "maya");
+    conatusViewJinxBtn?.classList.toggle("is-active", persona === "jinx");
     if (conatusViewEloBtn && agentNameInput?.value.trim()) {
       conatusViewEloBtn.textContent = agentNameInput.value.trim();
     }
-    if (conatusViewMayaBtn && mayaNameInput?.value.trim()) {
-      conatusViewMayaBtn.textContent = mayaNameInput.value.trim();
+    if (conatusViewJinxBtn && jinxNameInput?.value.trim()) {
+      conatusViewJinxBtn.textContent = jinxNameInput.value.trim();
     }
   }
 
@@ -635,9 +635,9 @@ export function initSettings() {
     `;
   }
 
-  async function loadConatusPanel(personaOverride?: "elo" | "maya") {
-    const target: "elo" | "maya" =
-      personaOverride || (document.documentElement.dataset.persona === "maya" ? "maya" : conatusViewPersona);
+  async function loadConatusPanel(personaOverride?: "elo" | "jinx") {
+    const target: "elo" | "jinx" =
+      personaOverride || (document.documentElement.dataset.persona === "jinx" ? "jinx" : conatusViewPersona);
     syncConatusPersonaButtons(target);
     if (!conatusStageEl) return;
     try {
@@ -651,7 +651,7 @@ export function initSettings() {
   }
 
   conatusViewEloBtn?.addEventListener("click", () => { void loadConatusPanel("elo"); });
-  conatusViewMayaBtn?.addEventListener("click", () => { void loadConatusPanel("maya"); });
+  conatusViewJinxBtn?.addEventListener("click", () => { void loadConatusPanel("jinx"); });
   conatusRefreshBtn?.addEventListener("click", () => { void loadConatusPanel(conatusViewPersona); });
   conatusProjectHudBtn?.addEventListener("click", async () => {
     if (!lastLoadedConatusPayload || lastLoadedConatusPayload.persona !== conatusViewPersona) {
@@ -832,7 +832,7 @@ export function initSettings() {
       reportUiPanelState(true, tabId);
     }
     if (tabId === "conatus") {
-      const activeP: "elo" | "maya" = document.documentElement.dataset.persona === "maya" ? "maya" : "elo";
+      const activeP: "elo" | "jinx" = document.documentElement.dataset.persona === "jinx" ? "jinx" : "elo";
       void loadConatusPanel(activeP);
     } else if (tabId === "mcp") {
       void loadOfficialMcpPresets();
@@ -851,12 +851,12 @@ export function initSettings() {
     document.querySelectorAll(".elo-field-highlight").forEach((el) => el.classList.remove("elo-field-highlight"));
     currentHighlightId = String(sectionId || "");
     if (!sectionId) return;
-    if (sectionId === "voice-section-maya" && voiceTabBtnMaya && voiceTabBtnElo) {
-      voiceTabBtnMaya.classList.add("is-active");
+    if (sectionId === "voice-section-jinx" && voiceTabBtnJinx && voiceTabBtnElo) {
+      voiceTabBtnJinx.classList.add("is-active");
       voiceTabBtnElo.classList.remove("is-active");
-    } else if (sectionId === "voice-section-elo" && voiceTabBtnElo && voiceTabBtnMaya) {
+    } else if (sectionId === "voice-section-elo" && voiceTabBtnElo && voiceTabBtnJinx) {
       voiceTabBtnElo.classList.add("is-active");
-      voiceTabBtnMaya.classList.remove("is-active");
+      voiceTabBtnJinx.classList.remove("is-active");
     }
     const rawTarget = document.getElementById(sectionId);
     if (!rawTarget) return;
@@ -911,7 +911,7 @@ export function initSettings() {
       if (detail?.tab) {
         activateTab(detail.tab);
       } else if (currentActiveTab === "conatus") {
-        const activeP: "elo" | "maya" = document.documentElement.dataset.persona === "maya" ? "maya" : "elo";
+        const activeP: "elo" | "jinx" = document.documentElement.dataset.persona === "jinx" ? "jinx" : "elo";
         void loadConatusPanel(activeP);
       } else if (currentActiveTab === "telemetry") {
         void loadQuotaTelemetryPanel();
@@ -2020,8 +2020,8 @@ export function initSettings() {
 
     if (userNameInput) userNameInput.value = cfg.user_name || "usuário";
     if (agentNameInput) agentNameInput.value = cfg.agent_name || "ULTRON";
-    if (mayaNameInput) mayaNameInput.value = cfg.maya_name || "Maya";
-    if (mayaSoulInput) mayaSoulInput.value = cfg.maya_soul || '';
+    if (jinxNameInput) jinxNameInput.value = cfg.jinx_name || "Jinx";
+    if (jinxSoulInput) jinxSoulInput.value = cfg.jinx_soul || '';
     if (allowedPathsInput) allowedPathsInput.value = (cfg.allowed_paths || []).join('\n');
     syncThinkingUI(cfg.thinking_level || cfg.app_settings?.thinking_level || "MEDIUM");
     const fxCfg = cfg.action_effects;
@@ -2059,19 +2059,19 @@ export function initSettings() {
     for (const { name, input } of permissionInputs) {
       if (input) input.checked = cfg.permissions?.[name] === true;
     }
-    if (mayaVoiceInput) {
-      mayaVoiceInput.replaceChildren();
+    if (jinxVoiceInput) {
+      jinxVoiceInput.replaceChildren();
       for (const voice of cfg.available_voices) {
         const option = document.createElement('option');
         option.value = voice.id;
         option.textContent = `${voice.name} — ${voice.gender}`;
-        mayaVoiceInput.appendChild(option);
+        jinxVoiceInput.appendChild(option);
       }
-      mayaVoiceInput.value = cfg.maya_voice || 'Zephyr';
+      jinxVoiceInput.value = cfg.jinx_voice || 'Zephyr';
     }
 
-    selectedMayaVoice = cfg.maya_voice || 'Zephyr';
-    renderMayaVoiceCards(cfg.available_voices, selectedMayaVoice);
+    selectedJinxVoice = cfg.jinx_voice || 'Zephyr';
+    renderJinxVoiceCards(cfg.available_voices, selectedJinxVoice);
 
     if (cityInput) cityInput.value = cfg.location?.city || "São Paulo";
     if (stateInput) stateInput.value = cfg.location?.state ?? "SP";
@@ -2154,17 +2154,17 @@ export function initSettings() {
     });
   }
 
-  function renderMayaVoiceCards(voices: EloConfig["available_voices"], currentMayaVoice: string) {
-    const mayaGrid = document.getElementById("setting-maya-voice-grid");
-    if (!mayaGrid) return;
-    mayaGrid.innerHTML = "";
+  function renderJinxVoiceCards(voices: EloConfig["available_voices"], currentJinxVoice: string) {
+    const jinxGrid = document.getElementById("setting-jinx-voice-grid");
+    if (!jinxGrid) return;
+    jinxGrid.innerHTML = "";
 
     const filtered = voices.filter((v) => {
-      if (mayaGenderFilter !== "all" && v.gender.toLowerCase() !== mayaGenderFilter.toLowerCase()) {
+      if (jinxGenderFilter !== "all" && v.gender.toLowerCase() !== jinxGenderFilter.toLowerCase()) {
         return false;
       }
-      if (mayaSearchQuery) {
-        const q = mayaSearchQuery;
+      if (jinxSearchQuery) {
+        const q = jinxSearchQuery;
         const matchesName = v.name.toLowerCase().includes(q) || v.id.toLowerCase().includes(q);
         const matchesDesc = (v.description || "").toLowerCase().includes(q);
         return matchesName || matchesDesc;
@@ -2175,8 +2175,8 @@ export function initSettings() {
     if (filtered.length === 0) {
       const emptyEl = document.createElement("div");
       emptyEl.style.cssText = "grid-column: 1 / -1; padding: 24px; text-align: center; color: rgba(255,255,255,0.5); font-size: 0.85rem;";
-      emptyEl.textContent = `Nenhuma voz encontrada com o termo "${mayaSearchQuery}".`;
-      mayaGrid.replaceChildren(emptyEl);
+      emptyEl.textContent = `Nenhuma voz encontrada com o termo "${jinxSearchQuery}".`;
+      jinxGrid.replaceChildren(emptyEl);
       return;
     }
 
@@ -2187,29 +2187,29 @@ export function initSettings() {
     });
 
     sorted.forEach((v) => {
-      const isSelected = v.id.toLowerCase() === currentMayaVoice.toLowerCase();
+      const isSelected = v.id.toLowerCase() === currentJinxVoice.toLowerCase();
       const isPrimary = v.id.toLowerCase() === "zephyr";
 
       const card = document.createElement("div");
-      card.className = `voice-card voice-card-maya ${isSelected ? "is-selected" : ""} ${isPrimary ? "is-primary is-primary-maya" : ""}`;
+      card.className = `voice-card voice-card-jinx ${isSelected ? "is-selected" : ""} ${isPrimary ? "is-primary is-primary-jinx" : ""}`;
       card.setAttribute("data-voice-id", v.id);
       card.innerHTML = `
         <div class="voice-card-header">
-          <span class="voice-card-name">${v.name.replace(/ \(Padrão da Maya\)/i, "")}</span>
-          ${isPrimary ? '<span class="voice-badge-default voice-badge-maya"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-1px; margin-right:4px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>VOZ OFICIAL DA MAYA</span>' : `<span class="voice-gender-tag-inline">${v.gender} • Tom Suave</span>`}
+          <span class="voice-card-name">${v.name.replace(/ \(Padrão da Jinx\)/i, "")}</span>
+          ${isPrimary ? '<span class="voice-badge-default voice-badge-jinx"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-1px; margin-right:4px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>VOZ OFICIAL DA JINX</span>' : `<span class="voice-gender-tag-inline">${v.gender} • Tom Suave</span>`}
         </div>
         <span class="voice-gender-tag">${v.gender} • ${v.id}</span>
         <div class="voice-card-desc">${v.description || ""}</div>
       `;
 
       card.addEventListener("click", () => {
-        selectedMayaVoice = v.id;
-        if (mayaVoiceInput) mayaVoiceInput.value = v.id;
-        document.querySelectorAll(".voice-card-maya").forEach((c) => c.classList.remove("is-selected"));
+        selectedJinxVoice = v.id;
+        if (jinxVoiceInput) jinxVoiceInput.value = v.id;
+        document.querySelectorAll(".voice-card-jinx").forEach((c) => c.classList.remove("is-selected"));
         card.classList.add("is-selected");
       });
 
-      mayaGrid.appendChild(card);
+      jinxGrid.appendChild(card);
     });
   }
 
@@ -2388,9 +2388,9 @@ export function initSettings() {
         user_name: userNameInput?.value.trim() || "usuário",
         agent_name: agentNameInput?.value.trim() || "ULTRON",
         thinking_level: thinkingLevelInput?.value || "MEDIUM",
-        maya_name: mayaNameInput?.value.trim() || 'Maya',
-        maya_voice: selectedMayaVoice || mayaVoiceInput?.value || currentConfig?.maya_voice || 'Zephyr',
-        maya_soul: mayaSoulInput?.value.trim() || undefined,
+        jinx_name: jinxNameInput?.value.trim() || 'Jinx',
+        jinx_voice: selectedJinxVoice || jinxVoiceInput?.value || currentConfig?.jinx_voice || 'Zephyr',
+        jinx_soul: jinxSoulInput?.value.trim() || undefined,
         permissions: Object.fromEntries(permissionInputs.map(({ name, input }) => [name, input?.checked === true])),
         action_effects: {
           enabled: fxEnabledInput ? fxEnabledInput.checked === true : true,

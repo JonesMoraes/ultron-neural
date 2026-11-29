@@ -17,7 +17,7 @@ const code = functionCode('async function fetchDiaryNotes()', 'function renderDi
   + functionCode('function showPersona(', "window.addEventListener('elo:config-updated'");
 function context(fetch) {
   const win = {};
-  const ctx = vm.createContext({ activePersona:'maya', fetch, encodeURIComponent, console, window: win,
+  const ctx = vm.createContext({ activePersona:'jinx', fetch, encodeURIComponent, console, window: win,
     diaryListPaneEl:{innerHTML:'old-list'}, diaryViewBodyEl:{innerHTML:'old-note'},
     diaryViewMetaEl:{innerHTML:'old-meta'}, diaryViewPaneEl:{classList:{remove(){},add(){}}},
     renderDiaryList(){}, updateDiaryNotificationBadge(){}, refreshDiaryBadgeSilently(){}, renderMarkdown: text => text, personaName: name => name,
@@ -36,7 +36,7 @@ test('list and folder requests select active persona', async () => {
   const urls=[];
   const ctx=context(async url=>{urls.push(url);return {ok:true,json:async()=>({notes:[]})};});
   await ctx.fetchDiaryNotes(); await ctx.openDiaryFolder();
-  assert.deepEqual(urls,['/api/diary?persona=maya','/api/diary/open-folder?persona=maya']);
+  assert.deepEqual(urls,['/api/diary?persona=jinx','/api/diary/open-folder?persona=jinx']);
 });
 
 test('switching persona removes private HUD and dedup state from the previous conversation',()=>{
@@ -50,16 +50,16 @@ test('late list cannot display notes from previous persona', async () => {
   let resolve;
   const ctx=context(()=>new Promise(r=>{resolve=r;}));
   const pending=ctx.fetchDiaryNotes(); ctx.activePersona='elo';
-  resolve({ok:true,json:async()=>({notes:[{title:'maya-private'}]})}); await pending;
+  resolve({ok:true,json:async()=>({notes:[{title:'jinx-private'}]})}); await pending;
   assert.equal(vm.runInContext('diaryNotes.length',ctx),0);
 });
 test('late note cannot display content from previous persona', async () => {
   let resolve; let url;
   const ctx=context(request=>{url=request;return new Promise(r=>{resolve=r;});});
   const pending=ctx.viewDiaryNote('note.md'); ctx.activePersona='elo';
-  resolve({ok:true,json:async()=>({content:'maya-private'})}); await pending;
-  assert.equal(url,'/api/diary/note?persona=maya&file=note.md');
-  assert.ok(!ctx.diaryViewBodyEl.innerHTML.includes('maya-private'));
+  resolve({ok:true,json:async()=>({content:'jinx-private'})}); await pending;
+  assert.equal(url,'/api/diary/note?persona=jinx&file=note.md');
+  assert.ok(!ctx.diaryViewBodyEl.innerHTML.includes('jinx-private'));
 });
 test('switching persona immediately clears the open diary and cached notes', () => {
   const ctx=context(()=>{throw Error('unexpected network');});

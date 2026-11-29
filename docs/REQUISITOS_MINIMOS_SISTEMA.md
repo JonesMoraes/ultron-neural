@@ -1,4 +1,4 @@
-# Requisitos de Sistema — ULTRON Neural v2.3 (Elo & Maya)
+# Requisitos de Sistema — ULTRON Neural v2.3 (Elo & Jinx)
 
 > Documento técnico de referência para o site oficial de vendas e para inclusão na próxima revisão do `MANUAL_DO_USUARIO_ELO.pdf`.
 

@@ -15,7 +15,7 @@ class HighPriorityAndSharedAgendaTests(unittest.TestCase):
         self._env.start()
         self.addCleanup(self._env.stop)
 
-    def test_agenda_reminders_tasks_and_lists_are_shared_between_elo_and_maya(self) -> None:
+    def test_agenda_reminders_tasks_and_lists_are_shared_between_elo_and_jinx(self) -> None:
         import elo_agenda
         import elo_memory
 
@@ -26,7 +26,7 @@ class HighPriorityAndSharedAgendaTests(unittest.TestCase):
                 date="2026-11-15",
                 time="20:00",
                 theme="Lançamento",
-                notes="Compartilhado com a Maya",
+                notes="Compartilhado com a Jinx",
                 now=now,
             )
             self.assertEqual(rem["status"], "created")
@@ -46,16 +46,16 @@ class HighPriorityAndSharedAgendaTests(unittest.TestCase):
             )
             self.assertEqual(lst["status"], "created")
 
-        with elo_memory.persona_scope("maya"):
-            maya_overview = elo_agenda.get_agenda_overview(now=now)
-            self.assertEqual(len(maya_overview["reminders"]), 1)
-            self.assertEqual(maya_overview["reminders"][0]["title"], "Reunião de Lançamento Elo")
-            self.assertEqual(len(maya_overview["tasks"]), 1)
-            self.assertEqual(maya_overview["tasks"][0]["title"], "Conferir instalador final")
-            self.assertEqual(len(maya_overview["lists"]), 1)
-            self.assertEqual(maya_overview["lists"][0]["name"], "Compras da Semana")
+        with elo_memory.persona_scope("jinx"):
+            jinx_overview = elo_agenda.get_agenda_overview(now=now)
+            self.assertEqual(len(jinx_overview["reminders"]), 1)
+            self.assertEqual(jinx_overview["reminders"][0]["title"], "Reunião de Lançamento Elo")
+            self.assertEqual(len(jinx_overview["tasks"]), 1)
+            self.assertEqual(jinx_overview["tasks"][0]["title"], "Conferir instalador final")
+            self.assertEqual(len(jinx_overview["lists"]), 1)
+            self.assertEqual(jinx_overview["lists"][0]["name"], "Compras da Semana")
 
-            # Maya can delete or complete the reminder created with Elo
+            # Jinx can delete or complete the reminder created with Elo
             del_res = elo_agenda.delete_reminder(title="Reunião de Lançamento Elo", now=now)
             self.assertEqual(del_res["status"], "deleted")
 

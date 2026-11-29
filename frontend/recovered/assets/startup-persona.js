@@ -2,7 +2,7 @@ const storageKey = "ultron_startup_persona";
 
 function storedPersona() {
   try {
-    return localStorage.getItem(storageKey) === "maya" ? "maya" : "elo";
+    return localStorage.getItem(storageKey) === "jinx" ? "jinx" : "elo";
   } catch {
     return "elo";
   }
@@ -10,7 +10,7 @@ function storedPersona() {
 
 export function startupPersona() {
   const requested = new URLSearchParams(location.search).get("persona");
-  if (requested === "maya" || requested === "elo") return requested;
+  if (requested === "jinx" || requested === "elo") return requested;
   return storedPersona();
 }
 
@@ -19,10 +19,10 @@ const hint = document.getElementById("startup-persona-hint");
 if (selector && hint) {
   selector.value = storedPersona();
   selector.addEventListener("change", () => {
-    const persona = selector.value === "maya" ? "maya" : "elo";
+    const persona = selector.value === "jinx" ? "jinx" : "elo";
     try {
       localStorage.setItem(storageKey, persona);
-      const name = persona === "maya" ? "JINX" : "ULTRON";
+      const name = persona === "jinx" ? "JINX" : "ULTRON";
       hint.textContent = `${name} ficará ativo na próxima abertura.`;
     } catch {
       selector.value = storedPersona();

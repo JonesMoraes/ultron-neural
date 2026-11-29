@@ -18,23 +18,14 @@ class TestCapabilitiesAndAttachments(unittest.TestCase):
     def test_soul_capabilities_present(self):
         """Verifica se as capacidades solicitadas por Dani estão presentes nos Souls."""
         elo_soul = (ROOT / "ULTRON_SOUL.md").read_text(encoding="utf-8")
-        maya_soul = (ROOT / "MAYA_SOUL.md").read_text(encoding="utf-8")
+        jinx_soul = (ROOT / "JINX_SOUL.md").read_text(encoding="utf-8")
 
-        for kw in [
-            "Horário, Data e Previsão do Tempo",
-            "Pesquisa e Notícias",
-            "Abrir Programas e Controlar o Computador",
-            "Navegação Web",
-            "Player de Música",
-            "JINX",
-            "MCP (Model Context Protocol)",
-            "Visão e Leitura de Arquivos",
-            "Highway to Hell"
-        ]:
-            self.assertIn(kw, elo_soul, f"Palavra-chave '{kw}' ausente em ULTRON_SOUL.md")
+        for capability in ("Tempo e clima", "Pesquisa e notícias", "Computador", "Navegador",
+                           "player interno", "JINX", "Codex (MCP)", "Visão"):
+            self.assertIn(capability, elo_soul)
 
-        self.assertIn("ULTRON", maya_soul)
-        self.assertIn("MCP", maya_soul)
+        self.assertIn("ULTRON", jinx_soul)
+        self.assertIn("MCP", jinx_soul)
 
     def test_process_text_attachment(self):
         """Verifica processamento de anexo de texto."""

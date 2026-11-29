@@ -945,6 +945,11 @@ def main(*, ports=None, hide_console: bool = False) -> int:
         return 3
     finally:
         terminate_profile_browser_processes(profile_dir, proc)
+        try:
+            import elo_process_watchdog
+            elo_process_watchdog.stop_background_services()
+        except Exception:
+            pass
         terminate_current_process_tree()
         remove_pid_file(os.getpid())
     return 0

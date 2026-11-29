@@ -3,6 +3,11 @@ import os
 from pathlib import Path
 import sys
 
+def persona_data_path(parent: Path, persona: str) -> Path:
+    """Retorna o diretório de dados da persona vigente."""
+    return parent / persona
+
+
 def get_data_dir() -> Path:
     override = os.environ.get('ELO_DATA_DIR')
     if override:

@@ -30,7 +30,7 @@
       --chip-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
     }
 
-    body[data-persona="maya"] {
+    body[data-persona="jinx"] {
       --holo-color: #ff80c2;
       --holo-rgb: 255, 70, 163;
       --border-soft: rgba(255, 70, 163, 0.30);
@@ -48,7 +48,7 @@
       --chip-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
     }
 
-    body[data-theme="light"][data-persona="maya"] {
+    body[data-theme="light"][data-persona="jinx"] {
       --border-soft: rgba(219, 39, 119, 0.32);
     }
 
@@ -115,7 +115,7 @@
       background: rgba(255, 184, 35, 0.18);
       border-color: rgba(180, 122, 14, 0.36);
     }
-    body[data-theme="light"][data-persona="maya"] .badge {
+    body[data-theme="light"][data-persona="jinx"] .badge {
       color: #9d174d;
       background: rgba(255, 70, 163, 0.14);
       border-color: rgba(219, 39, 119, 0.38);
@@ -197,7 +197,7 @@
       background: rgba(255, 184, 35, 0.24);
       border-color: rgba(180, 122, 14, 0.52);
     }
-    body[data-theme="light"][data-persona="maya"] button.btn.active {
+    body[data-theme="light"][data-persona="jinx"] button.btn.active {
       color: #9d174d;
       background: rgba(255, 70, 163, 0.18);
       border-color: rgba(219, 39, 119, 0.52);
@@ -287,7 +287,7 @@
     body[data-theme="light"] .demo-code {
       color: #7c4d00;
     }
-    body[data-theme="light"][data-persona="maya"] .demo-code {
+    body[data-theme="light"][data-persona="jinx"] .demo-code {
       color: #9d174d;
     }
 
@@ -820,7 +820,7 @@
     <header class="hero">
       <div class="hero-title">
         <span class="badge">Camada Isolada de Teste • Prévia Visual</span>
-        <h1>Novas Micro-Animações do Elo &amp; Maya (Pacotes 1 &amp; 2)</h1>
+        <h1>Novas Micro-Animações do Elo &amp; Jinx (Pacotes 1 &amp; 2)</h1>
         <p class="hero-sub">
           Clique em qualquer card para disparar o chip flutuante real no arco lateral, ou use o botão de desfile completo.
           Nenhum arquivo do motor em produção foi alterado ainda.
@@ -836,7 +836,7 @@
       <div class="ctrl-group" role="group" aria-label="Persona">
         <span class="ctrl-label">Persona</span>
         <button class="btn active" data-persona-btn="elo">Elo (Dourado)</button>
-        <button class="btn" data-persona-btn="maya">Maya (Rosa)</button>
+        <button class="btn" data-persona-btn="jinx">Jinx (Rosa)</button>
       </div>
 
       <div class="ctrl-group" role="group" aria-label="Tema">
@@ -855,7 +855,7 @@
     </div>
 
     <div class="section-head">
-      <h2>🎵 Pacote 1 — Spotify &amp; Controle de Música (7 novas micro-animações)</h2>
+      <h2>🎵 Pacote 1 — Controle de Música</h2>
       <span>Clique em qualquer card para ver brotar no arco flutuante</span>
     </div>
     <div class="grid" id="grid-pack1"></div>
@@ -882,7 +882,7 @@
         tag: 'Novo • Música',
         kickerDone: 'Faixa anterior',
         kickerStart: 'Voltando faixa…',
-        sampleName: 'Spotify • Faixa anterior',
+        sampleName: 'Música • Faixa anterior',
         desc: 'Espelho exato de music_next com recuo elástico da seta e pulso na barra.',
         tools: 'skip_to_previous_song, control_media_playback("previous")',
         cyan: false,
@@ -892,68 +892,28 @@
         tag: 'Novo • Música',
         kickerDone: 'Música pausada',
         kickerStart: 'Pausando mídia…',
-        sampleName: 'Spotify • Pausado',
+        sampleName: 'Música • Pausado',
         desc: 'Duas barras arredondadas com acomodação suave dentro do anel holográfico.',
         tools: 'control_media_playback("pause" / "play_pause"), control_music("pause")',
         cyan: false,
       },
       {
-        action: 'music_like',
-        tag: 'Novo • Spotify',
-        kickerDone: 'Música curtida',
-        kickerStart: 'Curtindo faixa…',
-        sampleName: 'Favorita no Spotify',
-        desc: 'Coração com batida dupla viva e três micro-faíscas subindo ao curtir.',
-        tools: 'favorite_current_music("like")',
-        cyan: false,
-      },
-      {
-        action: 'music_unlike',
-        tag: 'Novo • Spotify',
-        kickerDone: 'Curtida removida',
-        kickerStart: 'Removendo curtida…',
-        sampleName: 'Removida das favoritas',
-        desc: 'Mesma gramática de mic_mute: coração suavizado com risco diagonal desenhado.',
-        tools: 'favorite_current_music("unlike")',
-        cyan: false,
-      },
-      {
-        action: 'music_shuffle',
-        tag: 'Novo • Spotify',
-        kickerDone: 'Modo aleatório',
-        kickerStart: 'Alternando aleatório…',
-        sampleName: 'Aleatório ativado',
-        desc: 'Setas cruzadas com fluxo luminoso percorrendo os dois trilhos alternadamente.',
-        tools: 'spotify_cli_action("shuffle")',
-        cyan: false,
-      },
-      {
         action: 'music_repeat',
-        tag: 'Novo • Spotify',
+        tag: 'Novo • Música',
         kickerDone: 'Modo repetir',
         kickerStart: 'Ajustando repetição…',
         sampleName: 'Repetir faixa atual',
         desc: 'Loop contínuo com rotação suave e ponto central pulsando.',
-        tools: 'repeat_current_song, spotify_cli_action("repeat")',
-        cyan: false,
-      },
-      {
-        action: 'playlist_add',
-        tag: 'Novo • Spotify',
-        kickerDone: 'Fila & Playlist',
-        kickerStart: 'Atualizando playlist…',
-        sampleName: 'Playlist • Treino 2026',
-        desc: 'Linhas da playlist riscando, nota musical flutuando e selo "+" pulsando.',
-        tools: 'create_spotify_playlist, register_spotify_playlist, spotify_cli_action(queue/tracks)',
+        tools: 'repeat_current_song',
         cyan: false,
       },
       {
         action: 'music_hud_close',
-        tag: 'Novo • Spotify',
+        tag: 'Novo • Música',
         kickerDone: 'Player recolhido',
         kickerStart: 'Recolhendo player…',
         sampleName: 'Recolher Player',
-        desc: 'Mini player do Spotify dobrando suavemente para cima com seta de recolhimento.',
+        desc: 'Mini player de música dobrando suavemente para cima com seta de recolhimento.',
         tools: 'close_visual_projection("music_hud"), control_music("hide_hud")',
         cyan: false,
       },
@@ -1018,7 +978,7 @@
         tag: 'Existente • Ref',
         kickerDone: 'Próxima faixa',
         kickerStart: 'Avançando faixa…',
-        sampleName: 'Spotify • Próxima',
+        sampleName: 'Música • Próxima',
         desc: 'Ícone existente de avançar faixa (com leve polimento de movimento para parear com music_prev).',
         tools: 'skip_to_next_song, control_media_playback("next")',
         cyan: false,

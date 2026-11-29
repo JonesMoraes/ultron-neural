@@ -23,10 +23,10 @@ class TestLivePersonaSwitch(unittest.TestCase):
     def test_selected_persona_extraction_flexibility(self):
         """Aceita 'persona', 'target_persona' ou 'selected' defensivamente."""
         cases = [
-            ({"persona": "maya"}, "maya"),
-            ({"target_persona": "maya"}, "maya"),
-            ({"selected": "maya"}, "maya"),
-            ({"target_persona": "  MAYA  "}, "maya"),
+            ({"persona": "jinx"}, "jinx"),
+            ({"target_persona": "jinx"}, "jinx"),
+            ({"selected": "jinx"}, "jinx"),
+            ({"target_persona": "  JINX  "}, "jinx"),
             ({"persona": "elo"}, "elo"),
             ({}, None),
         ]
@@ -41,7 +41,7 @@ class TestLivePersonaSwitch(unittest.TestCase):
 
         não deve ser contaminado pelo last_user_utterance da rodada anterior.
         """
-        selected = "maya"
+        selected = "jinx"
         typed_user_text = ""
         current_turn_text = ""  # Pacote de transcrição ainda não chegou do Gemini Live
         last_user_utterance = "oi elo"  # Utterance da rodada anterior (que mencionava Elo!)
@@ -56,10 +56,10 @@ class TestLivePersonaSwitch(unittest.TestCase):
         self.assertTrue(live_audio_authorized, "Invocação acústica no Live deve ser autorizada mesmo que a fala anterior tenha sido 'elo'")
 
     def test_live_audio_authorized_blocks_negation(self):
-        """Se o usuário disser 'não chame a Maya', a troca deve ser bloqueada."""
-        selected = "maya"
+        """Se o usuário disser 'não chame a Jinx', a troca deve ser bloqueada."""
+        selected = "jinx"
         typed_user_text = ""
-        current_turn_text = "não chama a maya"
+        current_turn_text = "não chama a jinx"
 
         negated = is_negated_persona_switch(current_turn_text) if current_turn_text else False
         authorized = requested_persona(current_turn_text) if current_turn_text else None
@@ -70,10 +70,10 @@ class TestLivePersonaSwitch(unittest.TestCase):
         self.assertFalse(live_audio_authorized, "Negação explícita deve bloquear a troca")
 
     def test_live_audio_authorized_allows_explicit_request(self):
-        """Se o usuário disser 'chama a Maya', a troca deve ser autorizada."""
-        selected = "maya"
+        """Se o usuário disser 'chama a Jinx', a troca deve ser autorizada."""
+        selected = "jinx"
         typed_user_text = ""
-        current_turn_text = "chama a maya"
+        current_turn_text = "chama a jinx"
 
         negated = is_negated_persona_switch(current_turn_text) if current_turn_text else False
         authorized = requested_persona(current_turn_text) if current_turn_text else None
@@ -81,7 +81,7 @@ class TestLivePersonaSwitch(unittest.TestCase):
             not negated
             and (authorized == selected or (authorized is None and not typed_user_text))
         )
-        self.assertTrue(live_audio_authorized, "Pedido explícito 'chama a maya' deve ser autorizado")
+        self.assertTrue(live_audio_authorized, "Pedido explícito 'chama a jinx' deve ser autorizado")
 
     def test_cors_headers_in_local_security_mixin(self):
         """Garante que headers de CORS estejam presentes para não travar CSS/JS no Chromium."""
@@ -125,7 +125,7 @@ class TestLivePersonaSwitch(unittest.TestCase):
             "fale com o Elo",
             "passa a vez pro Elo",
             "passa a palavra pro Elo",
-            "Maya, volta para o Elo",
+            "Jinx, volta para o Elo",
             "volta pro Elo",
             "devolve pro Elo",
             "quero conversar com o Elo",
@@ -140,22 +140,22 @@ class TestLivePersonaSwitch(unittest.TestCase):
                 f"Deveria reconhecer troca para Elo em '{phrase}'",
             )
 
-        maya_phrases = [
-            "fala com a Maya",
-            "fale com a Maya",
-            "passa a vez pra Maya",
-            "passa a palavra pra Maya",
-            "Elo, volta pra Maya",
-            "volta para a Maya",
-            "quero conversar com a Maya",
-            "chama a Maya",
-            "chama a Maia",
+        jinx_phrases = [
+            "fala com a Jinx",
+            "fale com a Jinx",
+            "passa a vez pra Jinx",
+            "passa a palavra pra Jinx",
+            "Elo, volta pra Jinx",
+            "volta para a Jinx",
+            "quero conversar com a Jinx",
+            "chama a Jinx",
+            "chama a Jinks",
         ]
-        for phrase in maya_phrases:
+        for phrase in jinx_phrases:
             self.assertEqual(
                 requested_persona(phrase),
-                "maya",
-                f"Deveria reconhecer troca para Maya em '{phrase}'",
+                "jinx",
+                f"Deveria reconhecer troca para Jinx em '{phrase}'",
             )
 
     def test_frontend_graceful_switch_presence(self):

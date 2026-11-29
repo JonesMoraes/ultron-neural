@@ -18,7 +18,7 @@ function fixture() {
     close(){this.listeners.close?.();}
     emit(data){this.listeners.message({data:JSON.stringify(data)});}
   }
-  const ctx=vm.createContext({WebSocket:Socket,WS_URL:'ws://127.0.0.1:18765',activePersona:'maya',
+  const ctx=vm.createContext({WebSocket:Socket,WS_URL:'ws://127.0.0.1:18765',activePersona:'jinx',
     setConnected:value=>status.push(value),applyState(){},scheduleReconnect:()=>status.push('reconnect'),
     clearTimeout(){},holoWorkspace:{message:data=>events.push(data)},
     isDuplicateHudEvent:()=>false,showHolographicDiaryHud:data=>events.push(data),diaryDrawerEl:null});
@@ -27,17 +27,17 @@ function fixture() {
 }
 test('event socket subscribes to the active persona and rejects another persona payload',()=>{
   const {ctx,sockets,events}=fixture();ctx.connect();
-  assert.equal(sockets[0].url,'ws://127.0.0.1:18765/?persona=maya');
+  assert.equal(sockets[0].url,'ws://127.0.0.1:18765/?persona=jinx');
   sockets[0].emit({type:'diary_hud',persona:'elo',entry:{title:'elo-private'}});
   assert.equal(events.length,0);
-  sockets[0].emit({type:'diary_hud',persona:'maya',entry:{title:'maya-note'}});
+  sockets[0].emit({type:'diary_hud',persona:'jinx',entry:{title:'jinx-note'}});
   assert.equal(events.length,2);
 });
 test('reconnection closes old socket and ignores its queued messages and close callbacks',()=>{
   const {ctx,sockets,events,status}=fixture();ctx.connect();
   ctx.activePersona='elo';ctx.connect();
   assert.equal(sockets[1].url,'ws://127.0.0.1:18765/?persona=elo');
-  sockets[0].emit({type:'diary_hud',persona:'maya'});
+  sockets[0].emit({type:'diary_hud',persona:'jinx'});
   sockets[0].listeners.close();sockets[0].listeners.open();
   assert.equal(events.length,0);assert.equal(status.length,0);
 });
@@ -47,5 +47,5 @@ test('persona activation changes the event subscription without restarting an in
     showPersona:p=>{ctx.activePersona=p;},connect:()=>connected++,conversationLogEl:{innerHTML:''},
     loadRecentMemory:async()=>{},appendMessage(){},personaName:p=>p});
   vm.runInContext(extract('async function activatePersona(',"if(new URLSearchParams(location.search)"),ctx);
-  await ctx.activatePersona('maya');assert.equal(connected,1);
+  await ctx.activatePersona('jinx');assert.equal(connected,1);
 });

@@ -106,7 +106,7 @@ test('CSS sources contain no UTF-8 replacement characters', () => {
   }
 });
 
-test('chat card, Maya theme, and message surfaces use light translucent crystal glass', () => {
+test('chat card, Jinx theme, and message surfaces use light translucent crystal glass', () => {
   const styleRules = parseRuleBlocks(STYLE_CSS);
   const personaRules = parseRuleBlocks(PERSONA_CSS);
 
@@ -118,29 +118,29 @@ test('chat card, Maya theme, and message surfaces use light translucent crystal 
     }
   }
 
-  const mayaChat = personaRules.filter((r) => selectorMatches(r.selector, 'html[data-persona="maya"] #chat-panel'));
-  assert.ok(mayaChat.length >= 1, 'Maya #chat-panel rule missing');
-  for (const rule of mayaChat) {
+  const jinxChat = personaRules.filter((r) => selectorMatches(r.selector, 'html[data-persona="jinx"] #chat-panel'));
+  assert.ok(jinxChat.length >= 1, 'Jinx #chat-panel rule missing');
+  for (const rule of jinxChat) {
     for (const alpha of extractBackgroundAlphas(rule.body)) {
-      assert.ok(alpha <= 0.5, `Maya #chat-panel alpha ${alpha} exceeds 0.50`);
+      assert.ok(alpha <= 0.5, `Jinx #chat-panel alpha ${alpha} exceeds 0.50`);
     }
   }
 
-  const mayaAssistant = personaRules.filter((r) =>
-    selectorMatches(r.selector, 'html[data-persona="maya"] .assistant-message')
+  const jinxAssistant = personaRules.filter((r) =>
+    selectorMatches(r.selector, 'html[data-persona="jinx"] .assistant-message')
   );
-  assert.ok(mayaAssistant.length >= 1, 'Maya .assistant-message rule missing');
-  for (const rule of mayaAssistant) {
+  assert.ok(jinxAssistant.length >= 1, 'Jinx .assistant-message rule missing');
+  for (const rule of jinxAssistant) {
     for (const alpha of extractBackgroundAlphas(rule.body)) {
-      assert.ok(alpha <= 0.2, `Maya .assistant-message alpha ${alpha} exceeds 0.20`);
+      assert.ok(alpha <= 0.2, `Jinx .assistant-message alpha ${alpha} exceeds 0.20`);
     }
   }
 
-  const mayaInput = personaRules.filter((r) => selectorMatches(r.selector, 'html[data-persona="maya"] #chat-input'));
-  assert.ok(mayaInput.length >= 1, 'Maya #chat-input rule missing');
-  for (const rule of mayaInput) {
+  const jinxInput = personaRules.filter((r) => selectorMatches(r.selector, 'html[data-persona="jinx"] #chat-input'));
+  assert.ok(jinxInput.length >= 1, 'Jinx #chat-input rule missing');
+  for (const rule of jinxInput) {
     for (const alpha of extractBackgroundAlphas(rule.body)) {
-      assert.ok(alpha <= 0.4, `Maya #chat-input alpha ${alpha} exceeds 0.40`);
+      assert.ok(alpha <= 0.4, `Jinx #chat-input alpha ${alpha} exceeds 0.40`);
     }
   }
 
@@ -303,7 +303,7 @@ test('child surfaces inside blurred panels avoid redundant nested backdrop-filte
     '.voice-card',
     '.settings-btn-cancel',
     '.mcp-dialog-backdrop',
-    '.voice-chip-maya',
+    '.voice-chip-jinx',
   ];
 
   for (const sel of settingsNestedChildren) {

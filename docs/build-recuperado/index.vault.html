@@ -654,8 +654,8 @@
               </fieldset>
 
               <div class="settings-form-group">
-                <label class="settings-label" for="setting-maya-name">Nome da JINX</label>
-                <input id="setting-maya-name" class="settings-input" type="text" placeholder="Ex: JINX, Aurora..." maxlength="200" />
+                <label class="settings-label" for="setting-jinx-name">Nome da JINX</label>
+                <input id="setting-jinx-name" class="settings-input" type="text" placeholder="Ex: JINX, Aurora..." maxlength="200" />
               </div>
               <fieldset class="settings-form-group app-icon-fieldset">
                 <legend class="settings-label">Ícone da JINX</legend>
@@ -927,15 +927,15 @@
                   <span>Voz do ULTRON</span>
                   <span class="voice-tab-badge">32 vozes</span>
                 </button>
-                <button type="button" class="voice-persona-tab" id="voice-tab-btn-maya">
-                  <span class="voice-persona-dot maya-dot"></span>
+                <button type="button" class="voice-persona-tab" id="voice-tab-btn-jinx">
+                  <span class="voice-persona-dot jinx-dot"></span>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
                     <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
                     <line x1="12" y1="19" x2="12" y2="22"/>
                   </svg>
                   <span>Voz da JINX</span>
-                  <span class="voice-tab-badge voice-tab-badge-maya">13 femininas</span>
+                  <span class="voice-tab-badge voice-tab-badge-jinx">13 femininas</span>
                 </button>
               </div>
 
@@ -989,9 +989,9 @@
               </div>
 
               <!-- SEÇÃO VOZ DA JINX -->
-              <div id="voice-section-maya" class="voice-persona-section">
+              <div id="voice-section-jinx" class="voice-persona-section">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                  <h3 class="settings-section-title settings-section-title-maya" style="margin:0;">
+                  <h3 class="settings-section-title settings-section-title-jinx" style="margin:0;">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
                       <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
@@ -999,36 +999,36 @@
                     </svg>
                     <span>Personalidade Vocal da JINX</span>
                   </h3>
-                  <span class="voice-count-badge voice-count-badge-maya">15 VOZES FEMININAS</span>
+                  <span class="voice-count-badge voice-count-badge-jinx">15 VOZES FEMININAS</span>
                 </div>
                 <p class="settings-desc">Escolha o timbre que a JINX usará quando você alternar para ela em tempo real via Gemini Live. Em qualquer voz escolhida, ela mantém sempre sua assinatura feminina jovem, suave, calma, doce, tranquila, jovial, carinhosa, amiga, acolhedora e companheira.</p>
 
                 <!-- Barra de Filtros de Voz da JINX -->
                 <div class="voice-filter-bar">
                   <div class="voice-filter-chips">
-                    <button class="voice-chip-maya is-active" data-maya-gender="feminina" type="button">Femininas (15)</button>
-                    <button class="voice-chip-maya" data-maya-gender="all" type="button">Todas as Vozes (32)</button>
+                    <button class="voice-chip-jinx is-active" data-jinx-gender="feminina" type="button">Femininas (15)</button>
+                    <button class="voice-chip-jinx" data-jinx-gender="all" type="button">Todas as Vozes (32)</button>
                   </div>
                   <div class="voice-search-wrapper">
                     <svg class="voice-search-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
                       <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
                     </svg>
-                    <input id="voice-maya-search-input" class="voice-search-input voice-search-input-maya" type="text" placeholder="Buscar voz da JINX por nome..." autocomplete="off" />
+                    <input id="voice-jinx-search-input" class="voice-search-input voice-search-input-jinx" type="text" placeholder="Buscar voz da JINX por nome..." autocomplete="off" />
                   </div>
                 </div>
 
                 <!-- Grid de Cards da JINX -->
                 <div class="settings-form-group">
-                  <label class="settings-label" for="voice-effect-maya">Efeito metálico da JINX</label>
-                  <input id="voice-effect-maya" type="range" min="0" max="100" value="0" />
-                  <output id="voice-effect-maya-value" for="voice-effect-maya">0%</output>
+                  <label class="settings-label" for="voice-effect-jinx">Efeito metálico da JINX</label>
+                  <input id="voice-effect-jinx" type="range" min="0" max="100" value="0" />
+                  <output id="voice-effect-jinx-value" for="voice-effect-jinx">0%</output>
                 </div>
                 <p class="settings-desc" data-voice-preview-status role="status"></p>
-                <div id="setting-maya-voice-grid" class="voice-grid voice-grid-maya"></div>
+                <div id="setting-jinx-voice-grid" class="voice-grid voice-grid-jinx"></div>
 
                 <!-- Select oculto para sincronização e compatibilidade de formulários -->
-                <select id="setting-maya-voice" class="settings-input" style="display:none;" aria-label="Voz da JINX"></select>
+                <select id="setting-jinx-voice" class="settings-input" style="display:none;" aria-label="Voz da JINX"></select>
               </div>
             </div>
 
@@ -1093,8 +1093,8 @@
               </div>
               <p class="settings-desc">Edite a essência comportamental, o tom de conversa e as instruções de trabalho do seu agente (ELO_SOUL.md).</p>
               <textarea id="setting-soul" class="settings-textarea" spellcheck="false"></textarea>
-              <label class="settings-label" for="setting-maya-soul">SOUL da JINX (independente do ULTRON)</label>
-              <textarea id="setting-maya-soul" class="settings-textarea" spellcheck="false"></textarea>
+              <label class="settings-label" for="setting-jinx-soul">SOUL da JINX (independente do ULTRON)</label>
+              <textarea id="setting-jinx-soul" class="settings-textarea" spellcheck="false"></textarea>
             </div>
 
             <!-- Tab 5: Conexões MCP -->
@@ -1191,7 +1191,7 @@
               <div class="conatus-settings-controls">
                 <div class="conatus-persona-switch" role="tablist" aria-label="Selecionar consciência para consultar Conatus">
                   <button type="button" id="conatus-view-elo-btn" class="conatus-persona-btn is-active" data-conatus-persona="elo">ULTRON</button>
-                  <button type="button" id="conatus-view-maya-btn" class="conatus-persona-btn" data-conatus-persona="maya">JINX</button>
+                  <button type="button" id="conatus-view-jinx-btn" class="conatus-persona-btn" data-conatus-persona="jinx">JINX</button>
                 </div>
                 <div class="conatus-settings-actions">
                   <button type="button" id="conatus-project-hud-btn" class="conatus-action-btn" title="Projetar este painel na tela principal">

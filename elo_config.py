@@ -29,15 +29,15 @@ SUPPORTED_LIVE_MODELS = LIVE_MODEL_FALLBACK_CHAIN = (LIVE_MODEL,)
 OFFICIAL_VOICES = json.loads((ROOT / 'voices.json').read_text(encoding='utf-8'))
 APP_ICON_IDS = {
     'app_icon': {f'{number:02d}' for number in range(1, 12)},
-    'maya_app_icon': {'default', *(f'{number:02d}' for number in range(1, 11))},
+    'jinx_app_icon': {'default', *(f'{number:02d}' for number in range(1, 11))},
 }
-VOICE_EFFECT_FIELDS = ('voice_effect', 'maya_voice_effect')
+VOICE_EFFECT_FIELDS = ('voice_effect', 'jinx_voice_effect')
 DEFAULTS = {
     'app_settings': {'user_name':'Usuário', 'agent_name':'ULTRON', 'voice':'Enceladus',
-                     'maya_name':'JINX', 'maya_voice':'Zephyr',
+                     'jinx_name':'JINX', 'jinx_voice':'Zephyr',
                      'text_model':TEXT_MODELS[0], 'live_model':'gemini-3.8-live',
-                     'thinking_level':'MEDIUM', 'app_icon':'04', 'maya_app_icon':'default',
-                     'voice_effect':'0', 'maya_voice_effect':'0'},
+                     'thinking_level':'MEDIUM', 'app_icon':'04', 'jinx_app_icon':'default',
+                     'voice_effect':'0', 'jinx_voice_effect':'0'},
     'mcp_servers': [], 'allowed_paths': [],
     'location': {'city':'São Paulo', 'state':'SP', 'country':'BR',
                  'latitude':None, 'longitude':None, 'confirmed':False},
@@ -141,8 +141,9 @@ def _read_config_json():
             raise ValueError()
         result = copy.deepcopy(DEFAULTS)
         result.update(cfg)
-        app_settings = {**DEFAULTS['app_settings'], **cfg.get('app_settings', {})}
-        for field, previous_name in (('agent_name', 'elo'), ('maya_name', 'maya')):
+        saved_settings = dict(cfg.get('app_settings', {}))
+        app_settings = {**DEFAULTS['app_settings'], **saved_settings}
+        for field, previous_name in (('agent_name', 'elo'), ('jinx_name', 'jinx')):
             if str(app_settings[field]).strip().casefold() == previous_name:
                 app_settings[field] = DEFAULTS['app_settings'][field]
         app_settings['live_model'] = LIVE_MODEL
@@ -184,13 +185,13 @@ def _write_config_json(cfg):
 
 def _soul_path(persona):
     base = Path(SOUL_PATH) if SOUL_PATH != _INITIAL_SOUL_PATH else (get_data_dir() / 'ELO_SOUL.md')
-    return base if persona == 'elo' else base.with_name('MAYA_SOUL.md')
+    return base if persona == 'elo' else base.with_name('JINX_SOUL.md')
 
 def get_soul(persona='elo'):
     path = _soul_path(persona)
     if path.exists():
         return path.read_text(encoding='utf-8')
-    return (ROOT / ('MAYA_SOUL.md' if persona == 'maya' else 'ULTRON_SOUL.md')).read_text(encoding='utf-8')
+    return (ROOT / ('JINX_SOUL.md' if persona == 'jinx' else 'ULTRON_SOUL.md')).read_text(encoding='utf-8')
 
 def mask_api_key(key: str) -> str:
     raw = str(key or '').strip()
@@ -357,7 +358,7 @@ def get_config(mask_secrets=True):
                 'available_voices':OFFICIAL_VOICES,
                 'location':_location_update(DEFAULTS['location'], cfg.get('location', {})),
                 'weather_user_agent':cfg.get('weather_user_agent', ''),
-                'mcp_servers':servers, 'soul':get_soul('elo'), 'maya_soul':get_soul('maya'),
+                'mcp_servers':servers, 'soul':get_soul('elo'), 'jinx_soul':get_soul('jinx'),
                 'permissions':cfg['permissions'], 'allowed_paths':cfg.get('allowed_paths', []),
                 'action_effects':cfg.get('action_effects', copy.deepcopy(DEFAULTS['action_effects'])),
                 'performance':cfg.get('performance', copy.deepcopy(DEFAULTS['performance']))}
@@ -471,7 +472,7 @@ def save_config(updates):
         _write_config_json(cfg)
         if key_changed:
             _refresh_env_api_keys(secret.get('google_key', ''))
-        for field, persona in [('soul','elo'), ('maya_soul','maya')]:
+        for field, persona in [('soul','elo'), ('jinx_soul','jinx')]:
             if field in updates and isinstance(updates[field],str) and updates[field].strip():
                 _soul_path(persona).write_text(updates[field], encoding='utf-8')
         return get_config()

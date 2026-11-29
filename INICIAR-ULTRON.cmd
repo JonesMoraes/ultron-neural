@@ -1,4 +1,10 @@
 @echo off
+if defined ULTRON_HIDDEN_LAUNCH goto :START
+setlocal
+set "ULTRON_LAUNCH_ARGS=%*"
+start "" wscript.exe "%~dp0INICIAR-ULTRON.vbs"
+exit /b
+:START
 setlocal EnableDelayedExpansion
 chcp 65001 >nul 2>&1
 cd /d "%~dp0"
@@ -83,7 +89,7 @@ if not defined PYTHON_RUN (
     echo [ERRO] Python nao encontrado e nao foi possivel instalar automaticamente.
     echo   Instale manualmente: https://python.org
     echo.
-    pause
+    rem O iniciador informa o erro.
     exit /b 1
 )
 
@@ -102,7 +108,7 @@ echo ========================================================================
 if not exist "%~dp0.venv\Scripts\python.exe" (
     echo.
     echo [ERRO] Falha ao criar .venv
-    pause
+    rem O iniciador informa o erro.
     exit /b 2
 )
 echo [OK] .venv criado.
@@ -117,9 +123,9 @@ echo.
 echo ========================================================================
 echo   Instalando dependencias Python...
 echo ========================================================================
-!VENV_PY! -m pip install --upgrade pip >nul 2>&1
+"!VENV_PY!" -m pip install --upgrade pip >nul 2>&1
 if exist "%~dp0requirements.txt" (
-    !VENV_PY! -m pip install -r "%~dp0requirements.txt"
+    "!VENV_PY!" -m pip install -r "%~dp0requirements.txt"
 ) else (
     echo [AVISO] requirements.txt nao encontrado, pulando instalacao de pacotes.
 )
@@ -147,7 +153,7 @@ where npm >nul 2>&1
 if %errorlevel% neq 0 (
     echo.
     echo [ERRO] Node.js ainda nao encontrado. Instale em https://nodejs.org
-    pause
+    rem O iniciador informa o erro.
     exit /b 3
 )
 
@@ -158,15 +164,15 @@ echo ========================================================================
 echo   Compilando interface (frontend) - isso pode demorar alguns minutos...
 echo ========================================================================
 cd /d "%~dp0frontend"
-npm install >nul 2>&1
+call npm install >nul 2>&1
 if %errorlevel% neq 0 (
     echo [AVISO] npm install encontrou avisos (continuando...)
 )
-npm run build
+call npm run build
 if %errorlevel% neq 0 (
     echo.
     echo [ERRO] Falha ao compilar o frontend (npm run build).
-    pause
+    rem O iniciador informa o erro.
     exit /b 4
 )
 cd /d "%~dp0"
@@ -226,7 +232,4 @@ echo ========================================================================
 echo.
 
 "%VENV_PY%" "%~dp0elo_desktop_app.py" %*
-
-echo.
-echo ULTRON finalizado.
-pause
+exit /b %errorlevel%

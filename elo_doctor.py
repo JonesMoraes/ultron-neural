@@ -16,9 +16,20 @@ import shutil
 import socket
 import sys
 from typing import Any
+import tempfile
 
 from commercial_paths import get_data_dir
 import elo_config
+
+
+def _temp_ultron_dir(subfolder: str = "doctor") -> Path:
+    """Retorna uma pasta temporária do Windows (%TEMP%\\Ultron\\<subfolder>).
+
+    Usada para relatórios e incidentes do ULTRON Doctor, evitando gravar
+    arquivos na Área de Trabalho do usuário.
+    """
+    return Path(tempfile.gettempdir()) / "Ultron" / subfolder
+
 
 _SECRET_PATTERNS = (
     re.compile(r"AIza[0-9A-Za-z\-_]{12,}"),
@@ -839,7 +850,7 @@ _ELO_ARCHITECTURE_MAP: dict[str, Any] = {
         "core_config": "elo_config.py (banco DPAPI secrets.dpapi + config.json)",
         "live_and_http_bridge": "ws_server.py (HUD/HTTP 8766 + Gemini Live WS 8765)",
         "tools_and_permissions": "elo_tools.py (6 permissões, pastas autorizadas, MCPs, Doctor)",
-        "personas_and_voice": "chatbot_gemini_text.py + ULTRON_SOUL.md + MAYA_SOUL.md",
+        "personas_and_voice": "chatbot_gemini_text.py + ULTRON_SOUL.md + JINX_SOUL.md",
         "self_diagnosis": "elo_doctor.py + elo_manual.py",
     },
     "settings_tabs": {
@@ -933,7 +944,7 @@ def _classify_origin_and_solutions(
         term in str(error_context or "").lower() for term in ("unboundlocalerror", "nameerror", "syntaxerror", "traceback", "typeerror", "valueerror", "indexerror")
     )
     has_system_app_fault = any(
-        term in str(error_context or "").lower() for term in ("spotify", "not responding", "travado", "process", "não responde", "timeout de aplicativo")
+        term in str(error_context or "").lower() for term in ("not responding", "travado", "process", "não responde", "timeout de aplicativo")
     )
     has_google_token = any(tok in str(error_context or "").lower() for tok in _GOOGLE_EXTERNAL_TOKENS)
 
@@ -1347,14 +1358,15 @@ def run_doctor(
         latest_path.write_text(md, encoding="utf-8")
         report["report_path"] = str(latest_path)
 
-        desktop_dir = Path.home() / "Desktop"
-        if desktop_dir.is_dir():
-            try:
-                desktop_path = desktop_dir / "ULTRON_DOCTOR_RELATORIO.md"
-                desktop_path.write_text(md, encoding="utf-8")
-                report["desktop_report_path"] = str(desktop_path)
-            except Exception:
-                pass
+        # O relatório já está salvo em data_dir/reports/elo_doctor_report.md (acima).
+        # Não grava na Área de Trabalho; espelha apenas na pasta temporária do Windows.
+        try:
+            temp_path = _temp_ultron_dir("doctor") / "ULTRON_DOCTOR_RELATORIO.md"
+            temp_path.parent.mkdir(parents=True, exist_ok=True)
+            temp_path.write_text(md, encoding="utf-8")
+            report["desktop_report_path"] = str(temp_path)
+        except Exception:
+            pass
 
     return report
 
@@ -1444,11 +1456,11 @@ Durante a execução da rotina ou ferramenta `{component}`, o motor do ULTRON en
 
     saved_path = None
     try:
-        desktop_dir = Path.home() / "Desktop"
-        if desktop_dir.is_dir():
-            target_md = desktop_dir / "Relatorio_Erro_Motor_ULTRON.md"
-            target_md.write_text(md_content, encoding="utf-8")
-            saved_path = target_md
+        # Não grava na Área de Trabalho; espelha apenas na pasta temporária do Windows.
+        target_md = _temp_ultron_dir("doctor") / "Relatorio_Erro_Motor_ULTRON.md"
+        target_md.parent.mkdir(parents=True, exist_ok=True)
+        target_md.write_text(md_content, encoding="utf-8")
+        saved_path = target_md
     except Exception:
         pass
 

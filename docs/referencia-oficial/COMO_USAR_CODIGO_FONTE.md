@@ -43,14 +43,14 @@ O sistema é composto por duas camadas principais integradas:
    - `web_gemini_server.py`: Servidor de entrada HTTP e inicializador de serviços.
    - `ws_server.py`: Servidor central de streaming de áudio/voz bidirecional (Gemini Live) e barramento WebSocket de eventos holográficos em tempo real.
    - `chatbot_gemini_text.py`: Motor de inteligência artificial com injeção de diretrizes, lealdade e suporte ao Google Gemini via SDK oficial `google-genai`.
-   - `personas.py`: Gerenciamento da dupla personalidade (**Elo** e **Maya**), permitindo chaveamento instantâneo por comando de voz ou botão.
+   - `personas.py`: Gerenciamento da dupla personalidade (**Elo** e **Jinx**), permitindo chaveamento instantâneo por comando de voz ou botão.
    - `elo_tools.py`: Registro de mais de 85 ferramentas autônomas (clima multi-dias MET Norway/Open-Meteo, esportes ESPN, hora oficial de Brasília, conatus, telemetria de hardware, lousa holográfica, projeções 3D, memória semântica e diário).
    - `secret_store.py`: Armazenamento seguro de chaves com criptografia nativa Windows DPAPI em `%LOCALAPPDATA%\EloCommercial`.
 
 2. **Frontend Holográfico (TypeScript + Three.js + Vite):**
    - Localizado em `frontend/`.
    - Já vem **pré-compilado em `frontend/dist`**, permitindo rodar o projeto imediatamente sem necessidade de ter Node.js instalado.
-   - Orbe neural reativo em partículas 3D com física de áudio e transições de cor (Elo Dourado / Maya Ciano-Magenta).
+   - Orbe neural reativo em partículas 3D com física de áudio e transições de cor (Elo Dourado / Jinx Ciano-Magenta).
    - HUDs com projeção temporal, cards meteorológicos, placar esportivo, lousa animada e gaveta de diário.
 
 ---

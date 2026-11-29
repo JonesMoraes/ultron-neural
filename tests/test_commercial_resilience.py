@@ -313,7 +313,7 @@ class FrozenRuntimeAndStabilityTests(unittest.TestCase):
         self.assertEqual(result, "bound-server")
         self.assertEqual(attempts["count"], 3)
 
-    def test_memory_auto_compact_preserves_maya_persona_scope(self):
+    def test_memory_auto_compact_preserves_jinx_persona_scope(self):
         import elo_memory
 
         completed = {"done": False}
@@ -326,13 +326,13 @@ class FrozenRuntimeAndStabilityTests(unittest.TestCase):
 
         elo_memory._is_compacting = False
         with patch.object(elo_memory, "compact_session", side_effect=fake_compact), \
-             elo_memory.persona_scope("maya"):
+             elo_memory.persona_scope("jinx"):
             elo_memory.auto_compact()
             deadline = __import__("time").monotonic() + 2.0
             while not completed["done"] and __import__("time").monotonic() < deadline:
                 __import__("time").sleep(0.02)
 
-        self.assertEqual(observed_personas, ["maya"])
+        self.assertEqual(observed_personas, ["jinx"])
 
     def test_run_python_code_never_respawns_frozen_exe(self):
         elo_config.save_config({"permissions": {"terminal": True}})

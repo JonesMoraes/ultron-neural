@@ -342,7 +342,7 @@ class SolComputerUse:
                 user32.GetWindowTextW(hwnd, buff, length + 1)
                 title = buff.value.strip().lower()
 
-            if any(p in title for p in ("elo neural", "maya neural", "jones moraes", "sol 2.0")) or bool(re.search(r"(?:^|[\s\-–—|])(?:ultron|jinx|elo|maya)(?:$|[\s\-–—|])", title)):
+            if any(p in title for p in ("elo neural", "jinx neural", "jones moraes", "sol 2.0")) or bool(re.search(r"(?:^|[\s\-–—|])(?:ultron|jinx|elo|jinx)(?:$|[\s\-–—|])", title)):
                 return True
 
             pid = wintypes.DWORD()
@@ -511,7 +511,7 @@ class SolComputerUse:
             q = q_raw
 
         # Permite focar ULTRON/JINX apenas se expressamente nomeado pelo usuário
-        is_explicit_elo = any(k in q_raw for k in ("elo", "maya", "jones moraes"))
+        is_explicit_elo = any(k in q_raw for k in ("elo", "jinx", "jones moraes"))
 
         def is_safe_target(w):
             if is_explicit_elo:
@@ -539,7 +539,6 @@ class SolComputerUse:
             "google chrome": "chrome.exe",
             "edge": "msedge.exe",
             "microsoft edge": "msedge.exe",
-            "spotify": "spotify.exe",
             "vscode": "code.exe",
             "vs code": "code.exe",
             "visual studio code": "code.exe",
@@ -1509,7 +1508,7 @@ class SolComputerUse:
                 raise ValueError(f"Janela '{window_query}' não encontrada para minimizar.")
             hwnd = w["hwnd"]
 
-        if self.is_protected_window(hwnd) and not any(k in str(window_query).lower() for k in ("elo", "maya")):
+        if self.is_protected_window(hwnd) and not any(k in str(window_query).lower() for k in ("elo", "jinx")):
             raise PermissionError("A janela do ULTRON Neural não pode ser minimizada por comando genérico.")
 
         try:

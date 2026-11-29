@@ -83,7 +83,7 @@ class DiaryProactiveAndUxTests(unittest.TestCase):
             "---\n\n"
             "# Preferência: Playlist Favorita\n\n"
             f"> **Nota de Memória de Elo**: Registrado em {old_str} com afeto em *Acquiescentia in Se Ipso* (SUCESSO).\n\n"
-            "A playlist favorita do Dani no Spotify é a Top 50 Estados Unidos.\n"
+            "A playlist favorita do Dani é a Top 50 Estados Unidos.\n"
         )
         legacy_file = ddir / "2026-11-17_preferencia-playlist.md"
         legacy_file.write_text(legacy_md, encoding="utf-8")
@@ -93,13 +93,13 @@ class DiaryProactiveAndUxTests(unittest.TestCase):
         self.assertFalse(parsed["is_recent_24h"], "Nota com 26 horas não deve mais marcar is_recent_24h=True")
         self.assertEqual(
             parsed["snippet"],
-            "A playlist favorita do Dani no Spotify é a Top 50 Estados Unidos.",
+            "A playlist favorita do Dani é a Top 50 Estados Unidos.",
         )
 
     def test_system_prompt_instructs_proactive_preference_and_memory_diary_recording(self):
         import chatbot_gemini_text
 
-        for persona in ("elo", "maya"):
+        for persona in ("elo", "jinx"):
             prompt = chatbot_gemini_text.load_system_prompt(persona)
             self.assertIn("DIÁRIO NEURAL PROATIVO", prompt)
             self.assertIn("record_diary_entry", prompt)

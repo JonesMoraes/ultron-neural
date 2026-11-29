@@ -273,7 +273,7 @@ export function installHolographicWorkspace(onWaves:(value:number)=>void,onCeles
     const p=panel('Biblioteca de projeções',left,'catalog');body(p).textContent='Carregando catálogo…';
     try{
       const response=await fetch('/api/holographic/catalog',{signal:AbortSignal.timeout(5000)});if(!response.ok)throw Error();
-      const data=await response.json();if(!p.isConnected)return;body(p).replaceChildren(element('p','holo-caption','Peça ao ULTRON ou à Maya uma projeção com os dados que você deseja visualizar.'));
+      const data=await response.json();if(!p.isConnected)return;body(p).replaceChildren(element('p','holo-caption','Peça ao ULTRON ou à Jinx uma projeção com os dados que você deseja visualizar.'));
       for(const item of data.projections){
         const entry=element('div','holo-catalog-entry');entry.append(element('strong','',item.description),element('p','holo-source',item.limits));
         if(item.tool==='project_celestial_body')entry.append(button('Formar nas partículas',()=>onCelestial(item.example.body)));
@@ -323,12 +323,12 @@ export function installHolographicWorkspace(onWaves:(value:number)=>void,onCeles
   window.addEventListener('elo:close-all-huds',()=>{if(left.children.length||right.children.length||immersive)clear(false);});
   function dismissCommand(text:string){
     if(!left.children.length&&!right.children.length)return false;
-    const t=normalize(text).replace(/^(elo|maya)[, ]+/, '').replace(/[.!?]+$/,'');
+    const t=normalize(text).replace(/^(elo|jinx)[, ]+/, '').replace(/[.!?]+$/,'');
     if(/^(?:pode |poderia )?(?:recolhe|recolha|recolher|fecha|feche|fechar) (?:as projecoes|os paineis holograficos|as metricas)(?: por favor)?$/.test(t)){action('collapse');return true;}
     return false;
   }
   function command(text:string){
-    const t=normalize(text).replace(/^(elo|maya)[, ]+/, '').replace(/[.!?]+$/,'');
+    const t=normalize(text).replace(/^(elo|jinx)[, ]+/, '').replace(/[.!?]+$/,'');
     if(dismissCommand(text))return true;
     if(/^(?:me )?(?:mostra|mostre|projeta|projete|exibe|exiba)(?: o)? sistema solar$/.test(t)){onCelestial('Sistema Solar');return true;}
     if(/^(?:me )?(?:mostra|mostre|abre|abra)(?: o| a)? (?:catalogo|biblioteca)(?: de projecoes)?$/.test(t)){void catalog();return true;}

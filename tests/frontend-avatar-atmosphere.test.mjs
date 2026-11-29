@@ -39,11 +39,11 @@ test('avatar atmosphere stays hidden in orb mode and fades with the face', () =>
   assert.equal(group.children[1].geometry.drawRange.count, 780);
   const desktopWidth = group.children[0].scale.x;
   camera.aspect = 360 / 640;
-  fx.update(camera, 1, 0, 'maya', 1, true);
+  fx.update(camera, 1, 0, 'jinx', 1, true);
   assert.ok(group.children[0].scale.x < desktopWidth);
   assert.equal(group.children[1].geometry.drawRange.count, 360);
   assert.equal(group.children[0].material.uniforms.uTime.value, 0);
-  fx.update(camera, 0, 1, 'maya', 1, true);
+  fx.update(camera, 0, 1, 'jinx', 1, true);
   assert.equal(group.visible, false);
   fx.dispose();
   assert.equal(scene.getObjectByName('avatar-atmosphere'), undefined);

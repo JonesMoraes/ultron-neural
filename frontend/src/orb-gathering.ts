@@ -56,7 +56,7 @@ export function evaluateGatheringParticle(
   u: number,
   aspect: number,
   executingBoost: number,
-  isMaya: boolean,
+  isJinx: boolean,
   reducedMotion: boolean,
   elapsedSeconds: number = 0
 ): GatheringParticleSample {
@@ -102,11 +102,11 @@ export function evaluateGatheringParticle(
   const peak = 0.72 + Math.max(0, Math.min(1, executingBoost)) * 0.25;
   const alpha = fadeIn * fadeOut * shimmer * peak;
 
-  // Mesma assinatura cromática das partículas do núcleo (dourado ULTRON / rosa Maya)
+  // Mesma assinatura cromática das partículas do núcleo (dourado ULTRON / rosa Jinx)
   const boost = Math.max(0, Math.min(1, executingBoost));
-  const r = isMaya ? 0.90 + 0.08 * boost : 0.92 + 0.07 * boost;
-  const g = isMaya ? 0.14 + 0.24 * boost : 0.58 + 0.18 * boost;
-  const b = isMaya ? 0.56 + 0.20 * boost : 0.04 + 0.06 * boost;
+  const r = isJinx ? 0.90 + 0.08 * boost : 0.92 + 0.07 * boost;
+  const g = isJinx ? 0.14 + 0.24 * boost : 0.58 + 0.18 * boost;
+  const b = isJinx ? 0.56 + 0.20 * boost : 0.04 + 0.06 * boost;
 
   return { x, y, z, alpha, r, g, b };
 }
@@ -119,7 +119,7 @@ export function writeGatheringParticles(
   aspect: number,
   gatheringAlpha: number,
   executingBoost: number,
-  isMaya: boolean,
+  isJinx: boolean,
   reducedMotion: boolean
 ): void {
   const safeCount = Math.min(count, Math.floor(positions.length / 3), Math.floor(colors.length / 3));
@@ -139,7 +139,7 @@ export function writeGatheringParticles(
       u,
       aspect,
       boost,
-      isMaya,
+      isJinx,
       reducedMotion,
       elapsedSeconds
     );

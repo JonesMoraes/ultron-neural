@@ -313,7 +313,7 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
         !/^[A-Za-z0-9+/]{22}==$/.test(key ?? "") || activeSockets.size >= 12) {
       client.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n"); return;
     }
-    const persona = new URLSearchParams(route.query).get("persona") === "maya" ? "maya" : "elo";
+    const persona = new URLSearchParams(route.query).get("persona") === "jinx" ? "jinx" : "elo";
     const upstream = connect(socketPorts[kind], loopback);
     activeSockets.add(client);
     const expires = setTimeout(() => client.destroy(), Math.max(1, session.until - now()));

@@ -181,7 +181,7 @@ class ToolTests(unittest.TestCase):
                                           request=request, clock=lambda: 1790829000)
         self.tools.set_weather_hud_callback(events.append)
         with patch.object(weather_agent, '_client', client), patch.object(weather_agent, '_identity', 'BuyerWeather/1 https://example.org/contact'):
-            for persona in ('elo', 'maya'):
+            for persona in ('elo', 'jinx'):
                 with elo_memory.persona_scope(persona):
                     self.assertIn('Temperatura prevista: 20°C', self.tools.get_weather_and_project())
             elo_config.save_config({'permissions': {'internet': False}})

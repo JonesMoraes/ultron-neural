@@ -289,17 +289,17 @@ export function createEnergyLandscape(scene:THREE.Scene) {
   const allTerrainObjects=[surface,lines,dust,glow,stars];
   allTerrainObjects.forEach(o=>{o.frustumCulled=false;o.visible=false;scene.add(o);});
 
-  // ── Cosmic Wave Static PNG Backdrop (ULTRON & Maya) ──
+  // ── Cosmic Wave Static PNG Backdrop (ULTRON & Jinx) ──
   let backdropMode: FaceBackdropMode = 'waves';
   let waveWeight = 1.0;
   let lastUpdateTime = -1;
   let eloTexReady = false;
-  let mayaTexReady = false;
+  let jinxTexReady = false;
   const fallbackTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat);
   fallbackTex.needsUpdate = true;
   let silhouetteTex: THREE.DataTexture | null = null;
   let eloTexture: THREE.Texture = fallbackTex;
-  let mayaTexture: THREE.Texture = fallbackTex;
+  let jinxTexture: THREE.Texture = fallbackTex;
 
   if (typeof window !== 'undefined') {
     const loader = new THREE.TextureLoader();
@@ -318,12 +318,12 @@ export function createEnergyLandscape(scene:THREE.Scene) {
       eloTexReady = true;
       blueNet.buildFromImage(tex.image as CanvasImageSource | undefined);
     }, undefined, () => { eloTexReady = false; });
-    loader.load('/maya-waves-bg.png', (tex) => {
+    loader.load('/jinx-waves-bg.png', (tex) => {
       configureTex(tex);
-      mayaTexture = tex;
-      mayaTexReady = true;
-      mayaNet.buildFromImage(tex.image as CanvasImageSource | undefined);
-    }, undefined, () => { mayaTexReady = false; });
+      jinxTexture = tex;
+      jinxTexReady = true;
+      jinxNet.buildFromImage(tex.image as CanvasImageSource | undefined);
+    }, undefined, () => { jinxTexReady = false; });
   }
 
   const waveGeometry = new THREE.PlaneGeometry(1, 1);
@@ -356,7 +356,7 @@ export function createEnergyLandscape(scene:THREE.Scene) {
     blending: THREE.AdditiveBlending,
   });
   const blueNet = createBlueFilamentNetwork(scene, waveMaterial.uniforms as unknown as BlueFilamentUniforms, WAVE_BG_Z, { targetPink: 0, includeMagenta: false });
-  const mayaNet = createBlueFilamentNetwork(scene, waveMaterial.uniforms as unknown as BlueFilamentUniforms, WAVE_BG_Z, { targetPink: 1, includeMagenta: true });
+  const jinxNet = createBlueFilamentNetwork(scene, waveMaterial.uniforms as unknown as BlueFilamentUniforms, WAVE_BG_Z, { targetPink: 1, includeMagenta: true });
   const waveMesh = new THREE.Mesh(waveGeometry, waveMaterial);
   waveMesh.name = 'landscape-waves-backdrop';
   waveMesh.position.z = WAVE_BG_Z;
@@ -419,7 +419,7 @@ export function createEnergyLandscape(scene:THREE.Scene) {
       mountainObjects.forEach(o => { o.visible = mountainVis > 0.005; });
       waveMesh.visible = waveActive;
       blueNet.updateVisibility(waveActive && !pink);
-      mayaNet.updateVisibility(waveActive && pink);
+      jinxNet.updateVisibility(waveActive && pink);
 
       if (vis <= 0.005) return;
 
@@ -444,8 +444,8 @@ export function createEnergyLandscape(scene:THREE.Scene) {
         waveMaterial.uniforms.uPlaneSize.value.set(planeW, planeH);
         waveMaterial.uniforms.uDpr.value = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
 
-        const texReady = pink ? mayaTexReady : eloTexReady;
-        waveMaterial.uniforms.uTex.value = pink ? mayaTexture : eloTexture;
+        const texReady = pink ? jinxTexReady : eloTexReady;
+        waveMaterial.uniforms.uTex.value = pink ? jinxTexture : eloTexture;
         waveMaterial.uniforms.uHasTex.value = texReady ? 1 : 0;
         waveMaterial.uniforms.uTime.value = motion > 0 ? time : 0;
         waveMaterial.uniforms.uVisibility.value = vis;
@@ -469,10 +469,10 @@ export function createEnergyLandscape(scene:THREE.Scene) {
       waveGeometry.dispose();
       waveMaterial.dispose();
       blueNet.dispose();
-      mayaNet.dispose();
+      jinxNet.dispose();
       if (silhouetteTex) silhouetteTex.dispose();
       if (eloTexture !== fallbackTex) eloTexture.dispose();
-      if (mayaTexture !== fallbackTex) mayaTexture.dispose();
+      if (jinxTexture !== fallbackTex) jinxTexture.dispose();
       fallbackTex.dispose();
     }
   };

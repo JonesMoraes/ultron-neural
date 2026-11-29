@@ -57,18 +57,18 @@ class TestWindowShortcutsAndFocus(unittest.TestCase):
 
     def test_computer_focus_window_brings_window_to_front_with_aura(self):
         fake_engine = MagicMock()
-        fake_engine.find_window.return_value = {"hwnd": 0x1A2B, "title": "Spotify Free"}
+        fake_engine.find_window.return_value = {"hwnd": 0x1A2B, "title": "VLC media player"}
         
         with patch.object(elo_tools, "_get_computer_engine", return_value=fake_engine):
-            res = elo_tools.computer_focus_window("Spotify")
+            res = elo_tools.computer_focus_window("VLC")
             fake_engine.focus_window.assert_called_once_with(0x1A2B, show_aura=True)
-            self.assertIn("Spotify Free", res)
+            self.assertIn("VLC media player", res)
 
     def test_system_prompt_has_strict_window_action_rules(self):
         prompt_elo = chatbot_gemini_text.load_system_prompt("elo")
-        prompt_maya = chatbot_gemini_text.load_system_prompt("maya")
+        prompt_jinx = chatbot_gemini_text.load_system_prompt("jinx")
         
-        for prompt in [prompt_elo, prompt_maya]:
+        for prompt in [prompt_elo, prompt_jinx]:
             self.assertIn("quadradinho", prompt.lower(), "Prompt deve instruir o termo 'quadradinho' para restaurar janela")
             self.assertIn("trazer para frente", prompt.lower(), "Prompt deve instruir ação de trazer janela para frente")
             self.assertIn("computer_focus_window", prompt, "Prompt deve referenciar computer_focus_window")

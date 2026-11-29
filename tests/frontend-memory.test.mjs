@@ -12,7 +12,7 @@ const fn = source.slice(start, end)
 
 function context(fetch) {
   const messages = [];
-  const ctx = vm.createContext({ activePersona: 'maya', fetch,
+  const ctx = vm.createContext({ activePersona: 'jinx', fetch,
     conversationLogEl: { innerHTML: 'historico-antigo' },
     appendMessage: (role, text) => messages.push({ role, text }),
   });
@@ -20,14 +20,14 @@ function context(fetch) {
   return { ctx, messages };
 }
 
-test('history request selects Maya and clears old messages on empty history', async () => {
+test('history request selects Jinx and clears old messages on empty history', async () => {
   let url;
   const { ctx } = context(async requested => {
     url = requested;
     return { ok: true, json: async () => ({ turns: [] }) };
   });
   await ctx.loadRecentMemory();
-  assert.equal(url, '/api/memory/recent?persona=maya');
+  assert.equal(url, '/api/memory/recent?persona=jinx');
   assert.equal(ctx.conversationLogEl.innerHTML, '');
 });
 
@@ -36,7 +36,7 @@ test('late response cannot overwrite the other persona conversation', async () =
   const { ctx, messages } = context(() => new Promise(r => { resolve = r; }));
   const pending = ctx.loadRecentMemory();
   ctx.activePersona = 'elo';
-  resolve({ ok: true, json: async () => ({ turns: [{ role: 'user', text: 'privado-maya' }] }) });
+  resolve({ ok: true, json: async () => ({ turns: [{ role: 'user', text: 'privado-jinx' }] }) });
   await pending;
   assert.deepEqual(messages, []);
 });

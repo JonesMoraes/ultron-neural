@@ -161,7 +161,7 @@ test('extended agent action cards render dedicated animations and streaming labe
     ['search_web', 'previsao SP', 'Pesquisando…', 'Web consultada'],
     ['search_image', 'Planeta Saturno', 'Buscando imagem…', 'Imagem projetada'],
     ['run_command', 'git status', 'Executando…', 'Comando executado'],
-    ['open_app', 'Spotify', 'Abrindo…', 'Programa aberto'],
+    ['open_app', 'Calculadora', 'Abrindo…', 'Programa aberto'],
     ['computer_action', 'Janela', 'Automatizando…', 'Tela acionada'],
     ['play_music', 'Lofi Chill', 'Sincronizando áudio…', 'Mídia acionada'],
   ];

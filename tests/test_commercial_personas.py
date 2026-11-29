@@ -30,37 +30,37 @@ class PersonaTests(unittest.TestCase):
         self.assertTrue((ROOT / 'personas.py').exists(), 'Adaptador de personas ainda não implementado')
         self.personas = importlib.import_module('personas')
 
-    def test_maya_voice_uses_saved_configuration(self):
+    def test_jinx_voice_uses_saved_configuration(self):
         import elo_config
-        elo_config.save_config({'maya_voice':'Aoede'})
-        self.assertEqual(self.personas.persona_voice('maya', 'Enceladus'), 'Aoede')
+        elo_config.save_config({'jinx_voice':'Aoede'})
+        self.assertEqual(self.personas.persona_voice('jinx', 'Enceladus'), 'Aoede')
 
-    def test_maya_prompt_uses_edited_soul(self):
+    def test_jinx_prompt_uses_edited_soul(self):
         import elo_config
-        elo_config.save_config({'maya_soul':'Sou a assistente personalizada deste comprador.'})
+        elo_config.save_config({'jinx_soul':'Sou a assistente personalizada deste comprador.'})
         self.assertIn('assistente personalizada', self.personas.persona_prompt())
 
     def test_switch_accepts_custom_name_only_after_explicit_request(self):
         import elo_config
-        elo_config.save_config({'maya_name':'Aurora'})
-        self.assertEqual(self.personas.requested_persona('Troque para Aurora'), 'maya')
+        elo_config.save_config({'jinx_name':'Aurora'})
+        self.assertEqual(self.personas.requested_persona('Troque para Aurora'), 'jinx')
         self.assertIsNone(self.personas.requested_persona('Não troque para Aurora'))
         self.assertIsNone(self.personas.requested_persona('Vi a Aurora ontem'))
 
     def test_persona_route_does_not_accept_arbitrary_files(self):
-        self.assertEqual(self.personas.persona_from_path('/?persona=maya'), 'maya')
+        self.assertEqual(self.personas.persona_from_path('/?persona=jinx'), 'jinx')
         self.assertEqual(self.personas.persona_from_path('/?persona=../../private'), 'elo')
 
-    def test_maya_system_prompt_enforces_soft_calm_jovial_voice_across_all_timbres(self):
+    def test_jinx_system_prompt_enforces_soft_calm_jovial_voice_across_all_timbres(self):
         import chatbot_gemini_text
         import elo_config
         import json
 
         voices = json.loads((ROOT / 'voices.json').read_text(encoding='utf-8'))
-        elo_config.save_config({'maya_soul': 'Texto livre personalizado pelo usuário.'})
+        elo_config.save_config({'jinx_soul': 'Texto livre personalizado pelo usuário.'})
         for sample_voice in ('Kore', 'Zephyr', 'Aoede', voices[-1]['id']):
-            elo_config.save_config({'maya_voice': sample_voice})
-            prompt = chatbot_gemini_text.load_system_prompt('maya')
+            elo_config.save_config({'jinx_voice': sample_voice})
+            prompt = chatbot_gemini_text.load_system_prompt('jinx')
             low = prompt.lower()
             self.assertIn('suave', low)
             self.assertIn('calma', low)
@@ -74,13 +74,13 @@ class PersonaTests(unittest.TestCase):
             self.assertIn('companheira', low)
             self.assertIn(sample_voice.lower(), low)
 
-        maya_soul_disk = (ROOT / 'MAYA_SOUL.md').read_text(encoding='utf-8').lower()
-        self.assertIn('suave', maya_soul_disk)
-        self.assertIn('jovial', maya_soul_disk)
-        self.assertIn('tranquila', maya_soul_disk)
-        self.assertIn('jovem', maya_soul_disk)
-        self.assertIn('carinhosa', maya_soul_disk)
-        self.assertIn('companheira', maya_soul_disk)
+        jinx_soul_disk = (ROOT / 'JINX_SOUL.md').read_text(encoding='utf-8').lower()
+        self.assertIn('suave', jinx_soul_disk)
+        self.assertIn('alegre', jinx_soul_disk)
+        self.assertIn('calma', jinx_soul_disk)
+        self.assertIn('jovem', jinx_soul_disk)
+        self.assertIn('acolhedora', jinx_soul_disk)
+        self.assertIn('companheira', jinx_soul_disk)
 
     def test_elo_system_prompt_and_soul_convey_natural_youthful_voice_keeping_defaults(self):
         import chatbot_gemini_text
@@ -88,15 +88,15 @@ class PersonaTests(unittest.TestCase):
 
         cfg = elo_config.get_config()
         self.assertEqual(cfg['voice'], 'Enceladus')
-        self.assertEqual(cfg['maya_voice'], 'Zephyr')
+        self.assertEqual(cfg['jinx_voice'], 'Zephyr')
 
         prompt = chatbot_gemini_text.load_system_prompt('elo').lower()
-        for word in ('brother', 'parceiro', 'amigo', 'leal', 'timbre natural', 'jovem', 'carismático'):
+        for word in ('brother', 'parceiro', 'amigo', 'leal', 'voz selecionada', 'jovem', 'carismático'):
             self.assertIn(word, prompt)
         self.assertNotIn('voz masculina potente', prompt)
 
         elo_soul_disk = (ROOT / 'ULTRON_SOUL.md').read_text(encoding='utf-8').lower()
-        for word in ('brother', 'parceiro', 'leal', 'timbre natural', 'jovem', 'carismático'):
+        for word in ('parceiro', 'leal', 'jovial', 'natural', 'companheiro'):
             self.assertIn(word, elo_soul_disk)
 
     def test_core_essence_sits_above_editable_soul_with_contagious_voice_no_repetition_and_on_demand_creator(self):
@@ -104,8 +104,8 @@ class PersonaTests(unittest.TestCase):
         import elo_config
 
         custom_marker = 'SOUL_PERSONALIZADO_PELO_COMPRADOR_XYZ'
-        for persona in ('elo', 'maya'):
-            field = 'maya_soul' if persona == 'maya' else 'soul'
+        for persona in ('elo', 'jinx'):
+            field = 'jinx_soul' if persona == 'jinx' else 'soul'
             elo_config.save_config({field: custom_marker})
             prompt = chatbot_gemini_text.load_system_prompt(persona)
             low = prompt.lower()

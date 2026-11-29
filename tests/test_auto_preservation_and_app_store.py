@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Testes de unidade para Trava de Auto-Preservação do Elo, Busca nas Lojas e Orientações do Spotify."""
+"""Testes de unidade para Trava de Auto-Preservação do Elo, Busca nas Lojas."""
 
 import unittest
 from unittest.mock import MagicMock, patch
@@ -22,9 +22,9 @@ from engine import SolComputerUse
 class TestAutoPreservationAndAppStore(unittest.TestCase):
     """Verifica a auto-preservação do Elo, busca na Google Play/Microsoft Store e trava de fechamento acidental."""
 
-    def test_close_application_blocks_elo_and_maya(self):
-        """Elo e Maya nunca podem ser encerrados via close_application."""
-        for target in ["Elo", "elo", "Elo Neural", "Maya", "maya", "Maya Neural", "Moreira Labs", "Sol 2.0"]:
+    def test_close_application_blocks_elo_and_jinx(self):
+        """Elo e Jinx nunca podem ser encerrados via close_application."""
+        for target in ["Elo", "elo", "Elo Neural", "Jinx", "jinx", "Jinx Neural", "Moreira Labs", "Sol 2.0"]:
             res = elo_tools.close_application(target)
             self.assertIn("Aviso de proteção", res)
             self.assertIn("ULTRON Neural não pode encerrar a si mesmo", res)

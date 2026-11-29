@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Laboratório de Luz & Distorção Vocal • Elo & Maya</title>
+  <title>Laboratório de Luz & Distorção Vocal • Elo & Jinx</title>
   <style>
     :root {
       --accent: #ffc64f;
@@ -17,7 +17,7 @@
       --text-soft: rgba(226, 232, 240, 0.74);
     }
 
-    html[data-persona="maya"] {
+    html[data-persona="jinx"] {
       --accent: #ff80c2;
       --accent-rgb: 255, 128, 194;
       --secondary: #c084fc;
@@ -144,7 +144,7 @@
       color: #ffefc4;
     }
 
-    .ctrl-btn.is-maya.is-active {
+    .ctrl-btn.is-jinx.is-active {
       background: rgba(255, 128, 194, 0.22);
       border-color: rgba(255, 128, 194, 0.68);
       color: #ffe3f2;
@@ -440,7 +440,7 @@
       <div class="controls-bar">
         <div class="ctrl-group" role="group" aria-label="Persona">
           <button class="ctrl-btn is-elo is-active" id="btn-elo" type="button">☀️ Elo</button>
-          <button class="ctrl-btn is-maya" id="btn-maya" type="button">🌸 Maya</button>
+          <button class="ctrl-btn is-jinx" id="btn-jinx" type="button">🌸 Jinx</button>
         </div>
 
         <div class="ctrl-group" role="group" aria-label="Modo de Fala">
@@ -597,7 +597,7 @@
 
       const assets = {
         elo: { bustImg: null, bgImg: null, particles: null, aspect: 1.25 },
-        maya: { bustImg: null, bgImg: null, particles: null, aspect: 1.25 },
+        jinx: { bustImg: null, bgImg: null, particles: null, aspect: 1.25 },
       };
 
       const PALETTES = {
@@ -607,7 +607,7 @@
           hot: [255, 248, 214],
           accent: [42, 238, 255],
         },
-        maya: {
+        jinx: {
           primary: [255, 122, 198],
           warm: [244, 52, 152],
           hot: [255, 236, 248],
@@ -646,7 +646,7 @@
           const g = pixels[i * 4 + 1];
           const a = pixels[i * 4 + 3];
           if (r < 42 || g < 10 || a < 128) continue;
-          const weight = who === 'maya'
+          const weight = who === 'jinx'
             ? Math.pow((r * 0.22 + g * 0.78) / 255, 2.2)
             : Math.pow((r + g) / 510, 1.65);
           total += weight;
@@ -680,7 +680,7 @@
           const softCoreMask = Math.min(1, 0.42 + (distVocal / 0.095) * 0.58);
 
           let cr, cg, cb;
-          if (who === 'maya') {
+          if (who === 'jinx') {
             cr = 255;
             cg = Math.round(45 + 155 * gNorm);
             cb = Math.round(145 + 100 * bNorm);
@@ -719,11 +719,11 @@
       }
 
       async function preloadAssets() {
-        const [eloBust, mayaBust, eloBg, mayaBg] = await Promise.all([
+        const [eloBust, jinxBust, eloBg, jinxBg] = await Promise.all([
           loadImage('public/elo-bust-reference.png'),
-          loadImage('public/maya-bust-reference.png'),
+          loadImage('public/jinx-bust-reference.png'),
           loadImage('public/elo-waves-bg.png'),
-          loadImage('public/maya-waves-bg.png'),
+          loadImage('public/jinx-waves-bg.png'),
         ]);
         if (eloBust) {
           assets.elo.bustImg = eloBust;
@@ -731,14 +731,14 @@
           assets.elo.particles = sampled.list;
           assets.elo.aspect = sampled.aspect;
         }
-        if (mayaBust) {
-          assets.maya.bustImg = mayaBust;
-          const sampled = sampleBustParticles(mayaBust, 'maya', 5400);
-          assets.maya.particles = sampled.list;
-          assets.maya.aspect = sampled.aspect;
+        if (jinxBust) {
+          assets.jinx.bustImg = jinxBust;
+          const sampled = sampleBustParticles(jinxBust, 'jinx', 5400);
+          assets.jinx.particles = sampled.list;
+          assets.jinx.aspect = sampled.aspect;
         }
         assets.elo.bgImg = eloBg;
-        assets.maya.bgImg = mayaBg;
+        assets.jinx.bgImg = jinxBg;
       }
 
       const audioState = {
@@ -851,7 +851,7 @@
         const treble = Math.min(1.35, audioState.treble * intensity);
 
         ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = persona === 'maya' ? '#08040b' : '#03050a';
+        ctx.fillStyle = persona === 'jinx' ? '#08040b' : '#03050a';
         ctx.fillRect(0, 0, w, h);
 
         // ── 1. FUNDO CÓSMICO COM ZOOM PULSANTE TECNOLÓGICO (que o Dani curtiu!) ──
@@ -1154,7 +1154,7 @@
       const focusTabsEl = document.getElementById('focus-tabs');
       const statusTextEl = document.getElementById('speech-status-text');
       const btnElo = document.getElementById('btn-elo');
-      const btnMaya = document.getElementById('btn-maya');
+      const btnJinx = document.getElementById('btn-jinx');
       const btnSim = document.getElementById('btn-sim-talk');
       const btnSilence = document.getElementById('btn-silence');
       const btnMic = document.getElementById('btn-mic');
@@ -1196,7 +1196,7 @@
         persona = next;
         document.documentElement.dataset.persona = next;
         btnElo.classList.toggle('is-active', next === 'elo');
-        btnMaya.classList.toggle('is-active', next === 'maya');
+        btnJinx.classList.toggle('is-active', next === 'jinx');
       }
 
       function stopMic() {
@@ -1230,7 +1230,7 @@
       }
 
       btnElo.addEventListener('click', () => setPersona('elo'));
-      btnMaya.addEventListener('click', () => setPersona('maya'));
+      btnJinx.addEventListener('click', () => setPersona('jinx'));
       btnSim.addEventListener('click', () => setSpeechMode('sim'));
       btnSilence.addEventListener('click', () => setSpeechMode('silence'));
 

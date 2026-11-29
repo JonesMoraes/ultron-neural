@@ -231,9 +231,9 @@ class AppLauncherAndFilesystemTests(unittest.TestCase):
         self.assertEqual(launched_items, ["Adobe Photoshop 2026.lnk"])
 
     def test_open_application_falls_through_when_store_shell_app_is_not_installed(self):
-        fake_spotify_exe = self.home / "AppData" / "Roaming" / "Spotify" / "Spotify.exe"
-        fake_spotify_exe.parent.mkdir(parents=True)
-        fake_spotify_exe.write_bytes(b"MZ")
+        fake_demoplayer_exe = self.home / "AppData" / "Roaming" / "DemoPlayer" / "DemoPlayer.exe"
+        fake_demoplayer_exe.parent.mkdir(parents=True)
+        fake_demoplayer_exe.write_bytes(b"MZ")
 
         launched_cmds = []
 
@@ -242,10 +242,10 @@ class AppLauncherAndFilesystemTests(unittest.TestCase):
             return True, "ok"
 
         known = {
-            "spotify": [
-                r"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
-                "spotify:",
-                str(fake_spotify_exe),
+            "demoplayer": [
+                r"shell:AppsFolder\Demo.Player_abcd!DemoPlayer",
+                "demoplayer:",
+                str(fake_demoplayer_exe),
             ]
         }
 
@@ -256,11 +256,11 @@ class AppLauncherAndFilesystemTests(unittest.TestCase):
              patch.object(self.tools, "_is_windows_protocol_registered", return_value=False), \
              patch.object(self.tools, "WINDOWS_KNOWN_APPS", known), \
              patch.object(self.tools, "launch_on_user_desktop", side_effect=fake_launch_cmd):
-            res = self.tools.open_application("Spotify")
+            res = self.tools.open_application("DemoPlayer")
 
         self.assertTrue(res.startswith("Sucesso:"), res)
         self.assertEqual(len(launched_cmds), 1)
-        self.assertIn("Spotify.exe", launched_cmds[0])
+        self.assertIn("DemoPlayer.exe", launched_cmds[0])
         self.assertNotIn("shell:AppsFolder", launched_cmds[0])
 
     def test_launch_file_on_windows_preserves_lnk_arguments(self):

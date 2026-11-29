@@ -243,9 +243,9 @@ class PanelAutofillAndEffectsTests(unittest.TestCase):
 
         res = elo_tools.record_diary_entry(
             title="Playlist Favorita: Pop Internacional",
-            content="Dani gosta de ouvir a playlist pop no Spotify.",
+            content="Dani gosta de ouvir a playlist pop.",
             category="preferencia",
-            tags="música, pop, spotify",
+            tags="música, pop",
         )
         self.assertIn("Playlist Favorita", res)
         self.assertTrue(len(hud_dispatches) > 0)

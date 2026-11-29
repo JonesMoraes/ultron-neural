@@ -18,16 +18,16 @@ async def main():
     async with serve(ws_server._handler, '127.0.0.1', 0) as server:
         port = server.sockets[0].getsockname()[1]
         base = f'ws://127.0.0.1:{port}/?persona='
-        async with connect(base+'elo') as elo, connect(base+'maya') as maya:
-            await elo.recv(); await maya.recv()  # initial hardware state
-            with elo_memory.persona_scope('maya'):
-                ws_server.send_event({'type':'diary_hud','entry':{'title':'maya-private'}})
+        async with connect(base+'elo') as elo, connect(base+'jinx') as jinx:
+            await elo.recv(); await jinx.recv()  # initial hardware state
+            with elo_memory.persona_scope('jinx'):
+                ws_server.send_event({'type':'diary_hud','entry':{'title':'jinx-private'}})
             with elo_memory.persona_scope('elo'):
                 ws_server.send_event({'type':'diary_updated'})
             assert json.loads(await asyncio.wait_for(elo.recv(), 2)) == {'type':'diary_updated','persona':'elo'}
-            result = json.loads(await asyncio.wait_for(maya.recv(), 2))
-            assert result['entry']['title'] == 'maya-private' and result['persona'] == 'maya'
-            for client in (elo, maya):
+            result = json.loads(await asyncio.wait_for(jinx.recv(), 2))
+            assert result['entry']['title'] == 'jinx-private' and result['persona'] == 'jinx'
+            for client in (elo, jinx):
                 try:
                     await asyncio.wait_for(client.recv(), .1)
                 except TimeoutError:

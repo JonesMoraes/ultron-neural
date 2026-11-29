@@ -113,7 +113,7 @@ export function evaluateChestGatherParticle(
   cy: number,
   cz: number,
   activityBoost: number,
-  isMaya: boolean,
+  isJinx: boolean,
   reducedMotion: boolean,
   elapsedSeconds = 0
 ): ChestParticleSample {
@@ -144,9 +144,9 @@ export function evaluateChestGatherParticle(
   const twinkle = reducedMotion ? 0.85 : 0.72 + 0.28 * Math.sin(elapsedSeconds * (2.6 + seedA * 2.4) + idx);
   const alpha = fadeIn * fadeOut * twinkle * (0.68 + 0.32 * boost);
 
-  const r = isMaya ? 0.96 : 0.98;
-  const g = isMaya ? 0.16 + 0.22 * boost : 0.66 + 0.18 * boost;
-  const b = isMaya ? 0.62 + 0.20 * boost : 0.08 + 0.10 * boost;
+  const r = isJinx ? 0.96 : 0.98;
+  const g = isJinx ? 0.16 + 0.22 * boost : 0.66 + 0.18 * boost;
+  const b = isJinx ? 0.62 + 0.20 * boost : 0.08 + 0.10 * boost;
 
   return {
     x: cx + dx,
@@ -169,7 +169,7 @@ export function writeChestGatheringParticles(
   elapsedSeconds: number,
   masterAlpha: number,
   activityBoost: number,
-  isMaya: boolean,
+  isJinx: boolean,
   reducedMotion: boolean
 ): void {
   const safeCount = Math.min(count, Math.floor(positions.length / 3), Math.floor(colors.length / 3));
@@ -185,7 +185,7 @@ export function writeChestGatheringParticles(
     const u = rawU < 0 ? rawU + 1 : rawU;
 
     const sample = evaluateChestGatherParticle(
-      i, u, cx, cy, cz, boost, isMaya, reducedMotion, elapsedSeconds
+      i, u, cx, cy, cz, boost, isJinx, reducedMotion, elapsedSeconds
     );
     const j = i * 3;
     positions[j] = sample.x;
@@ -200,7 +200,7 @@ export function writeChestGatheringParticles(
 }
 
 /**
- * Gera raios de luz radiantes ao redor do peito e silhueta (Dourado brilhante no ULTRON, Rosa luminoso na Maya).
+ * Gera raios de luz radiantes ao redor do peito e silhueta (Dourado brilhante no ULTRON, Rosa luminoso na Jinx).
  */
 export function writeChestLightRays(
   positions: Float32Array,
@@ -211,7 +211,7 @@ export function writeChestLightRays(
   cz: number,
   elapsedSeconds: number,
   activityAlpha: number,
-  isMaya: boolean,
+  isJinx: boolean,
   reducedMotion: boolean
 ): void {
   const safeRays = Math.min(rayCount, Math.floor(positions.length / 6), Math.floor(colors.length / 6));
@@ -247,12 +247,12 @@ export function writeChestLightRays(
     const outerIntensity = alpha * 0.08 * shimmer;
 
     // Cor interna quente (dourado solar / rosa luminoso) suavizando nas pontas
-    const r0 = isMaya ? 1.0 : 1.0;
-    const g0 = isMaya ? 0.36 : 0.84;
-    const b0 = isMaya ? 0.78 : 0.28;
-    const r1 = isMaya ? 0.96 : 0.98;
-    const g1 = isMaya ? 0.14 : 0.60;
-    const b1 = isMaya ? 0.58 : 0.05;
+    const r0 = isJinx ? 1.0 : 1.0;
+    const g0 = isJinx ? 0.36 : 0.84;
+    const b0 = isJinx ? 0.78 : 0.28;
+    const r1 = isJinx ? 0.96 : 0.98;
+    const g1 = isJinx ? 0.14 : 0.60;
+    const b1 = isJinx ? 0.58 : 0.05;
 
     colors[j] = r0 * innerIntensity;
     colors[j + 1] = g0 * innerIntensity;
@@ -291,15 +291,15 @@ export function computeHaloWeight(
   colorG: number,
   edgeLeft: Float32Array,
   edgeRight: Float32Array,
-  isMaya = false
+  isJinx = false
 ): number {
   const row = Math.max(0, Math.min(107, Math.floor((y + 27) * 2)));
   const left = edgeLeft[row];
   const right = edgeRight[row];
 
   // Pink's green channel is low even on bright structural strands. Preserve
-  // everything inside Maya's silhouette, including her hair above y=17.
-  if (isMaya) {
+  // everything inside Jinx's silhouette, including her hair above y=17.
+  if (isJinx) {
     if (!Number.isFinite(left) || !Number.isFinite(right) || left > right) return 0;
     const outside = Math.max(left - x, x - right, 0);
     return outside > .05 ? Math.min(1, .4 + outside * .3) : 0;

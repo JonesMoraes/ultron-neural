@@ -52,7 +52,7 @@ test('gathering particle count stays subtle and particles travel monotonically i
   }
 });
 
-test('writeGatheringParticles fills buffers safely and matches Elo gold and Maya rose palettes', () => {
+test('writeGatheringParticles fills buffers safely and matches Elo gold and Jinx rose palettes', () => {
   const mod = loadGatheringModule();
   const count = mod.GATHERING_PARTICLE_COUNT;
   const pos = new Float32Array(count * 3);
@@ -74,5 +74,5 @@ test('writeGatheringParticles fills buffers safely and matches Elo gold and Maya
     mG += col[i * 3 + 1];
     mB += col[i * 3 + 2];
   }
-  assert.ok(mR > mB && mB > mG, 'Maya gathering particles should use rose/magenta balance');
+  assert.ok(mR > mB && mB > mG, 'Jinx gathering particles should use rose/magenta balance');
 });

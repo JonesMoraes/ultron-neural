@@ -146,7 +146,7 @@ test('buildChatApiPayload and interpretChatApiResponse handle Option 1 Live rout
 
   const staleWsPayload = buildChatApiPayload({
     message: 'oi',
-    persona: 'maya',
+    persona: 'jinx',
     attachment: null,
     liveActive: true,
     liveWsReadyState: 3,
@@ -207,7 +207,7 @@ test('sendChatMessage in main.ts avoids duplicate text reply during active Live 
     attachFileInputEl,
     chatAttachmentPreviewEl,
     activePersona: 'elo',
-    personaName: (p) => (p === 'maya' ? 'Maya' : 'Elo'),
+    personaName: (p) => (p === 'jinx' ? 'Jinx' : 'Elo'),
     liveActive: true,
     liveWs: { readyState: 1 },
     holoWorkspace: { command: () => false },

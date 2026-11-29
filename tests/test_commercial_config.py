@@ -58,15 +58,15 @@ class ConfigTests(unittest.TestCase):
         env = self.config._read_env_local()
         self.assertEqual(env['ELO_GEMINI_MODEL'], 'gemini-3.8-live')
         self.assertEqual(env['ELO_LIVE_VOICE'], 'Enceladus')
-        self.assertEqual(self.config.get_config()['maya_voice'], 'Zephyr')
+        self.assertEqual(self.config.get_config()['jinx_voice'], 'Zephyr')
 
     def test_explicit_live_model_and_voice_choices_survive_reload(self):
         self.config.save_config({'live_model': 'gemini-3.8-live-extended-thinking',
-                                 'voice': 'Puck', 'maya_voice': 'Aoede'})
+                                 'voice': 'Puck', 'jinx_voice': 'Aoede'})
         self.assertEqual(self.config._read_env_local()['ELO_GEMINI_MODEL'],
                          'gemini-3.8-live')
         self.assertEqual(self.config._read_env_local()['ELO_LIVE_VOICE'], 'Puck')
-        self.assertEqual(self.config.get_config()['maya_voice'], 'Aoede')
+        self.assertEqual(self.config.get_config()['jinx_voice'], 'Aoede')
 
     def test_legacy_31_live_model_is_migrated_to_38(self):
         raw_cfg = {'app_settings': {'live_model': 'gemini-3.1-flash-live-preview'}}
@@ -138,12 +138,12 @@ class ConfigTests(unittest.TestCase):
         self.config.save_config({'weather_user_agent': ''})
         self.assertEqual(self.config.get_config()['weather_user_agent'], '')
 
-    def test_maya_has_separate_editable_name_voice_and_soul(self):
-        self.config.save_config({'maya_name':'Luna', 'maya_voice':'Kore', 'maya_soul':'Sou Luna.'})
+    def test_jinx_has_separate_editable_name_voice_and_soul(self):
+        self.config.save_config({'jinx_name':'Luna', 'jinx_voice':'Kore', 'jinx_soul':'Sou Luna.'})
         self.config.save_config({'soul':'Sou Aurora.'})
         cfg = self.config.get_config()
-        self.assertEqual(cfg['maya_name'], 'Luna')
-        self.assertEqual(cfg['maya_soul'], 'Sou Luna.')
+        self.assertEqual(cfg['jinx_name'], 'Luna')
+        self.assertEqual(cfg['jinx_soul'], 'Sou Luna.')
         self.assertEqual(cfg['soul'], 'Sou Aurora.')
 
     def test_config_does_not_read_or_modify_unrelated_bionic_profile(self):

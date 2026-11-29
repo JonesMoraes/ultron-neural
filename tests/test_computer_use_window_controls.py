@@ -32,7 +32,7 @@ class TestComputerUseWindowControls(unittest.TestCase):
         self.assertEqual(self.engine._clean_window_query("a pasta de downloads"), "downloads")
         self.assertEqual(self.engine._clean_window_query("o aplicativo Bloco de Notas"), "bloco de notas")
         self.assertEqual(self.engine._clean_window_query("a janela do Chrome"), "chrome")
-        self.assertEqual(self.engine._clean_window_query("o programa Spotify"), "spotify")
+        self.assertEqual(self.engine._clean_window_query("o programa VLC"), "vlc")
 
     def test_find_window_with_folder_prefix(self):
         """find_window deve encontrar uma pasta aberta no Windows Explorer mesmo com prefixo 'pasta'."""

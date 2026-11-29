@@ -30,22 +30,22 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 | `web_gemini_server.py` | Ponto de entrada principal da aplicação (`ultron.spec` / `INICIAR-ELO.cmd`). Inicializa o backend, logging de falhas (`faulthandler`) e a janela dedicada da interface. |
 | `elo_desktop_app.py` | Orquestrador desktop que gerencia os servidores locais, abre a janela dedicada do Chrome/Edge/Chromium em modo `--app` e encerra processos filhos ao fechar. |
 | `ws_server.py` | Coração da comunicação: servidor HTTP/REST (`13000` / `8765`), proxy WebSocket do Gemini Live (`18765` / `8766`) e barramento WebSocket de eventos holográficos (`18766` / `8767`). Conecta os callbacks de HUD de `elo_tools.py` para enviar eventos JSON em tempo real ao frontend. |
-| `elo_tools.py` | Registro central de mais de 85 ferramentas (`TOOL_REGISTRY` e `get_all_tools()`) que o Elo e a Maya podem chamar durante a conversa por voz ou texto (incluindo `computer_move_window`, previsão meteorológica multi-dias, Mapa Planetário 3D + Satélite e `open_chrome_chatgpt_extension`). |
+| `elo_tools.py` | Registro central de mais de 85 ferramentas (`TOOL_REGISTRY` e `get_all_tools()`) que o Elo e a Jinx podem chamar durante a conversa por voz ou texto (incluindo `computer_move_window`, previsão meteorológica multi-dias, Mapa Planetário 3D + Satélite e `open_chrome_chatgpt_extension`). |
 | `tool_policy.py` | Camada de autorização e segurança por categoria de permissão (`files`, `internet`, `browser`, `computer`, `terminal`, `media`) e validação de pastas permitidas (`allowed_paths`). |
 | `elo_config.py` | Leitura/gravação atômica de `config.json`, migração automática de modelos, validação de localização, teste real de chave e cota (`test_api_key`) e classificação amigável de erros da API (`classify_provider_error`). |
-| `elo_agenda.py` & `elo_google_bridge.py` | Agenda Interna compartilhada entre Elo & Maya + ponte OAuth 2.0 Loopback com PKCE para Google Calendar. |
+| `elo_agenda.py` & `elo_google_bridge.py` | Agenda Interna compartilhada entre Elo & Jinx + ponte OAuth 2.0 Loopback com PKCE para Google Calendar. |
 | `elo_doctor.py` & `elo_manual.py` | Sistema de autodiagnóstico (Elo Doctor) e índice interativo do Manual do Usuário. |
 | `elo_quota_sentinel.py` & `elo_subagent_engine.py` | Sentinela inteligente de cotas/chaves Gemini e motor de orquestração de subagentes (`specs/`). |
 | `elo_preference_cards.py` & `elo_process_watchdog.py` | Cartões de preferências do usuário e watchdog de processos em segundo plano. |
-| `elo_music.py` & `elo_spotify_cli.py` | Motor musical local (`AC DC - Highway to Hell.mp3`, indexação de pastas) e integração com Spotify Desktop / controle universal de mídia do Windows. |
-| `elo_memory.py` | Memória persistente separada por persona (`elo` / `maya`), recuperação de contexto e auto-compactação com Gemini. |
+| `elo_music.py` | Motor musical local (`AC DC - Highway to Hell.mp3`, indexação de pastas) e controle universal de mídia do Windows. |
+| `elo_memory.py` | Memória persistente separada por persona (`elo` / `jinx`), recuperação de contexto e auto-compactação com Gemini. |
 | `elo_diary.py` | Gerenciamento do Diário Pessoal em Markdown por persona (criação, listagem e busca de notas). |
 | `elo_conatus.py` | Motor de estado vital, humor e energia (Conatus) do agente. |
 | `holographic.py` | Controle do espaço de trabalho holográfico e projeções de partículas 3D (`projection_catalog.json`). |
 | `met_weather.py` & `weather_agent.py` | Integração meteorológica multi-dias (hoje, amanhã, fim de semana, próximos 7 dias e probabilidade horária de chuva) combinando MET Norway, Open-Meteo e Google Weather Grounding. |
 | `espn_scores.py` | Busca de placares e jogos esportivos em tempo real na API da ESPN. |
 | `mcp_runtime.py` | Cliente Model Context Protocol para listar e invocar ferramentas de servidores MCP externos configurados pelo usuário. |
-| `personas.py` | Definição das personas (`elo` e `maya`), vozes padrão e roteamento por caminho/comando. |
+| `personas.py` | Definição das personas (`elo` e `jinx`), vozes padrão e roteamento por caminho/comando. |
 | `secret_store.py` | Cofre criptografado nativo (Windows DPAPI / Linux & macOS Keyring). |
 | `commercial_paths.py` | Resolve o diretório de dados do usuário (`%LOCALAPPDATA%\EloCommercial` ou `ELO_DATA_DIR`). |
 | `tools/computer-use/` | Motor nativo de visão e automação desktop no Windows (`SendInput`, UI Automation, `SetWindowPos`, captura DWM). |
@@ -58,8 +58,8 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 |---|---|
 | `frontend/index.html` | Estrutura DOM principal: canvas 3D (`#orb-canvas`), containers dos HUDs holográficos, gaveta do diário, painel de chat e modal completo de configurações (`#settings-modal`). |
 | `frontend/src/main.ts` | Orquestrador do frontend: conexão WebSocket com as portas `8766` (Live Audio PCM 16kHz/24kHz) e `8767` (Eventos HUD), captura de microfone/câmera/tela, renderização de todos os HUDs holográficos (Pesquisa, Clima, Esportes, Música, Buscador de Pastas, Lousa, Documentos, Imagens, Conatus, Guardião, Relógio, Diário) e limpeza de recursos (`teardownEloClient`). |
-| `frontend/src/orb.ts` | Motor 3D Three.js/WebGL: partículas do orbe, reação espectral ao áudio, transições de cor Elo/Maya, morfagem para busto 3D e sistema solar. |
-| `frontend/src/settings.ts` | Lógica do Painel de Controle: abas Geral & Chave, Vozes (Elo & Maya), Localização & Clima, SOUL do Agente e Conexões MCP (cartões visuais, repositório oficial e editor JSON). |
+| `frontend/src/orb.ts` | Motor 3D Three.js/WebGL: partículas do orbe, reação espectral ao áudio, transições de cor Elo/Jinx, morfagem para busto 3D e sistema solar. |
+| `frontend/src/settings.ts` | Lógica do Painel de Controle: abas Geral & Chave, Vozes (Elo & Jinx), Localização & Clima, SOUL do Agente e Conexões MCP (cartões visuais, repositório oficial e editor JSON). |
 | `frontend/src/style.css` | Estilos gerais da interface e de todos os cartões e HUDs holográficos. |
 | `frontend/src/settings.css` | Estilos do Painel de Controle, botões e cartões MCP. |
 
@@ -115,8 +115,8 @@ No modo desktop padrão (`elo_desktop_app.py` / `ws_server.py`):
      cd ..
      ```
 
-### Receita C: Como Alterar a Personalidade Padrão do Elo ou da Maya
-- Edite [`ELO_SOUL.md`](./ELO_SOUL.md) (para o Elo) ou [`MAYA_SOUL.md`](./MAYA_SOUL.md) (para a Maya).
+### Receita C: Como Alterar a Personalidade Padrão do Elo ou da Jinx
+- Edite [`ELO_SOUL.md`](./ELO_SOUL.md) (para o Elo) ou [`JINX_SOUL.md`](./JINX_SOUL.md) (para a Jinx).
 - Se o usuário já tiver um perfil salvo em `%LOCALAPPDATA%\EloCommercial\ELO_SOUL.md`, ele também pode clicar em **Restaurar Padrão** na aba **SOUL do Agente** do Painel de Controle para carregar o novo arquivo padrão do código-fonte.
 
 ---
@@ -132,7 +132,7 @@ npm run build
 cd ..
 
 # 2. Rode todos os testes unitários e de integração do Backend Python:
-# Inclui testes de chaveamento de personas (test_live_persona_switch.py), telemetria de hardware HUD (test_hardware_telemetry_hud.py) e roteamento de música/Spotify (test_music_player_disambiguation.py):
+# Inclui testes de chaveamento de personas (test_live_persona_switch.py), telemetria de hardware HUD (test_hardware_telemetry_hud.py) e roteamento de música local (test_music_player_disambiguation.py):
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
 
 # 3. Rode todos os testes de segurança e interface do Frontend:

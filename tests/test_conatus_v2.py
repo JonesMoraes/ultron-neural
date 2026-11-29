@@ -42,7 +42,7 @@ class ConatusV2Tests(unittest.TestCase):
                 "get_pc_hardware_telemetry",
                 "generate_image",
                 "schedule_agenda_reminder",
-                "play_spotify",
+                "play_music",
             ):
                 res = self.conatus.record_task_outcome(tool_name, True, f"Concluído {tool_name}")
                 seen_emotions.add(res["emotion"])
@@ -134,7 +134,7 @@ class ConatusV2Tests(unittest.TestCase):
         # 3. Rota GET /api/conatus isolada por persona (somente leitura)
         with self.memory.persona_scope("elo"):
             self.conatus.set_emotion("alegria", score=91)
-        with self.memory.persona_scope("maya"):
+        with self.memory.persona_scope("jinx"):
             self.conatus.set_emotion("tristeza", score=33)
 
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ws_server._APIOnlyHandler)
@@ -149,7 +149,7 @@ class ConatusV2Tests(unittest.TestCase):
                 return json.loads(resp.read().decode("utf-8"))
 
         elo_data = _get_json("/api/conatus?persona=elo")
-        maya_data = _get_json("/api/conatus?persona=maya")
+        jinx_data = _get_json("/api/conatus?persona=jinx")
 
         self.assertEqual(elo_data["score"], 91)
         self.assertEqual(elo_data["emotion"], "alegria")
@@ -157,9 +157,9 @@ class ConatusV2Tests(unittest.TestCase):
         self.assertEqual(len(elo_data["palette"]), 29)
         self.assertIsInstance(elo_data.get("history"), list)
 
-        self.assertEqual(maya_data["score"], 33)
-        self.assertEqual(maya_data["emotion"], "tristeza")
-        self.assertEqual(maya_data["mood_tier"], "baixo")
+        self.assertEqual(jinx_data["score"], 33)
+        self.assertEqual(jinx_data["emotion"], "tristeza")
+        self.assertEqual(jinx_data["mood_tier"], "baixo")
 
 
 if __name__ == "__main__":

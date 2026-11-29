@@ -45,7 +45,7 @@ class TestWindowMoveAndDragPrecision(unittest.TestCase):
             patch.object(cu_engine.user32, "IsIconic", return_value=0),
             patch.object(cu_engine.user32, "GetWindowRect", side_effect=fake_get_rect),
             patch.object(cu_engine.user32, "SetWindowPos", side_effect=fake_set_pos),
-            patch.object(eng, "_get_window_title", return_value="Spotify Free"),
+            patch.object(eng, "_get_window_title", return_value="VLC media player"),
         ):
             res = eng.move_window(12345, position="center", smooth=False)
 

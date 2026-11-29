@@ -58,7 +58,7 @@ ALIASES = {
     'selecao brasileira': 'brazil', 'brasil': 'brazil', 'alemanha': 'germany',
     'espanha': 'spain', 'franca': 'france', 'inglaterra': 'england',
 }
-STOP = set('''elo maya por favor me mostra mostre mostrar traga traz veja ver consulta consulte
+STOP = set('''elo jinx por favor me mostra mostre mostrar traga traz veja ver consulta consulte
 pesquisa pesquise busca busque procurar procura quero queria saber diga diz fala fale informa
 informe conta conte qual quais como esta estao ta tao o a os as um uma de do da dos das
 no na nos nas em e entre com contra versus vs x sobre para pra agora ao vivo hoje ontem amanha

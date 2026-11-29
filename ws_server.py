@@ -14,7 +14,6 @@ Usage inside Python:
 """
 
 import asyncio
-import contextlib
 import errno
 import functools
 import http.server
@@ -176,11 +175,9 @@ async def _handler(ws: WebSocketServerProtocol) -> None:
         _ever_connected = True
         _client_closed_beacon_at = 0.0
         _last_client_disconnect_at = 0.0
-    spotify_task = None
     try:
         # Send current state immediately so the UI is in sync on connect
         await ws.send(json.dumps({"state": _current_state, "muted": _muted}))
-        spotify_task = asyncio.create_task(_send_spotify_hud_snapshot(ws))
         # Keep connection alive; we don't expect messages from the browser
         await ws.wait_closed()
     finally:
@@ -189,22 +186,6 @@ async def _handler(ws: WebSocketServerProtocol) -> None:
             _client_personas.pop(ws, None)
             if not _clients and _live_clients_count <= 0:
                 _last_client_disconnect_at = time.monotonic()
-        if spotify_task:
-            spotify_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await spotify_task
-
-
-async def _send_spotify_hud_snapshot(ws: WebSocketServerProtocol) -> None:
-    try:
-        spotify = await asyncio.to_thread(_read_spotify_hud_state)
-        if spotify:
-            event = await asyncio.to_thread(_spotify_hud_event, spotify)
-            await ws.send(json.dumps(event))
-    except Exception as exc:
-        logger.debug("[spotify HUD] Não foi possível enviar o estado inicial: %s", exc)
-
-
 async def _broadcast(state: str, muted: bool) -> None:
     if not _clients:
         return
@@ -260,7 +241,7 @@ def _get_cached_persona_tools(persona: str) -> list[Any]:
             import elo_memory
             tools = [elo_memory.bind_persona(tool, persona) for tool in elo_tools.get_all_tools()]
             def activate_persona(persona: str = "") -> str:
-                """Alterna somente mediante pedido explícito do usuário: elo ou maya."""
+                """Alterna somente mediante pedido explícito do usuário: ultron ou jinx."""
                 return set_active_persona(persona)
             tools.append(activate_persona)
             _cached_persona_tools[persona] = tools
@@ -334,7 +315,7 @@ class _ActiveLiveSession:
     ) -> None:
         self.session = session
         self.loop = loop
-        self.persona = 'maya' if persona == 'maya' else 'elo'
+        self.persona = 'jinx' if persona == 'jinx' else 'elo'
         self.send_lock = send_lock
 
     def inject_turns_threadsafe(self, turns: list[Any], turn_complete: bool = False) -> bool:
@@ -559,7 +540,7 @@ def _notify_active_live_provider_error(summary: str) -> int:
 
 
 def has_active_live_session(persona: str | None = None) -> bool:
-    target = ('maya' if persona == 'maya' else 'elo') if persona is not None else None
+    target = ('jinx' if persona == 'jinx' else 'elo') if persona is not None else None
     with _active_live_sessions_lock:
         for b in _active_live_sessions:
             if b.loop.is_closed():
@@ -575,7 +556,7 @@ def broadcast_live_turns_threadsafe(
     turn_complete: bool = False,
     persona: str | None = None,
 ) -> int:
-    target = ('maya' if persona == 'maya' else 'elo') if persona is not None else None
+    target = ('jinx' if persona == 'jinx' else 'elo') if persona is not None else None
     with _active_live_sessions_lock:
         bridges = [
             b for b in _active_live_sessions
@@ -656,7 +637,7 @@ _LIVE_ASR_VOCABULARY = ["ULTRON", "JINX", "Conatus", "MCP", "Google AI Studio"]
 _LIVE_ASR_CORE_NAMES = ["ULTRON", "JINX"]
 
 _HALLUCINATED_VOCAB_PREFIX_RE = re.compile(
-    r"^\s*(?:(?:ultron\s+jinx|elo\s+maya)"
+    r"^\s*(?:(?:ultron\s+jinx|elo\s+jinx)"
     r"(?:\s+conatus\s+mcp\s+google\s+ai\s+studio)?[\s,.:;!?-]+)+",
     re.IGNORECASE,
 )
@@ -767,26 +748,25 @@ def normalize_live_user_transcription(text: str) -> str:
         flags=re.IGNORECASE,
     )
 
-    # 7. 'Maia' -> 'JINX' em vocativos e troca de persona (preserva 'civilização maia', 'Tim Maia', 'império maia')
     fixed = re.sub(
-        rf"^\s*maia(?=\s*[,!?:]|\s+(?:{_ELO_COMMAND_VERBS}))",
+        rf"^\s*jinks(?=\s*[,!?:]|\s+(?:{_ELO_COMMAND_VERBS}))",
         "JINX",
         fixed,
         flags=re.IGNORECASE,
     )
     fixed = re.sub(
-        rf"\b({_GREETING_VOCATIVES})(\s*,?\s+)maia\b",
+        rf"\b({_GREETING_VOCATIVES})(\s*,?\s+)jinks\b",
         r"\1\2JINX",
         fixed,
         flags=re.IGNORECASE,
     )
     fixed = re.sub(
-        r"\b(chama|cad[êe]|passa\s+pr[oa]|troca\s+pr[oa]|fala\s+com|falar\s+com|conversar\s+com|volta\s+pr[oa])(\s+a\s+)maia\b",
+        r"\b(chama|cad[êe]|passa\s+pr[oa]|troca\s+pr[oa]|fala\s+com|falar\s+com|conversar\s+com|volta\s+pr[oa])(\s+a\s+)jinks\b",
         r"\1\2JINX",
         fixed,
         flags=re.IGNORECASE,
     )
-    fixed = re.sub(r"(,\s*)maia(\s*[?!.]+\s*)$", r"\1JINX\2", fixed, flags=re.IGNORECASE)
+    fixed = re.sub(r"(,\s*)jinks(\s*[?!.]+\s*)$", r"\1JINX\2", fixed, flags=re.IGNORECASE)
 
     # 8. Correção de troca/chamada para o ULTRON (funciona em QUALQUER persona ativa)
     # Ex: 'chama o ela', 'volta pro ela', 'fala com o ela' -> 'ULTRON'
@@ -837,19 +817,6 @@ def normalize_live_user_transcription(text: str) -> str:
         fixed = re.sub(
             r"\b(tchau\s*,?\s*)ela(?=\s+pode\s+(?:desligar|encerrar|fechar|parar)\b)",
             r"\1ULTRON",
-            fixed,
-            flags=re.IGNORECASE,
-        )
-    elif active_persona == "maya":
-        fixed = re.sub(
-            rf"^\s*({_GREETING_VOCATIVES})(\s*,\s*)m[ãa]e\b",
-            r"\1\2JINX",
-            fixed,
-            flags=re.IGNORECASE,
-        )
-        fixed = re.sub(
-            rf"^\s*m[ãa]e(\s*,\s*)(?=(?:{_ELO_COMMAND_VERBS}))",
-            r"JINX\1",
             fixed,
             flags=re.IGNORECASE,
         )
@@ -932,7 +899,7 @@ _COMMON_COMMAND_WHITELIST = {
     "mais alto", "mais baixo", "pausa", "pause", "continua", "continuar",
     "play", "parar", "para", "proxima", "anterior", "muda de musica",
     "sim", "nao", "claro", "com certeza", "ola", "oi", "ola ultron", "oi ultron", "ola jinx", "oi jinx", "ola elo", "oi elo",
-    "ola maya", "oi maya", "boa tarde", "bom dia", "boa noite"
+    "boa tarde", "bom dia", "boa noite"
 }
 
 
@@ -979,7 +946,7 @@ def detect_live_audio_anomaly(
                     ),
                 }
 
-    # 2. Repetição gaguejada/duplicada dentro da mesma transcrição (ex.: "maya abre o youtube maya abre o youtube")
+    # 2. Repetição gaguejada/duplicada dentro da mesma transcrição (ex.: "jinx abre o youtube jinx abre o youtube")
     if len(u_tokens) >= 8 and norm_u not in _COMMON_COMMAND_WHITELIST:
         repeated_block = False
         max_span = min(len(u_tokens) // 2, 10)
@@ -1859,8 +1826,10 @@ async def _run_live_session_once(
                                         )
                                         if selected:
                                             selected = str(selected).strip().lower()
-                                        if not selected or selected not in ('elo', 'maya'):
-                                            selected = 'elo' if persona == 'maya' else 'maya'
+                                            if selected == 'ultron':
+                                                selected = 'elo'
+                                        if not selected or selected not in ('elo', 'jinx'):
+                                            selected = 'elo' if persona == 'jinx' else 'jinx'
                                         from personas import is_negated_persona_switch, requested_persona
                                         current_turn_text = normalize_live_user_transcription(''.join(user_transcription_parts).strip()) or typed_user_text
                                         negated = is_negated_persona_switch(current_turn_text) if current_turn_text else False
@@ -1870,7 +1839,7 @@ async def _run_live_session_once(
                                             and (authorized == selected or (authorized is None and not typed_user_text) or not current_turn_text)
                                         )
                                         logger.info("[activate_persona] request evaluated (selected=%s, current_text=%s, authorized=%s, live_ok=%s)", selected, current_turn_text, authorized, live_audio_authorized)
-                                        if selected in ('elo', 'maya') and selected != persona and live_audio_authorized:
+                                        if selected in ('elo', 'jinx') and selected != persona and live_audio_authorized:
                                             pending_persona_switch = selected
                                             persona_switch_requested_at = time.monotonic()
                                             responses.append(types.FunctionResponse(
@@ -1998,11 +1967,6 @@ async def _run_live_session_once(
                                     typed_user_text = ''
                                     logger.info("[live gemini] ⚠️ INTERRUPTED recebido da Google (barge-in ou eco detectado)")
                                     set_state("listening")
-                                    try:
-                                        import elo_tools
-                                        threading.Thread(target=elo_tools.duck_spotify, args=(False,), daemon=True).start()
-                                    except Exception:
-                                        pass
                                     now_i = time.monotonic()
                                     interrupted_timestamps[:] = [t for t in interrupted_timestamps if now_i - t <= 25.0]
                                     interrupted_timestamps.append(now_i)
@@ -2071,11 +2035,6 @@ async def _run_live_session_once(
                                 if sc.turn_complete:
                                     logger.info("[live gemini] ✅ Turno de fala concluído com sucesso")
                                     set_state("listening")
-                                    try:
-                                        import elo_tools
-                                        threading.Thread(target=elo_tools.duck_spotify, args=(False,), daemon=True).start()
-                                    except Exception:
-                                        pass
                                     full_u = ""
                                     full_a = ""
                                     if user_transcription_parts:
@@ -2250,31 +2209,12 @@ async def _serve_live() -> None:
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-_last_spotify_duck_requested: Optional[bool] = None
-
-
 def set_state(state: str) -> None:
     """Broadcast a new state to all connected browser clients (thread-safe)."""
-    global _current_state, _last_spotify_duck_requested
-    should_duck = state == "speaking"
-    trigger_duck = False
+    global _current_state
     with _state_lock:
         _current_state = state
         muted = _muted
-        if _last_spotify_duck_requested is not should_duck:
-            _last_spotify_duck_requested = should_duck
-            trigger_duck = True
-
-    # Auto-Ducking para 20% no Spotify Desktop apenas quando o estado de fala muda
-    if trigger_duck:
-        try:
-            import threading
-            import elo_tools
-            if hasattr(elo_tools, "duck_spotify"):
-                threading.Thread(target=elo_tools.duck_spotify, args=(should_duck,), daemon=True).start()
-        except Exception:
-            pass
-
     if _loop is None or _loop.is_closed():
         return
     asyncio.run_coroutine_threadsafe(_broadcast(state, muted), _loop)
@@ -2319,7 +2259,7 @@ def is_muted() -> bool:
 
 def set_active_persona(persona: str) -> str:
     global _active_persona
-    clean = "maya" if str(persona or "").strip().lower() == "maya" else "elo"
+    clean = "jinx" if str(persona or "").strip().lower() == "jinx" else "elo"
     with _state_lock:
         _active_persona = clean
     return clean
@@ -2578,7 +2518,7 @@ def _register_default_elo_tool_callbacks() -> None:
 
 def _get_gemini_chat(persona='elo'):
     global _gemini_chat
-    persona = 'maya' if persona == 'maya' else 'elo'
+    persona = 'jinx' if persona == 'jinx' else 'elo'
     with _gemini_lock:
         import elo_config
         _, active_key = elo_config.get_active_api_key()
@@ -2653,7 +2593,7 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
             _json_response(handler, 400, {"error": "Mensagem ou arquivo vazio."})
             return
 
-        persona = 'maya' if payload.get('persona') == 'maya' else 'elo'
+        persona = 'jinx' if payload.get('persona') == 'jinx' else 'elo'
         _observe_memory_fact(text, persona)
         live_requested = bool(payload.get('live_active'))
         music_state = payload.get("music_state")
@@ -3520,7 +3460,7 @@ def _start_agenda_reminder_watcher() -> None:
             try:
                 upcoming_items = elo_agenda.check_upcoming_reminders(lead_minutes=15)
                 for rem in upcoming_items:
-                    for p in ("elo", "maya"):
+                    for p in ("elo", "jinx"):
                         with elo_memory.persona_scope(p):
                             send_event({"type": "agenda_reminder_upcoming", "reminder": rem})
                         if has_active_live_session(p):
@@ -3546,7 +3486,7 @@ def _start_agenda_reminder_watcher() -> None:
                                 pass
                 due_items = elo_agenda.check_due_reminders()
                 for rem in due_items:
-                    for p in ("elo", "maya"):
+                    for p in ("elo", "jinx"):
                         with elo_memory.persona_scope(p):
                             send_event({"type": "agenda_reminder_due", "reminder": rem})
                             send_event({"type": "agenda_updated"})
@@ -3576,96 +3516,6 @@ def _start_agenda_reminder_watcher() -> None:
     threading.Thread(target=_watch, daemon=True, name="agenda-reminder-watcher").start()
 
 
-def _read_spotify_hud_state() -> dict | None:
-    import elo_music
-    import elo_tools
-
-    if not elo_music.media_enabled() or elo_music.is_playing():
-        return None
-    media = elo_tools._detect_external_playing_music()
-    if media and media.get("source") == "Spotify Desktop" and media.get("title"):
-        return media
-    return None
-
-
-def _spotify_hud_event(media: dict) -> dict:
-    import elo_spotify_cli
-
-    uri = media.get("uri", "")
-    return {
-        "type": "music_hud",
-        "action": "spotify_playing",
-        "track": {
-            "title": media["title"],
-            "artist": media.get("artist") or "Spotify",
-            "source": "spotify",
-            "is_playing": media.get("status") == "playing",
-            "uri": uri,
-            "is_spotify": True,
-            "is_liked": elo_spotify_cli.is_track_liked(uri) if uri else None,
-        },
-    }
-
-
-def _start_spotify_media_watcher() -> None:
-    """Thread leve em background que monitora faixas em reprodução no Spotify Desktop e sincroniza com o HUD em tempo real."""
-    if os.environ.get("ELO_TEST_MODE") == "1" or "unittest" in sys.modules:
-        return
-
-    def _watch_spotify() -> None:
-        import elo_memory
-
-        last_track_key = None
-        last_live_notified_active = False
-        while True:
-            time.sleep(1.8)
-            if not has_active_clients():
-                last_track_key = None
-                last_live_notified_active = False
-                continue
-            try:
-                media = _read_spotify_hud_state()
-                if not media:
-                    last_track_key = None
-                    last_live_notified_active = False
-                    continue
-
-                track_key = tuple(media.get(key) for key in ("status", "uri", "title", "artist"))
-                if track_key != last_track_key:
-                    event = _spotify_hud_event(media)
-                    last_track_key = track_key
-                    for persona in ("elo", "maya"):
-                        with elo_memory.persona_scope(persona):
-                            send_event(event)
-                    # Informa silenciosamente a sessão Live de voz que o Spotify está ativo na tela
-                    if not last_live_notified_active and has_active_live_session():
-                        try:
-                            from google.genai import types
-                            t_title = str(media.get("title") or "").strip()
-                            t_artist = str(media.get("artist") or "Spotify").strip()
-                            broadcast_live_turns_threadsafe(
-                                [
-                                    types.Content(
-                                        role="user",
-                                        parts=[types.Part.from_text(
-                                            text=(
-                                                f"[CONTEXTO INTERNO DE MÍDIA — NÃO RESPONDA A ESTE AVISO AGORA]: "
-                                                f"O Spotify Desktop está aberto, tocando '{t_title} — {t_artist}' e projetado no card da interface. "
-                                                f"Se o usuário pedir para pular, passar, pausar, voltar, curtir, mudar volume ou tocar outra música, "
-                                                f"execute DIRETAMENTE no Spotify sem perguntar entre Spotify e player interno."
-                                            )
-                                        )],
-                                    )
-                                ],
-                                turn_complete=False,
-                            )
-                            last_live_notified_active = True
-                        except Exception:
-                            pass
-            except Exception as exc:
-                logger.debug("[spotify media watcher] Erro de rastreio: %s", exc)
-
-    threading.Thread(target=_watch_spotify, daemon=True, name="spotify-media-watcher").start()
 
 
 def _media_request(func):
@@ -3915,49 +3765,11 @@ def _handle_api_music_next(handler: http.server.BaseHTTPRequestHandler) -> None:
 def _handle_api_music_action(handler: http.server.BaseHTTPRequestHandler) -> None:
     try:
         import elo_memory
-        import elo_music
         import elo_tools
         body = _read_json_body(handler) or {}
         act = str(body.get("action", "play_pause")).strip().lower()
 
-        if act in ("like", "curtir", "favoritar"):
-            try:
-                import elo_spotify_cli
-                if elo_spotify_cli.is_cli_available():
-                    now = elo_spotify_cli.get_now_playing() or {}
-                    target_uri = str(now.get("uri") or "").strip()
-                    ok, err = elo_spotify_cli.like_track(target_uri) if target_uri else elo_spotify_cli.like_track()
-                    if ok and now.get("title"):
-                        try:
-                            with elo_memory.persona_scope(_active_persona):
-                                elo_tools._sync_liked_spotify_track_to_diary(
-                                    title=str(now.get("title") or ""),
-                                    artist=str(now.get("artist") or ""),
-                                    uri=target_uri,
-                                )
-                        except Exception:
-                            pass
-                    _json_response(handler, 200, {"ok": ok, "liked": True if ok else None, "action": act, "message": "Faixa favoritada no Spotify" if ok else err})
-                    return
-            except Exception:
-                pass
-
-        if act in ("unlike", "descurtir", "desfavoritar"):
-            try:
-                import elo_spotify_cli
-                if elo_spotify_cli.is_cli_available():
-                    ok, err = elo_spotify_cli.unlike_track()
-                    _json_response(handler, 200, {"ok": ok, "liked": False if ok else None, "action": act, "message": "Faixa descurtida no Spotify" if ok else err})
-                    return
-            except Exception:
-                pass
-
         with elo_memory.persona_scope(_active_persona):
-            spotify_result = elo_tools._control_spotify_transport(act) if not elo_music.is_playing() else None
-            if spotify_result is not None:
-                ok, msg = spotify_result
-                _json_response(handler, 200, {"ok": ok, "action": act, "message": msg})
-                return
             msg = elo_tools.control_music(action=act)
         _json_response(handler, 200, {"ok": True, "action": act, "message": msg})
     except Exception as exc:
@@ -4966,6 +4778,16 @@ def start() -> None:
     except Exception:
         pass
     _start_agenda_reminder_watcher()
-    _start_spotify_media_watcher()
+    try:
+        import atexit
+        import elo_process_watchdog
+        import elo_telegram_bot
+        if elo_telegram_bot.start_service():
+            elo_process_watchdog.register_background_service(
+                'telegram-gateway', elo_telegram_bot.stop_service
+            )
+            atexit.register(elo_process_watchdog.stop_background_services)
+    except Exception as exc:
+        logger.info('[telegram] Serviço opcional indisponível (%s)', type(exc).__name__)
 
     logger.info("[ws_server] started on ws://localhost:%d", PORT)

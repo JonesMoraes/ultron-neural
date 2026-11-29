@@ -12,25 +12,6 @@ import elo_tools
 
 
 class TestPoiDuckingDisambiguation(unittest.TestCase):
-    def test_spotify_ducking_in_background_thread_does_not_crash(self):
-        """Verifica se duck_spotify roda com segurança em thread secundária sem estourar erro de COM."""
-        err = None
-        def worker():
-            nonlocal err
-            try:
-                # Mesmo que o Spotify não esteja rodando no ambiente de CI, a função não pode
-                # disparar exceção de COM uninitialized e deve retornar boolean
-                res = elo_tools.duck_spotify(True)
-                self.assertIsInstance(res, bool)
-                res_restore = elo_tools.duck_spotify(False)
-                self.assertIsInstance(res_restore, bool)
-            except Exception as e:
-                err = e
-
-        t = threading.Thread(target=worker)
-        t.start()
-        t.join(timeout=3.0)
-        self.assertIsNone(err, f"duck_spotify lançou exceção em worker thread: {err}")
 
     def test_end_conversation_redirects_projections_and_dismissals(self):
         """Garante que 'fecha', 'pode fechar', 'fecha o mapa' não encerrem a chamada, redirecionando para fechar projeção."""

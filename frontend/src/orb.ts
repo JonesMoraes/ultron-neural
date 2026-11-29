@@ -43,7 +43,7 @@ import {
 export type OrbState = "idle" | "listening" | "thinking" | "speaking" | "executing";
 
 export interface Orb {
-  setPersona(persona:'elo'|'maya'):void;
+  setPersona(persona:'elo'|'jinx'):void;
   setLandscapeIntensity(value:number):void;
   setFaceBackdropMode(mode: FaceBackdropMode): void;
   getFaceBackdropMode(): FaceBackdropMode;
@@ -366,7 +366,7 @@ export function samplePlanetPoints(planet: string, count: number): PlanetData {
  */
 export function createOrb(canvas: HTMLCanvasElement): Orb {
   let destroyed = false;
-  let persona: 'elo'|'maya' = 'elo';
+  let persona: 'elo'|'jinx' = 'elo';
   let landscapeIntensity=.82;
   const N = 60000;
   const normalCount = 4500;
@@ -672,13 +672,13 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
       for (let i = 0; i < N; i++) {
         const x = faceTargetPos[i*3], y = faceTargetPos[i*3+1];
         const row = Math.max(0, Math.min(107, Math.floor((y+27)*2)));
-        if (persona==='maya' ? faceColors[i*3+2]<.55 : faceColors[i*3+1] < .48) continue;
+        if (persona==='jinx' ? faceColors[i*3+2]<.55 : faceColors[i*3+1] < .48) continue;
         edgeLeft[row] = Math.min(edgeLeft[row],x);
         edgeRight[row] = Math.max(edgeRight[row],x);
       }
       for (let i = 0; i < N; i++) {
         const x = faceTargetPos[i*3], y = faceTargetPos[i*3+1];
-        haloWeights[i] = computeHaloWeight(x, y, faceColors[i*3+1], edgeLeft, edgeRight, persona==='maya');
+        haloWeights[i] = computeHaloWeight(x, y, faceColors[i*3+1], edgeLeft, edgeRight, persona==='jinx');
         faceCenterGains[i] = Math.exp(-(x * x) / 20 - ((y - 5.2) * (y - 5.2)) / 18);
       }
       gpuFaceLayer.uploadBust(faceTargetPos, faceColors, haloWeights, phase, faceCenterGains, N);
@@ -1318,8 +1318,8 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
           fx += hm.dx;
           fy += hm.dy;
           fz += hm.dz;
-        } else if (persona !== 'maya') {
-          // Maya keeps her structural strands fixed; head gestures and mouth
+        } else if (persona !== 'jinx') {
+          // Jinx keeps her structural strands fixed; head gestures and mouth
           // speech deformation were already applied coherently above.
           fx += Math.sin(t * 1.5 + px) * 0.012;
           fy += Math.cos(t * 1.2 + px) * 0.012;
@@ -1390,8 +1390,8 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
       } else {
         // Cor dourada âmbar puro do ULTRON
         colors[i3]     += (0.85 - colors[i3]) * 0.04;
-        colors[i3 + 1] += ((persona==='maya'?.10:.47) - colors[i3 + 1]) * 0.04;
-        colors[i3 + 2] += ((persona==='maya'?.58:.02) - colors[i3 + 2]) * 0.04;
+        colors[i3 + 1] += ((persona==='jinx'?.10:.47) - colors[i3 + 1]) * 0.04;
+        colors[i3 + 2] += ((persona==='jinx'?.58:.02) - colors[i3 + 2]) * 0.04;
       }
 
       const activeMorph = Math.max(faceMorphProgress, planetMorphProgress);
@@ -1788,7 +1788,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
     if (faceVisible) {
       const f = faceMorphProgress;
       mat.color.lerp(COL_WHITE, f);
-      mat.size = THREE.MathUtils.lerp(mat.size, persona==='maya'?.17:.15, f);
+      mat.size = THREE.MathUtils.lerp(mat.size, persona==='jinx'?.17:.15, f);
       mat.opacity = THREE.MathUtils.lerp(mat.opacity, 1, f);
       lineMat.opacity *= 1 - f;
       electronMat.opacity *= 1 - f;
@@ -1841,7 +1841,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
     auraHalo.position.copy(aura.position);auraHalo.position.z-=.1;
     auraCore.position.copy(aura.position);auraCore.position.z+=.1;
     glowPoints.visible = faceVisible && !gpuFaceActive;
-    glowMat.opacity = faceMorphProgress * (persona==='maya'?.33:.25);
+    glowMat.opacity = faceMorphProgress * (persona==='jinx'?.33:.25);
     auraMat.opacity += (auraTarget - auraMat.opacity) * (1-Math.exp(-dt*12));
     gpuFaceLayer.update({
       visible: gpuFaceActive,
@@ -1852,7 +1852,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
       shockRadii: shockRadiiTuple,
       shockAmps: shockAmpsTuple,
       reducedMotion,
-      isMaya: persona === 'maya',
+      isJinx: persona === 'jinx',
       auraOpacity: auraMat.opacity,
       drawingBufferHeight: renderer.domElement.height,
       headPose,
@@ -1895,8 +1895,8 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
         const sparkle = Math.sin(t*3.2 + i*1.37)**2;
         const light = drift.alpha * (0.68 + 0.32 * sparkle) * (0.85 + speechPower * 0.35);
         emberColors[j]   = light;
-        emberColors[j+1] = light * (persona==='maya' ? .12+seed*.2 : .52+seed*.32);
-        emberColors[j+2] = light * (persona==='maya' ? .58+seed*.3 : .08+seed*.14);
+        emberColors[j+1] = light * (persona==='jinx' ? .12+seed*.2 : .52+seed*.32);
+        emberColors[j+2] = light * (persona==='jinx' ? .58+seed*.3 : .08+seed*.14);
       }
       emberGeo.getAttribute('position').needsUpdate = true;
       emberGeo.getAttribute('color').needsUpdate = true;
@@ -1951,7 +1951,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
         camera.aspect,
         gatheringAlpha,
         executingBoost,
-        persona === "maya",
+        persona === "jinx",
         reducedMotion
       );
       gatheringPosAttr.needsUpdate = true;
@@ -1960,14 +1960,14 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
       gatheringMat.size = THREE.MathUtils.lerp(0.42, 0.68, executingBoost);
     }
 
-    if (persona==='maya' && planetMorphProgress<.01) {
+    if (persona==='jinx' && planetMorphProgress<.01) {
       mat.color.set(0xffffff);lineMat.color.set(0xffa0df);electronMat.color.set(0xff82d1);
     }
     landscape.update(
       reducedMotion ? 0 : t,
       faceMorphProgress,
       speechPower,
-      persona === 'maya',
+      persona === 'jinx',
       reducedMotion ? 0 : landscapeIntensity * qualityProfile.landscapeScale,
       camera,
       { yaw: headYaw, tilt: headTilt, pitch: headPitch },
@@ -2024,7 +2024,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
   animate();
 
   return {
-    setPersona(next:'elo'|'maya') {
+    setPersona(next:'elo'|'jinx') {
       if (persona===next) return;
       headGesture.clear();
       wasGpuFaceActive = false;
@@ -2034,15 +2034,15 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
       haloWeights.fill(0);
       auraMat.opacity=0; speechEnvelope=0;
       const gradient=auraCtx.createRadialGradient(64,64,0,64,64,64);
-      gradient.addColorStop(0,next==='maya'?'rgba(255,230,249,1)':'rgba(255,241,170,1)');
-      gradient.addColorStop(.16,next==='maya'?'rgba(255,80,185,.85)':'rgba(255,195,30,.85)');
-      gradient.addColorStop(.42,next==='maya'?'rgba(255,20,130,.35)':'rgba(255,130,0,.35)');
-      gradient.addColorStop(1,next==='maya'?'rgba(255,0,100,0)':'rgba(255,90,0,0)');
+      gradient.addColorStop(0,next==='jinx'?'rgba(255,230,249,1)':'rgba(255,241,170,1)');
+      gradient.addColorStop(.16,next==='jinx'?'rgba(255,80,185,.85)':'rgba(255,195,30,.85)');
+      gradient.addColorStop(.42,next==='jinx'?'rgba(255,20,130,.35)':'rgba(255,130,0,.35)');
+      gradient.addColorStop(1,next==='jinx'?'rgba(255,0,100,0)':'rgba(255,90,0,0)');
       auraCtx.clearRect(0,0,128,128);auraCtx.fillStyle=gradient;auraCtx.fillRect(0,0,128,128);
       auraTexture.needsUpdate=true;
-      auraCoreMat.color.set(next==='maya'?0xffd5ed:0xffebbb);
-      chestCoreMat.color.set(next==='maya'?0xffd5ed:0xffebbb);
-      reference.src=next==='maya'?'/maya-bust-reference.png':'/elo-bust-reference.png';
+      auraCoreMat.color.set(next==='jinx'?0xffd5ed:0xffebbb);
+      chestCoreMat.color.set(next==='jinx'?0xffd5ed:0xffebbb);
+      reference.src=next==='jinx'?'/jinx-bust-reference.png':'/elo-bust-reference.png';
     },
     setLandscapeIntensity(value:number) { landscapeIntensity=Math.max(0,Math.min(1,value)); },
     setFaceBackdropMode(mode: FaceBackdropMode) {

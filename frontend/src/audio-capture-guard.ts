@@ -265,7 +265,7 @@ export function createAudioCaptureGuard(options: AudioCaptureGuardOptions = {}):
     if (assistantSpeaking) {
       if (strictSpeechMute) {
         // Regime 1A: Assistant is speaking (Protegido / Caixa de som / Anti Retorno Mic).
-        // Strict hard-mute during AI speech: Spotify music and speaker bleed are 100% silenced (pcm = 0).
+        // Strict hard-mute during AI speech: background music and speaker bleed are 100% silenced (pcm = 0).
         // Guarantees ULTRON is NEVER cut off mid-sentence by background music or self-echo!
         candidateStreakMs = 0;
         bargeInActive = false;
@@ -335,7 +335,7 @@ export function createAudioCaptureGuard(options: AudioCaptureGuardOptions = {}):
     } else {
       // Regime 3: AI is silent (Listening state).
       // Dual-Threshold Voice Activity Gate with Pre-Roll and Hangover.
-      // High hold threshold prevents Spotify background music from trapping the mic in endless listening.
+      // High hold threshold prevents background music from trapping the mic in endless listening.
       bargeInPreRollBuffer = [];
       const openThreshold = Math.max(isWebcam ? 0.012 : 0.015, ambientRms * 1.15);
       const holdThreshold = Math.max(isWebcam ? 0.008 : 0.004, ambientRms * 0.85);
@@ -351,7 +351,7 @@ export function createAudioCaptureGuard(options: AudioCaptureGuardOptions = {}):
           isUserSpeech = true;
           suppressed = false;
         } else {
-          // User finished speaking and hangover expired — close gate so Spotify never loops
+          // User finished speaking and hangover expired — close gate to prevent feedback
           speechActive = false;
           suppressed = true;
           isUserSpeech = false;

@@ -84,12 +84,12 @@ def _normalize_text(value: str) -> str:
 
 
 def _current_persona(persona: Optional[str] = None) -> str:
-    if persona in ("elo", "maya"):
+    if persona in ("elo", "jinx"):
         return persona
     try:
         import elo_memory
         cur = elo_memory.current_persona()
-        return "maya" if cur == "maya" else "elo"
+        return "jinx" if cur == "jinx" else "elo"
     except Exception:
         return "elo"
 
@@ -132,13 +132,13 @@ def _load_store(persona: Optional[str] = None) -> dict[str, Any]:
     if store is None:
         store = _empty_store()
 
-    # Migração e unificação automática transparente de arquivos legados elo.json / maya.json
+    # Migração e unificação automática transparente de arquivos legados elo.json / jinx.json
     seen_rem_ids = {str(r.get("id") or "") for r in store.get("reminders", []) if r.get("id")}
     seen_task_ids = {str(t.get("id") or "") for t in store.get("tasks", []) if t.get("id")}
     seen_list_names = {_normalize_text(lst.get("name", "")) for lst in store.get("lists", []) if lst.get("name")}
     found_legacy = False
 
-    for legacy_name in ("elo.json", "maya.json"):
+    for legacy_name in ("elo.json", "jinx.json"):
         legacy_path = ensure_agenda_dir() / legacy_name
         legacy_store = _read_raw_store_file(legacy_path)
         if not legacy_store:
@@ -163,7 +163,7 @@ def _load_store(persona: Optional[str] = None) -> dict[str, Any]:
     if found_legacy:
         try:
             _save_store(store, persona)
-            for legacy_name in ("elo.json", "maya.json"):
+            for legacy_name in ("elo.json", "jinx.json"):
                 legacy_file = ensure_agenda_dir() / legacy_name
                 if legacy_file.is_file():
                     try:

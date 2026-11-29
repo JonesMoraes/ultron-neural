@@ -123,14 +123,14 @@ test("webcam mic rejects single-frame transient spike or high-frequency click du
   }
 });
 
-test("strict speech mute protects Elo against Spotify music and speaker echo while speaking", () => {
+test("strict speech mute protects Elo against background music and speaker echo while speaking", () => {
   const guard = createAudioCaptureGuard({
     deviceLabel: "HD Pro Webcam C920",
     strictSpeechMute: true,
     sampleRate: 16000,
   });
 
-  // 1. AI speaks for 800ms; Spotify or loud sound in room (~0.26 RMS) -> strictly suppressed!
+  // 1. AI speaks for 800ms; Music or loud sound in room (~0.26 RMS) -> strictly suppressed!
   for (let step = 0; step < 12; step += 1) {
     const res = guard.processFrame({
       samples: makeVoicedFrame(1024, 16000, 0.26),

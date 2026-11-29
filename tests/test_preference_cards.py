@@ -65,6 +65,28 @@ class TestPreferenceCards(unittest.TestCase):
         self.assertIn("Chamar sempre de Dani", block)
         self.assertIn("Respostas técnicas diretas", block)
 
+    def test_user_model_categories_keep_legacy_cards_compatible(self):
+        elo_preference_cards.save_preference_card("legado", "Cartão anterior permanece legível", category="voz")
+        project = elo_preference_cards.save_user_model_item(
+            "Ultron Neural", "Implementação em andamento", category="project", tags=["ultron"]
+        )
+        decision = elo_preference_cards.save_user_model_item(
+            "modelos de texto", "3.7 primary com fallback", category="decision"
+        )
+        self.assertEqual(project["category"], "project")
+        self.assertEqual(decision["category"], "decision")
+        cards = elo_preference_cards.list_preference_cards()
+        self.assertEqual(len(cards), 3)
+        block = elo_preference_cards.build_preferences_context_block()
+        self.assertIn("### Projetos", block)
+        self.assertIn("### Decisões", block)
+        self.assertIn("### Cartões legados", block)
+        self.assertIn("Cartão anterior permanece legível", block)
+
+    def test_user_model_rejects_unknown_category(self):
+        with self.assertRaises(ValueError):
+            elo_preference_cards.save_user_model_item("x", "y", category="misc")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import subprocess
 import threading
 import time
 import uuid
@@ -21,6 +22,9 @@ _lock = threading.RLock()
 # Dicionário de tarefas ativas e recentes (task_id -> dict)
 _tasks: Dict[str, Dict[str, Any]] = {}
 
+# Serviços gerenciados (ex.: gateway Telegram); callbacks de parada são locais e nunca persistidos.
+_services: Dict[str, Dict[str, Any]] = {}
+
 # Callback de notificação (msg: str, task_info: dict) -> None
 _on_notification_cb: Optional[Callable[[str, Dict[str, Any]], None]] = None
 
@@ -32,6 +36,34 @@ def set_notification_callback(cb: Optional[Callable[[str, Dict[str, Any]], None]
     global _on_notification_cb
     with _lock:
         _on_notification_cb = cb
+
+
+def register_background_service(name: str, stop_callback: Callable[[], None]) -> None:
+    """Registra callback para encerramento limpo de serviço auxiliar do processo ULTRON."""
+    clean = str(name or '').strip()[:80]
+    if not clean or not callable(stop_callback):
+        raise ValueError('Serviço ou callback de parada inválido.')
+    with _lock:
+        _services[clean] = {'name': clean, 'status': 'running', 'stop': stop_callback}
+
+
+def stop_background_services() -> None:
+    """Encerra serviços registrados, fora do lock para evitar deadlocks."""
+    with _lock:
+        services = list(_services.items())
+    for name, service in services:
+        try:
+            service['stop']()
+            with _lock:
+                if name in _services:
+                    _services[name]['status'] = 'stopped'
+        except Exception as exc:
+            logger.warning('[watchdog] Falha ao encerrar serviço %s (%s)', name, type(exc).__name__)
+
+
+def get_background_services() -> List[Dict[str, str]]:
+    with _lock:
+        return [{'name': row['name'], 'status': row['status']} for row in _services.values()]
 
 
 def register_task(
@@ -176,6 +208,12 @@ def format_watchdog_report() -> str:
         else:
             lines.append("• Nenhuma tarefa em execução em segundo plano no momento.")
 
+        services = get_background_services()
+        if services:
+            lines.append("• **Serviços auxiliares:**")
+            for service in services:
+                lines.append(f"  • {service['name']} — {service['status']}")
+
         finished = [t for t in recent if t["status"] in ("completed", "failed")]
         if finished:
             lines.append("• **Histórico Recente:**")
@@ -191,4 +229,110 @@ def reset_for_testing() -> None:
     global _tasks, _on_notification_cb
     with _lock:
         _tasks.clear()
+        _services.clear()
         _on_notification_cb = None
+# ── Background Jobs com PTY / pipes (Phase 5) ─────────────────────────────────
+
+_MAX_OUTPUT_CHARS = 8000
+_background_procs: Dict[str, subprocess.Popen] = {}
+_bg_lock = threading.RLock()
+
+
+def _make_pty_kwargs() -> dict[str, Any]:
+    """Retorna kwargs para PTY no Windows (fallback para pipes quando indisponível)."""
+    import os
+    if os.name == "nt":
+        return {
+            "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200),
+        }
+    try:
+        import pty  # noqa: F401
+        return {"start_new_session": True}
+    except Exception:
+        return {}
+
+
+def start_background_job(name: str, command: str, cwd: str | None = None) -> str:
+    """Inicia um comando em background (PTY no Unix, pipes no Windows) e monitora."""
+    clean_name = str(name or "").strip()[:120] or "background-job"
+    clean_cmd = str(command or "").strip()
+    if not clean_cmd:
+        raise ValueError("Informe o comando a ser executado.")
+
+    pty_kwargs = _make_pty_kwargs()
+    proc = subprocess.Popen(
+        clean_cmd, shell=True, cwd=cwd or None,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **pty_kwargs,
+    )
+    task_id = register_task(name=clean_name, command=clean_cmd, pid=proc.pid)
+    with _bg_lock:
+        _background_procs[task_id] = proc
+
+    def _reader() -> None:
+        collected: list[str] = []
+        try:
+            for line in iter(proc.stdout.readline, ""):
+                if not line:
+                    break
+                collected.append(line)
+                update_task_progress(task_id, "".join(collected[-20:]))
+                if sum(len(x) for x in collected) > _MAX_OUTPUT_CHARS:
+                    collected = collected[-10:]
+        except Exception:
+            pass
+        finally:
+            try:
+                proc.wait(timeout=5.0)
+            except Exception:
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
+            exit_code = proc.returncode if proc.returncode is not None else -1
+            mark_task_completed(task_id, exit_code=exit_code, final_output="".join(collected)[-_MAX_OUTPUT_CHARS:])
+            with _bg_lock:
+                _background_procs.pop(task_id, None)
+
+    threading.Thread(target=_reader, name=f"bg-reader-{task_id}", daemon=True).start()
+    return task_id
+
+
+def check_background_job(task_id: str) -> Dict[str, Any]:
+    """Retorna status, saída limitada e código de saída de um job em background."""
+    with _lock:
+        task = _tasks.get(task_id)
+        if not task:
+            return {"error": f"Tarefa {task_id} não encontrada."}
+        result = dict(task)
+    if len(result.get("output_tail", "")) > _MAX_OUTPUT_CHARS:
+        result["output_tail"] = result["output_tail"][-_MAX_OUTPUT_CHARS:]
+    return result
+
+
+def cancel_background_job(task_id: str) -> bool:
+    """Cancela um job em background ativo."""
+    with _bg_lock:
+        proc = _background_procs.get(task_id)
+    if proc is None:
+        return False
+    try:
+        proc.terminate()
+    except Exception:
+        return False
+    mark_task_completed(task_id, exit_code=-1, final_output="cancelado")
+    return True
+
+
+def stop_all_background_jobs() -> None:
+    """Encerra todos os jobs em background ativos (chamado no shutdown)."""
+    with _bg_lock:
+        procs = list(_background_procs.items())
+    for task_id, proc in procs:
+        try:
+            proc.terminate()
+        except Exception:
+            pass
+        mark_task_completed(task_id, exit_code=-1, final_output="encerrado no shutdown")
+    with _bg_lock:
+        _background_procs.clear()

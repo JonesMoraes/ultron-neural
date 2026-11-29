@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from commercial_paths import get_data_dir
+from commercial_paths import get_data_dir, persona_data_path
 
 _locks: dict[str, threading.RLock] = {}
 _locks_guard = threading.Lock()
@@ -22,7 +22,7 @@ _locks_guard = threading.Lock()
 
 def _conatus_path() -> Path:
     from elo_memory import current_persona
-    return get_data_dir() / "conatus" / current_persona() / "state.json"
+    return persona_data_path(get_data_dir() / "conatus", current_persona()) / "state.json"
 
 
 def _agent_name() -> str:
@@ -35,8 +35,8 @@ def _agent_name() -> str:
             app_settings = {}
     except Exception:
         app_settings = {}
-    if current_persona() == "maya":
-        return str(app_settings.get("maya_name") or "JINX").strip() or "JINX"
+    if current_persona() == "jinx":
+        return str(app_settings.get("jinx_name") or "JINX").strip() or "JINX"
     return str(app_settings.get("agent_name") or "ULTRON").strip() or "ULTRON"
 
 
@@ -390,7 +390,7 @@ def format_emotion_for_persona(emotion_label: str, persona: Optional[str] = None
             active_p = current_persona()
         except Exception:
             active_p = "elo"
-    if str(active_p).lower() == "maya":
+    if str(active_p).lower() == "jinx":
         return canonical
     return _MASCULINE_EMOTION_MAP.get(canonical, canonical)
 
@@ -1033,7 +1033,7 @@ def record_task_outcome(tool_name: str, ok: bool, detail: str = "") -> Dict[str,
     band_pool = get_emotions_for_score(projected_score)
     crossed_band = get_score_band_index(projected_score) != get_score_band_index(current_score)
 
-    if any(k in clean_tool for k in ("image", "blackboard", "music", "spotify", "celestial", "face_morph", "visual")):
+    if any(k in clean_tool for k in ("image", "blackboard", "music", "celestial", "face_morph", "visual")):
         candidates = ["criativa", "inspirada", "alegria", "satisfação"]
         kind = "creative" if any(k in clean_tool for k in ("image", "blackboard", "visual")) else "success"
     elif any(k in clean_tool for k in ("telemetry", "doctor", "system_info", "weather", "memory_status")):

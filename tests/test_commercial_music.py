@@ -173,9 +173,10 @@ class MusicSecurityTests(unittest.TestCase):
         self.addCleanup(elo_tools.set_music_hud_callback, None)
         self.addCleanup(elo_tools.set_song_title_hud_callback, None)
 
-        ext_patch = patch.object(elo_tools, '_detect_external_playing_music', return_value=None)
-        ext_patch.start()
-        self.addCleanup(ext_patch.stop)
+
+        external = patch.object(elo_tools, "_detect_external_playing_music", return_value=None)
+        external.start()
+        self.addCleanup(external.stop)
 
         title_events = []
         elo_tools.set_song_title_hud_callback(title_events.append)

@@ -59,9 +59,9 @@ class TestLiveVoiceListeningAndPtBr(unittest.TestCase):
         # Strips hallucinated vocabulary prefix if ever present
         self.assertEqual(
             ws_server.normalize_live_user_transcription(
-                "Elo Maya Conatus MCP Google AI Studio Não, eu tava falando assim. Abre para mim o Spotify."
+                "Elo Jinx Conatus MCP Google AI Studio Não, eu tava falando assim. Abre para mim o VLC."
             ),
-            "Não, eu tava falando assim. Abre para mim o Spotify.",
+            "Não, eu tava falando assim. Abre para mim o VLC.",
         )
         # Repairs vocative "Ela" -> "Elo" when active persona is Elo
         ws_server.set_active_persona("elo")
@@ -97,8 +97,8 @@ class TestLiveVoiceListeningAndPtBr(unittest.TestCase):
             "ULTRON, verifica o clima hoje",
         )
         self.assertEqual(
-            ws_server.normalize_live_user_transcription("Oi Hélio, abre o Spotify"),
-            "Oi ULTRON, abre o Spotify",
+            ws_server.normalize_live_user_transcription("Oi Hélio, abre o VLC"),
+            "Oi ULTRON, abre o VLC",
         )
         self.assertEqual(
             ws_server.normalize_live_user_transcription("Alô, abre o painel"),
@@ -127,8 +127,8 @@ class TestLiveVoiceListeningAndPtBr(unittest.TestCase):
             "É lá como funciona?",
         )
         self.assertEqual(
-            ws_server.normalize_live_user_transcription("Elo Maya Abre o Spotify pra mim."),
-            "Abre o Spotify pra mim.",
+            ws_server.normalize_live_user_transcription("Elo Jinx Abre o VLC pra mim."),
+            "Abre o VLC pra mim.",
         )
         self.assertEqual(
             ws_server.normalize_live_user_transcription("Oi UOL, tudo certo?"),
@@ -165,30 +165,30 @@ class TestLiveVoiceListeningAndPtBr(unittest.TestCase):
             "lê as notícias do UOL",
         )
 
-        # Repairs 'Maia' and Maya-mode vocative 'Mãe' -> 'Maya' without breaking history/family
+        # Reconhece a variante fonética de JINX e preserva nomes e referências familiares.
         self.assertEqual(
-            ws_server.normalize_live_user_transcription("chama a Maia por favor"),
+            ws_server.normalize_live_user_transcription("chama a Jinks por favor"),
             "chama a JINX por favor",
         )
         self.assertEqual(
-            ws_server.normalize_live_user_transcription("Maia, mostra o clima"),
+            ws_server.normalize_live_user_transcription("Jinks, mostra o clima"),
             "JINX, mostra o clima",
         )
         self.assertEqual(
             ws_server.normalize_live_user_transcription("Me conta sobre a civilização maia e o Tim Maia"),
             "Me conta sobre a civilização maia e o Tim Maia",
         )
-        ws_server.set_active_persona("maya")
+        ws_server.set_active_persona("jinx")
         try:
             self.assertEqual(
                 ws_server.normalize_live_user_transcription("Oi, mãe, abre a agenda"),
-                "Oi, JINX, abre a agenda",
+                "Oi, mãe, abre a agenda",
             )
             self.assertEqual(
                 ws_server.normalize_live_user_transcription("Lembra de ligar para minha mãe às 18h"),
                 "Lembra de ligar para minha mãe às 18h",
             )
-            # Na persona Maya, pedido 'chama o ela' ou 'volta pro ela' é corrigido para 'Elo'
+            # Na persona Jinx, pedido 'chama o ela' ou 'volta pro ela' é corrigido para 'Elo'
             self.assertEqual(
                 ws_server.normalize_live_user_transcription("chama o ela"),
                 "chama o ULTRON",
@@ -222,17 +222,17 @@ class TestLiveVoiceListeningAndPtBr(unittest.TestCase):
         bound_mic = elo_memory.bind_persona(elo_tools.toggle_mic_anti_return, "elo")
         self.assertIn("enable:", bound_mic.__doc__ or "")
 
-    def test_elo_strict_masculine_and_maya_strict_feminine_in_prompt_and_conatus(self):
+    def test_elo_strict_masculine_and_jinx_strict_feminine_in_prompt_and_conatus(self):
         import elo_conatus
         import elo_memory
         import elo_tools
 
         elo_prompt = chatbot_gemini_text.load_system_prompt("elo")
-        maya_prompt = chatbot_gemini_text.load_system_prompt("maya")
+        jinx_prompt = chatbot_gemini_text.load_system_prompt("jinx")
 
         self.assertIn("GÊNERO GRAMATICAL MASCULINO OBRIGATÓRIO", elo_prompt)
         self.assertIn("NUNCA use adjetivos ou flexões no feminino para si mesmo", elo_prompt)
-        self.assertIn("GÊNERO GRAMATICAL FEMININO OBRIGATÓRIO", maya_prompt)
+        self.assertIn("GÊNERO GRAMATICAL FEMININO OBRIGATÓRIO", jinx_prompt)
 
         with elo_memory.persona_scope("elo"):
             elo_conatus.set_emotion("inspirada", score=86)
@@ -243,10 +243,10 @@ class TestLiveVoiceListeningAndPtBr(unittest.TestCase):
             self.assertIn("inspirado", status_txt.lower())
             self.assertNotIn("'inspirada'", status_txt.lower())
 
-        with elo_memory.persona_scope("maya"):
+        with elo_memory.persona_scope("jinx"):
             elo_conatus.set_emotion("inspirada", score=86)
-            maya_dir = elo_conatus.build_vocal_directive()
-            self.assertIn("inspirada", maya_dir)
+            jinx_dir = elo_conatus.build_vocal_directive()
+            self.assertIn("inspirada", jinx_dir)
 
     def test_system_prompt_includes_direct_acoustic_voice_channel_directive(self):
         prompt = chatbot_gemini_text.load_system_prompt("elo")

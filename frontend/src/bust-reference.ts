@@ -1,5 +1,5 @@
 /** Samples the supplied artwork into actual orb vertices, never a flat image overlay. */
-export function sampleBust(pixels: Uint8ClampedArray, width: number, height: number, count: number, persona: 'elo'|'maya' = 'elo') {
+export function sampleBust(pixels: Uint8ClampedArray, width: number, height: number, count: number, persona: 'elo'|'jinx' = 'elo') {
   const candidates: number[] = [];
   const cumulative: number[] = [];
   let total = 0;
@@ -7,7 +7,7 @@ export function sampleBust(pixels: Uint8ClampedArray, width: number, height: num
     const r = pixels[i * 4], g = pixels[i * 4 + 1];
     if (r < 45 || g < 12 || pixels[i * 4 + 3] < 128) continue;
     // Bright contours dominate, while faint sparks retain a small representation.
-    total += persona==='maya' ? Math.pow((r*.15+g*.85)/255,2.6) : Math.pow((r + g) / 510, 1.7);
+    total += persona==='jinx' ? Math.pow((r*.15+g*.85)/255,2.6) : Math.pow((r + g) / 510, 1.7);
     candidates.push(i); cumulative.push(total);
   }
   if (!total) throw new Error('Empty gold reference');
@@ -23,8 +23,8 @@ export function sampleBust(pixels: Uint8ClampedArray, width: number, height: num
     positions[i * 3 + 1] = ny * 54;
     positions[i * 3 + 2] = 1.2 * Math.exp(-nx * nx * 30) + .15 * Math.sin(ny * 10);
     colors[i * 3] = 1;
-    colors[i * 3 + 1] = persona==='maya' ? .07+.38*pixels[pixel*4+1]/255 : .22 + .4 * pixels[pixel * 4 + 1] / 255;
-    colors[i * 3 + 2] = persona==='maya' ? .38+.45*pixels[pixel*4+2]/255 : .015 + .12 * pixels[pixel * 4 + 2] / 255;
+    colors[i * 3 + 1] = persona==='jinx' ? .07+.38*pixels[pixel*4+1]/255 : .22 + .4 * pixels[pixel * 4 + 1] / 255;
+    colors[i * 3 + 2] = persona==='jinx' ? .38+.45*pixels[pixel*4+2]/255 : .015 + .12 * pixels[pixel * 4 + 2] / 255;
   }
   return { positions, colors };
 }

@@ -16,12 +16,12 @@ function module() {
 test('custom buyer names are recognized only in explicit nonnegative commands', () => {
   const p = module();
   assert.equal(typeof p.configurePersonaNames, 'function', 'configuração de nomes ausente');
-  p.configurePersonaNames({ agent_name: 'Orion', maya_name: 'Aurora' });
-  assert.equal(p.personaCommand('Troque para Aurora'), 'maya');
+  p.configurePersonaNames({ agent_name: 'Orion', jinx_name: 'Aurora' });
+  assert.equal(p.personaCommand('Troque para Aurora'), 'jinx');
   assert.equal(p.personaCommand('Volte para Orion'), 'elo');
   assert.equal(p.personaCommand('Não troque para Aurora'), null);
   assert.equal(p.personaCommand('Vi a Aurora ontem'), null);
-  assert.equal(p.personaName('maya'), 'Aurora');
+  assert.equal(p.personaName('jinx'), 'Aurora');
 });
 
 test('generic pronouns do not switch identity without an actual agent name', () => {
@@ -33,7 +33,7 @@ test('generic pronouns do not switch identity without an actual agent name', () 
 test('names containing regex symbols are treated literally', () => {
   const p = module();
   assert.equal(typeof p.configurePersonaNames, 'function');
-  p.configurePersonaNames({ agent_name: 'Orion', maya_name: 'Aurora+Lab' });
-  assert.equal(p.personaCommand('Ative Aurora+Lab'), 'maya');
+  p.configurePersonaNames({ agent_name: 'Orion', jinx_name: 'Aurora+Lab' });
+  assert.equal(p.personaCommand('Ative Aurora+Lab'), 'jinx');
   assert.equal(p.personaCommand('Ative AuroraLab'), null);
 });

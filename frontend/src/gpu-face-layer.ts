@@ -13,7 +13,7 @@ const faceVertexShader = /* glsl */ `
   uniform vec4 uShockR;
   uniform vec4 uShockA;
   uniform float uReduced;
-  uniform float uIsMaya;
+  uniform float uIsJinx;
   uniform float uAuraOpacity;
   uniform float uBrightness;
   uniform float uPointSize;
@@ -129,7 +129,7 @@ const faceVertexShader = /* glsl */ `
       lp.x += sin(uTime * w1 + phX) * baseAmp * 0.85;
       lp.y += cos(uTime * w2 + phY) * baseAmp * 1.10;
       lp.z += sin(uTime * w3 + phZ) * baseAmp * 0.70;
-    } else if (uIsMaya < 0.5) {
+    } else if (uIsJinx < 0.5) {
       lp.x += sin(uTime * 1.5 + aPhase) * 0.012;
       lp.y += cos(uTime * 1.2 + aPhase) * 0.012;
       lp.z += sin(uTime * 1.8 + aPhase) * 0.025;
@@ -138,7 +138,7 @@ const faceVertexShader = /* glsl */ `
     float gain = 1.0 - 0.65 * aCenterGain * (1.0 - uAuraOpacity);
     float twinkle = aHalo > 0.01 ? (1.0 + aHalo * 0.22 * sin(uTime * 2.8 + aPhase * 9.42)) : 1.0;
     vec3 baseCol = aColor * (gain * twinkle * uBrightness * (1.0 + hitGlow * 0.78));
-    vec3 prismAccent = mix(vec3(0.14, 0.94, 1.0), vec3(0.72, 0.56, 1.0), uIsMaya);
+    vec3 prismAccent = mix(vec3(0.14, 0.94, 1.0), vec3(0.72, 0.56, 1.0), uIsJinx);
     float prismMix = clamp(hitGlow * 0.44, 0.0, 0.56);
     vColor = mix(baseCol, prismAccent * (uBrightness * (1.10 + hitGlow * 0.48)), prismMix);
 
@@ -179,7 +179,7 @@ export interface GpuFaceUpdateParams {
   shockRadii?: [number, number, number, number];
   shockAmps?: [number, number, number, number];
   reducedMotion: boolean;
-  isMaya: boolean;
+  isJinx: boolean;
   auraOpacity: number;
   drawingBufferHeight: number;
   headPose: ReturnType<typeof makeHeadTransform>;
@@ -218,7 +218,7 @@ export function createGpuFaceLayer(scene: THREE.Scene, auraTexture: THREE.Textur
     uShockR: { value: new THREE.Vector4(0, 0, 0, 0) },
     uShockA: { value: new THREE.Vector4(0, 0, 0, 0) },
     uReduced: { value: 0 },
-    uIsMaya: { value: 0 },
+    uIsJinx: { value: 0 },
     uAuraOpacity: { value: 0.6 },
     uBrightness: { value: 1.0 },
     uScale: { value: 450 },
@@ -325,7 +325,7 @@ export function createGpuFaceLayer(scene: THREE.Scene, auraTexture: THREE.Textur
         sharedUniforms.uShockA.value.set(0, 0, 0, 0);
       }
       sharedUniforms.uReduced.value = params.reducedMotion ? 1 : 0;
-      sharedUniforms.uIsMaya.value = params.isMaya ? 1 : 0;
+      sharedUniforms.uIsJinx.value = params.isJinx ? 1 : 0;
       sharedUniforms.uAuraOpacity.value = params.auraOpacity;
       sharedUniforms.uScale.value = Math.max(1, params.drawingBufferHeight * 0.5);
 
@@ -338,19 +338,19 @@ export function createGpuFaceLayer(scene: THREE.Scene, auraTexture: THREE.Textur
       sharedUniforms.uHeadTiltSin.value = params.headPose.tiltSin;
       sharedUniforms.uHeadTiltCos.value = params.headPose.tiltCos;
 
-      // Compensa a menor densidade de partículas nos perfis Balanceado/PC Fraco para que o ULTRON e a Maya
+      // Compensa a menor densidade de partículas nos perfis Balanceado/PC Fraco para que o ULTRON e a Jinx
       // mantenham sempre o mesmo brilho forte e marcante em todas as configurações do painel.
       const safeActive = Math.min(maxParticles, Math.max(1, params.activeCount));
       const densityRatio = Math.min(1, Math.max(0.28, safeActive / 55000));
       const densityDeficit = 1 - densityRatio;
       sharedUniforms.uBrightness.value = 1.0 + densityDeficit * 0.68;
 
-      const baseSize = params.isMaya ? 0.17 : 0.15;
+      const baseSize = params.isJinx ? 0.17 : 0.15;
       coreMat.uniforms.uPointSize.value = baseSize + densityDeficit * 0.055;
       coreMat.uniforms.uOpacity.value = 1.0;
 
       glowMat.uniforms.uPointSize.value = 0.46 + densityDeficit * 0.16;
-      glowMat.uniforms.uOpacity.value = (params.isMaya ? 0.33 : 0.25) + densityDeficit * 0.14;
+      glowMat.uniforms.uOpacity.value = (params.isJinx ? 0.33 : 0.25) + densityDeficit * 0.14;
     },
     dispose() {
       scene.remove(group);

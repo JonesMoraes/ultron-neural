@@ -14,7 +14,7 @@ datas = [
     (str(_installed_assets / 'voices.json'), '.'),
     (str(_installed_assets / 'projection_catalog.json'), '.'),
     (str(_installed_assets / 'ULTRON_SOUL.md'), '.'),
-    (str(_installed_assets / 'MAYA_SOUL.md'), '.'),
+    (str(_installed_assets / 'JINX_SOUL.md'), '.'),
     (str(_installed_assets / 'dist_packages'), 'dist_packages'),
     (str(_installed_assets / 'musicas'), 'musicas'),
     (str(_installed_assets / 'tools'), 'tools'),
@@ -27,7 +27,6 @@ _ffmpeg_package = Path(get_package_paths('imageio_ffmpeg')[1])
 binaries += [(str(path), 'imageio_ffmpeg/binaries')
              for path in (_ffmpeg_package / 'binaries').glob('ffmpeg*') if path.is_file()]
 hiddenimports = [
-    'elo_spotify_cli',
     'elo_google_bridge',
     'win32crypt',
     'uvicorn.logging',
@@ -44,8 +43,6 @@ hiddenimports = [
     'elo_doctor',
     'elo_manual',
     'elo_agenda',
-    'spotapi',
-    'wreq',
     'elo_preference_cards',
     'elo_process_watchdog',
     'elo_quota_sentinel',
@@ -54,7 +51,7 @@ hiddenimports = [
     'met_weather',
 ]
 
-for pkg in ['google.genai', 'websockets', 'duckduckgo_search', 'ddgs', 'requests', 'primp', 'mcp_types', 'anyio', 'starlette', 'uvicorn', 'fitz', 'pymupdf', 'pypdf', 'pypdfium2', 'PIL', 'psutil', 'docx', 'pptx', 'youtube_transcript_api', 'openpyxl', 'et_xmlfile', 'lxml', 'certifi', 'tzdata', 'spotapi', 'wreq']:
+for pkg in ['google.genai', 'websockets', 'duckduckgo_search', 'ddgs', 'requests', 'primp', 'mcp_types', 'anyio', 'starlette', 'uvicorn', 'fitz', 'pymupdf', 'pypdf', 'pypdfium2', 'PIL', 'psutil', 'docx', 'pptx', 'youtube_transcript_api', 'openpyxl', 'et_xmlfile', 'lxml', 'certifi', 'tzdata']:
     try:
         if pkg == 'google.genai':
             hiddenimports += collect_submodules(

@@ -10,8 +10,8 @@ const source = readFileSync(new URL('../frontend/src/settings.ts', import.meta.u
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const cfg = {
   has_api_key: false, api_key_masked: '', user_name: 'Comprador', agent_name: 'Orion',
-  maya_name: 'Aurora', voice: 'Enceladus', maya_voice: 'Aoede',
-  soul: 'Diretriz Orion', maya_soul: 'Diretriz Aurora',
+  jinx_name: 'Aurora', voice: 'Enceladus', jinx_voice: 'Aoede',
+  soul: 'Diretriz Orion', jinx_soul: 'Diretriz Aurora',
   available_voices: [
     { id: 'Enceladus', name: 'Enceladus', gender: 'masculina', description: '', is_default: true },
     { id: 'Aoede', name: 'Aoede', gender: 'feminina', description: '', is_default: false },
@@ -38,11 +38,11 @@ async function setup(t, overrides = {}) {
   return { window: dom.window, doc: dom.window.document, writes };
 }
 
-test('settings loads independent Maya identity and permissions into real controls', async t => {
+test('settings loads independent Jinx identity and permissions into real controls', async t => {
   const { doc } = await setup(t);
-  assert.equal(doc.getElementById('setting-maya-name')?.value, 'Aurora');
-  assert.equal(doc.getElementById('setting-maya-voice')?.value, 'Aoede');
-  assert.equal(doc.getElementById('setting-maya-soul')?.value, 'Diretriz Aurora');
+  assert.equal(doc.getElementById('setting-jinx-name')?.value, 'Aurora');
+  assert.equal(doc.getElementById('setting-jinx-voice')?.value, 'Aoede');
+  assert.equal(doc.getElementById('setting-jinx-soul')?.value, 'Diretriz Aurora');
   assert.equal(doc.getElementById('permission-files')?.checked, true);
   assert.equal(doc.getElementById('permission-terminal')?.checked, false);
   assert.equal(doc.getElementById('setting-allowed-paths')?.value, 'C:\\Pasta permitida');
@@ -50,16 +50,16 @@ test('settings loads independent Maya identity and permissions into real control
 
 test('settings save sends both personas and explicit permissions without exposing stored key', async t => {
   const { doc, writes } = await setup(t);
-  assert.ok(doc.getElementById('setting-maya-name'), 'controle Maya ausente');
-  doc.getElementById('setting-maya-name').value = 'Nova Aurora';
+  assert.ok(doc.getElementById('setting-jinx-name'), 'controle Jinx ausente');
+  doc.getElementById('setting-jinx-name').value = 'Nova Aurora';
   doc.getElementById('permission-internet').checked = true;
   doc.getElementById('setting-allowed-paths').value = 'C:\\Trabalhos\nD:\\Projetos';
   doc.getElementById('settings-save-btn').click();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(writes[0].agent_name, 'Orion');
-  assert.equal(writes[0].maya_name, 'Nova Aurora');
-  assert.equal(writes[0].maya_voice, 'Aoede');
-  assert.equal(writes[0].maya_soul, 'Diretriz Aurora');
+  assert.equal(writes[0].jinx_name, 'Nova Aurora');
+  assert.equal(writes[0].jinx_voice, 'Aoede');
+  assert.equal(writes[0].jinx_soul, 'Diretriz Aurora');
   assert.equal(writes[0].permissions.internet, true);
   assert.equal(writes[0].permissions.terminal, false);
   assert.deepEqual(writes[0].allowed_paths, ['C:\\Trabalhos', 'D:\\Projetos']);
@@ -596,9 +596,9 @@ test('HUD projection cards clip rounded corners with overflow hidden and setting
     'Conatus must retain its emotion-dependent glow and amber highlight' 
   );
 
-  const mayaThemeCss = readFileSync(new URL('../frontend/src/persona-theme.css', import.meta.url), 'utf8');
-  assert.match(mayaThemeCss, /html\[data-persona="maya"\]\s+\.hud-word-card/, 'Maya theme must style .hud-word-card dual glow');
-  assert.match(mayaThemeCss, /html\[data-persona="maya"\]\s+\.hud-conatus-card/, 'Maya theme must style .hud-conatus-card dual glow');
+  const jinxThemeCss = readFileSync(new URL('../frontend/src/persona-theme.css', import.meta.url), 'utf8');
+  assert.match(jinxThemeCss, /html\[data-persona="jinx"\]\s+\.hud-word-card/, 'Jinx theme must style .hud-word-card dual glow');
+  assert.match(jinxThemeCss, /html\[data-persona="jinx"\]\s+\.hud-conatus-card/, 'Jinx theme must style .hud-conatus-card dual glow');
 
   const overlayMatch = settingsCss.match(/\.settings-drawer-overlay\s*\{([^}]*)\}/);
   assert.ok(overlayMatch, '.settings-drawer-overlay rule missing');
@@ -610,18 +610,18 @@ test('HUD projection cards clip rounded corners with overflow hidden and setting
   assert.match(modalMatch[1], /0,\s*240,\s*255/, '.settings-modal must carry cyan outer/edge dual glow');
 });
 
-test('guided highlight on voice-section-maya activates Maya voice subtab automatically', async t => {
+test('guided highlight on voice-section-jinx activates Jinx voice subtab automatically', async t => {
   const { window, doc } = await setup(t);
   window.dispatchEvent(new window.CustomEvent('elo:open-settings', {
-    detail: { tab: 'voice', highlight: 'voice-section-maya', reason: 'Escolha a voz da Maya aqui' },
+    detail: { tab: 'voice', highlight: 'voice-section-jinx', reason: 'Escolha a voz da Jinx aqui' },
   }));
   await new Promise(resolve => setTimeout(resolve, 90));
 
   assert.equal(doc.getElementById('tab-panel-voice').classList.contains('is-active'), true);
-  assert.equal(doc.getElementById('voice-tab-btn-maya').classList.contains('is-active'), true);
+  assert.equal(doc.getElementById('voice-tab-btn-jinx').classList.contains('is-active'), true);
   assert.equal(doc.getElementById('voice-tab-btn-elo').classList.contains('is-active'), false);
-  const mayaSection = doc.getElementById('voice-section-maya');
-  assert.ok(mayaSection.classList.contains('elo-field-highlight'), 'voice-section-maya should be highlighted');
+  const jinxSection = doc.getElementById('voice-section-jinx');
+  assert.ok(jinxSection.classList.contains('elo-field-highlight'), 'voice-section-jinx should be highlighted');
 });
 
 test('settings reports live open, tab change and close state to /api/ui/state', async t => {

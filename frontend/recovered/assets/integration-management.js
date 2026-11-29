@@ -25,7 +25,7 @@ const skillsList = byId("integration-skills-list");
 const personaMenu = byId("integration-skill-persona");
 const saveButton = byId("integration-save");
 const status = byId("integration-save-status");
-const soulFields = { elo: "soul", maya: "maya_soul" };
+const soulFields = { elo: "soul", jinx: "jinx_soul" };
 const skillNames = {
   "conexao-direta-aparelhos": "Conexão direta com aparelhos",
   "conversa-natural": "Conversa natural",
@@ -45,10 +45,10 @@ let activeTab = "mcp";
 let serviceDirty = false;
 let saving = false;
 let profiles;
-const pendingSkills = { elo: new Map(), maya: new Map() };
+const pendingSkills = { elo: new Map(), jinx: new Map() };
 
 function hasSkillChanges() {
-  return pendingSkills.elo.size > 0 || pendingSkills.maya.size > 0;
+  return pendingSkills.elo.size > 0 || pendingSkills.jinx.size > 0;
 }
 
 function updateSave() {

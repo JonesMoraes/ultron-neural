@@ -17,6 +17,12 @@ from typing import Any, Dict, List, Optional
 from commercial_paths import get_data_dir
 
 logger = logging.getLogger("elo_preference_cards")
+USER_MODEL_CATEGORIES = {
+    "project": "Projetos",
+    "decision": "Decisões",
+    "style": "Estilo e preferências",
+    "workflow": "Workflows e rotinas",
+}
 
 
 def _slugify(text: str) -> str:
@@ -70,6 +76,19 @@ def save_preference_card(
         "updated_at": now_iso,
         "path": str(card_path),
     }
+
+
+def save_user_model_item(
+    key: str,
+    content: str,
+    category: str,
+    tags: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Salva um item estruturado do modelo contínuo após confirmação do usuário."""
+    clean_category = str(category or "").strip().lower()
+    if clean_category not in USER_MODEL_CATEGORIES:
+        raise ValueError("Use project, decision, style ou workflow.")
+    return save_preference_card(key, content, category=clean_category, tags=tags)
 
 
 def _parse_card_file(path: Path) -> Optional[Dict[str, Any]]:
@@ -174,16 +193,31 @@ def build_preferences_context_block(max_tokens: int = 1500) -> str:
 
     lines = [
         "## Preferências do Usuário (Cartões Transparentes)",
-        "As seguintes preferências duradouras foram explicitamente salvas pelo usuário:",
+        "Os seguintes dados duradouros foram explicitamente salvos pelo usuário e permanecem editáveis:",
     ]
 
     total_chars = 0
     max_chars = max_tokens * 4  # estimativa aproximada
 
-    for c in cards:
-        entry = f"- **[{c['category'].upper()}] {c['key']}:** {c['content']}"
+    model_items = [card for card in cards if card.get("category") in USER_MODEL_CATEGORIES]
+    legacy_items = [card for card in cards if card.get("category") not in USER_MODEL_CATEGORIES]
+    for category, heading in USER_MODEL_CATEGORIES.items():
+        grouped = [card for card in model_items if card.get("category") == category]
+        if grouped:
+            lines.append(f"### {heading}")
+        for card in grouped:
+            entry = f"- **{card['key']}:** {card['content']}"
+            if total_chars + len(entry) > max_chars:
+                lines.append("... [demais itens do modelo do usuário truncados por limite de contexto]")
+                return "\n".join(lines)
+            lines.append(entry)
+            total_chars += len(entry)
+    if legacy_items:
+        lines.append("### Cartões legados")
+    for card in legacy_items:
+        entry = f"- **[{card['category'].upper()}] {card['key']}:** {card['content']}"
         if total_chars + len(entry) > max_chars:
-            lines.append("... [demais preferências truncadas por limite de contexto]")
+            lines.append("... [demais cartões truncados por limite de contexto]")
             break
         lines.append(entry)
         total_chars += len(entry)

@@ -174,7 +174,7 @@ async function syncApproved(record) {
   }
   const apiToken = await linkedToken(record);
   await verifyPrivate(record.name, apiToken, record.id);
-  const personas = [["elo", "ultron"], ["maya", "jinx"]];
+  const personas = [["elo", "ultron"], ["jinx", "jinx"]];
   const approvedByAgent = await Promise.all(personas.map(([persona]) => localJson("/api/memory/facts?persona=" + persona)));
   let updated = 0;
   let skipped = 0;

@@ -92,7 +92,7 @@
   --ui-24-18-10: 24, 18, 10;
   --ui-255-112-188: 255, 112, 188;
 }
-html[data-persona="maya"] {
+html[data-persona="jinx"] {
   --ui-255-186-8: 255, 8, 132;
   --ui-255-170-0: 255, 0, 128;
   --ui-16-185-129: 185, 16, 101;
@@ -186,7 +186,7 @@ html[data-persona="maya"] {
   --ui-255-184-0: 255, 105, 180;
 }
 
-html[data-persona="maya"] #chat-panel {
+html[data-persona="jinx"] #chat-panel {
   background: linear-gradient(135deg, rgba(255, 255, 255, .07) 0%, rgba(83, 14, 55, .30) 35%, rgba(21, 8, 21, .44) 100%);
   border-color: rgba(255, 130, 196, .28);
   border-top-color: rgba(255, 200, 232, .46);
@@ -196,20 +196,20 @@ html[data-persona="maya"] #chat-panel {
     inset 0 1px 1px rgba(255,210,232,.24),
     inset 0 -1px 1px rgba(0,0,0,.22);
 }
-html[data-persona="maya"] .assistant-message {
+html[data-persona="jinx"] .assistant-message {
   background: rgba(255, 130, 196, .065);
   border-color: rgba(255, 130, 196, .16);
   border-top-color: rgba(255, 190, 224, .26);
 }
-html[data-persona="maya"] .chat-input-glow-frame,
-html[data-persona="maya"] .hud-song-card,
-html[data-persona="maya"] .hud-clock-card,
-html[data-persona="maya"] .hud-weather-card,
-html[data-persona="maya"] .hud-sports-card,
-html[data-persona="maya"] .hud-celestial-card,
-html[data-persona="maya"] .settings-input:focus,
-html[data-persona="maya"] .settings-textarea:focus,
-html[data-persona="maya"] #diary-search-input:focus {
+html[data-persona="jinx"] .chat-input-glow-frame,
+html[data-persona="jinx"] .hud-song-card,
+html[data-persona="jinx"] .hud-clock-card,
+html[data-persona="jinx"] .hud-weather-card,
+html[data-persona="jinx"] .hud-sports-card,
+html[data-persona="jinx"] .hud-celestial-card,
+html[data-persona="jinx"] .settings-input:focus,
+html[data-persona="jinx"] .settings-textarea:focus,
+html[data-persona="jinx"] #diary-search-input:focus {
   --lights: conic-gradient(
     from var(--turn),
     rgba(25, 12, 28, 0.08) 0deg,
@@ -225,56 +225,27 @@ html[data-persona="maya"] #diary-search-input:focus {
     rgba(25, 12, 28, 0.08) 360deg
   );
 }
-html[data-persona="maya"] #chat-input { background: rgba(40,12,31,.26); }
-html[data-persona="maya"] .chat-input-glow-frame:focus-within #chat-input { background: rgba(38, 14, 30, 0.88); }
+html[data-persona="jinx"] #chat-input { background: rgba(40,12,31,.26); }
+html[data-persona="jinx"] .chat-input-glow-frame:focus-within #chat-input { background: rgba(38, 14, 30, 0.88); }
 
-html[data-persona="maya"] .hud-song-kicker {
+html[data-persona="jinx"] .hud-song-kicker {
   color: #ffe0ef;
 }
 
-html[data-persona="maya"] .hud-music-spotify-card {
-  --lights: linear-gradient(135deg, #f76cae 4%, #f5a2cc 32%, #b4e6c6 69%, #1ed760 100%);
-  background:
-    radial-gradient(ellipse at 12% 0%, rgba(255, 112, 183, 0.19), transparent 67%),
-    linear-gradient(155deg, rgba(81, 28, 64, 0.52), rgba(23, 12, 27, 0.69));
-  border: 1px solid transparent !important;
-  box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.55), 0 0 22px rgba(244, 99, 173, 0.20) !important;
-}
-
-html[data-persona="maya"] .hud-music-spotify-card::after {
-  opacity: 0.86;
-}
-
-html[data-persona="maya"] .hud-spotify-btn-play {
-  background: linear-gradient(135deg, #ffc0de, #f477ba) !important;
-  color: #371329 !important;
-  box-shadow: 0 0 12px rgba(244, 119, 186, 0.4) !important;
-}
-
-html[data-persona="maya"] .hud-spotify-btn-play:hover {
-  background: linear-gradient(135deg, #ffdbed, #ff95cb) !important;
-}
-
-html[data-persona="maya"] .hud-music-spotify-card .hud-music-status-pill.is-live {
-  color: #ffc1e2;
-  background: rgba(248, 116, 184, 0.14);
-  border-color: rgba(248, 116, 184, 0.35);
-}
-
-html[data-persona="maya"] .settings-input:focus,
-html[data-persona="maya"] .settings-textarea:focus,
-html[data-persona="maya"] #diary-search-input:focus {
+html[data-persona="jinx"] .settings-input:focus,
+html[data-persona="jinx"] .settings-textarea:focus,
+html[data-persona="jinx"] #diary-search-input:focus {
   background: 
     linear-gradient(#1c0a18, #1c0a18) padding-box,
     var(--lights) border-box !important;
   box-shadow: none !important;
 }
-html[data-persona="maya"] .hud-clock-card,
-html[data-persona="maya"] .hud-weather-card,
-html[data-persona="maya"] .hud-sports-card,
-html[data-persona="maya"] .hud-celestial-card,
-html[data-persona="maya"] .hud-conatus-card,
-html[data-persona="maya"] .hud-word-card {
+html[data-persona="jinx"] .hud-clock-card,
+html[data-persona="jinx"] .hud-weather-card,
+html[data-persona="jinx"] .hud-sports-card,
+html[data-persona="jinx"] .hud-celestial-card,
+html[data-persona="jinx"] .hud-conatus-card,
+html[data-persona="jinx"] .hud-word-card {
   box-shadow:
     -10px -2px 28px -6px rgba(0, 240, 255, 0.28),
     10px 2px 28px -6px rgba(255, 46, 147, 0.30),
@@ -282,54 +253,54 @@ html[data-persona="maya"] .hud-word-card {
     inset 0 1px 1px 0 rgba(255, 255, 255, 0.28),
     inset 0 -1px 1px 0 rgba(0, 0, 0, 0.25);
 }
-html[data-persona="maya"] .hud-conatus-card,
-html[data-persona="maya"] .hud-word-card {
+html[data-persona="jinx"] .hud-conatus-card,
+html[data-persona="jinx"] .hud-word-card {
   background: linear-gradient(145deg, rgba(0, 240, 255, 0.08) 0%, rgba(20, 14, 28, 0.38) 44%, rgba(255, 46, 147, 0.09) 76%, rgba(10, 6, 14, 0.52) 100%);
 }
-html[data-persona="maya"] .hud-clock-card::before,
-html[data-persona="maya"] .hud-weather-card::before,
-html[data-persona="maya"] .hud-sports-card::before,
-html[data-persona="maya"] .hud-celestial-card::before,
-html[data-persona="maya"] .hud-conatus-card::before,
-html[data-persona="maya"] .hud-word-card::before {
+html[data-persona="jinx"] .hud-clock-card::before,
+html[data-persona="jinx"] .hud-weather-card::before,
+html[data-persona="jinx"] .hud-sports-card::before,
+html[data-persona="jinx"] .hud-celestial-card::before,
+html[data-persona="jinx"] .hud-conatus-card::before,
+html[data-persona="jinx"] .hud-word-card::before {
   background:
     radial-gradient(circle at 16% 84%, rgba(0, 240, 255, 0.18) 0%, rgba(56, 189, 248, 0.07) 34%, transparent 62%),
     radial-gradient(circle at 84% 16%, rgba(255, 46, 147, 0.20) 0%, rgba(255, 20, 147, 0.07) 34%, transparent 62%);
 }
-html[data-persona="maya"] .hud-weather-time-indicator { color: #ff8bc3; }
-html[data-persona="maya"] .hud-clock-badge {
+html[data-persona="jinx"] .hud-weather-time-indicator { color: #ff8bc3; }
+html[data-persona="jinx"] .hud-clock-badge {
   color: #f9a8d4;
 }
-html[data-persona="maya"] .hud-clock-digits {
+html[data-persona="jinx"] .hud-clock-digits {
   color: #f0f9ff !important;
   text-shadow:
     0 0 18px rgba(56, 189, 248, 0.95),
     0 0 38px rgba(0, 240, 255, 0.55),
     0 2px 8px rgba(0, 0, 0, 0.72) !important;
 }
-html[data-persona="maya"] .hud-clock-colon {
+html[data-persona="jinx"] .hud-clock-colon {
   color: #38bdf8 !important;
   text-shadow: 0 0 16px rgba(56, 189, 248, 0.9) !important;
 }
-html[data-persona="maya"] .hud-clock-seconds {
+html[data-persona="jinx"] .hud-clock-seconds {
   color: #7dd3fc !important;
   text-shadow: 0 0 14px rgba(56, 189, 248, 0.78) !important;
 }
-html[data-persona="maya"] .hud-sports-header {
+html[data-persona="jinx"] .hud-sports-header {
   background: linear-gradient(110deg, rgba(0, 240, 255, 0.14) 0%, rgba(28, 12, 34, 0.58) 50%, rgba(255, 46, 147, 0.18) 100%);
   border-bottom-color: rgba(255, 46, 147, 0.22);
 }
-html[data-persona="maya"] .hud-sports-espn-tag.is-google {
+html[data-persona="jinx"] .hud-sports-espn-tag.is-google {
   background: linear-gradient(135deg, rgba(0, 240, 255, 0.24), rgba(255, 46, 147, 0.28));
   border-color: rgba(255, 46, 147, 0.48);
 }
-html[data-persona="maya"] .hud-sports-vs-badge {
+html[data-persona="jinx"] .hud-sports-vs-badge {
   background: linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(255, 46, 147, 0.22));
   border-color: rgba(255, 46, 147, 0.48);
   color: #fbcfe8;
   text-shadow: 0 0 10px rgba(255, 46, 147, 0.45);
 }
-html[data-persona="maya"] .hud-sports-google-summary {
+html[data-persona="jinx"] .hud-sports-google-summary {
   background: linear-gradient(135deg, rgba(0, 240, 255, 0.10), rgba(24, 12, 30, 0.65) 55%, rgba(255, 46, 147, 0.10));
   border-color: rgba(255, 46, 147, 0.24);
   border-left-color: rgba(255, 46, 147, 0.85);
@@ -337,20 +308,20 @@ html[data-persona="maya"] .hud-sports-google-summary {
 
 /* Dynamic HUDs supply inline accents; keep those in the active persona too,
    except Conatus cards/pills which must preserve each real emotion's color. */
-html[data-persona="maya"] [style*="--glow-accent"]:not(.hud-conatus-card),
-html[data-persona="maya"] [style*="--lamp-glow"] {
+html[data-persona="jinx"] [style*="--glow-accent"]:not(.hud-conatus-card),
+html[data-persona="jinx"] [style*="--lamp-glow"] {
   --glow-accent: #ff58ad !important;
   --lamp-glow: #ff58ad !important;
 }
-html[data-persona="maya"] .hud-metric-val,
-html[data-persona="maya"] .hud-security-tile-value { color: #ff8bc3 !important; }
-html[data-persona="maya"] .hud-meter-fill,
-html[data-persona="maya"] .hud-image-badge-dot,
-html[data-persona="maya"] .hud-smart-pulse-dot {
+html[data-persona="jinx"] .hud-metric-val,
+html[data-persona="jinx"] .hud-security-tile-value { color: #ff8bc3 !important; }
+html[data-persona="jinx"] .hud-meter-fill,
+html[data-persona="jinx"] .hud-image-badge-dot,
+html[data-persona="jinx"] .hud-smart-pulse-dot {
   background: #ff58ad !important;
   box-shadow: 0 0 8px rgba(255,88,173,.5) !important;
 }
-html[data-persona="maya"] .hud-server-telemetry-card {
+html[data-persona="jinx"] .hud-server-telemetry-card {
   background: linear-gradient(
     158deg,
     rgba(22, 11, 30, 0.92) 0%,
@@ -365,12 +336,12 @@ html[data-persona="maya"] .hud-server-telemetry-card {
     0 28px 70px -12px rgba(0, 0, 0, 0.88),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
-html[data-persona="maya"] .hud-telemetry-heading {
+html[data-persona="jinx"] .hud-telemetry-heading {
   color: #f9a8d4;
 }
-html[data-persona="maya"] .hud-tech-corner {
+html[data-persona="jinx"] .hud-tech-corner {
   border-color: rgba(255, 88, 173, 0.72);
 }
-html[data-persona="maya"] .hud-telemetry-sig {
+html[data-persona="jinx"] .hud-telemetry-sig {
   color: rgba(249, 168, 212, 0.78);
 }

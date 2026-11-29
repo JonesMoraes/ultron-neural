@@ -27,7 +27,7 @@ class StartupWelcomeTests(unittest.TestCase):
                 self.assertIn('montamos uma lista',prompt)
                 self.assertNotIn('sessão antiga',prompt)
                 self.assertNotIn('sessão de agora',prompt)
-                self.assertIsNone(startup_welcome.claim('maya',now=stamp))
+                self.assertIsNone(startup_welcome.claim('jinx',now=stamp))
                 startup_welcome.allow_retry()
                 self.assertIsNotNone(startup_welcome.claim('elo',now=stamp))
 
@@ -89,7 +89,7 @@ class StartupLiveTests(unittest.IsolatedAsyncioTestCase):
         connections = iter((first, second))
         client = SimpleNamespace(aio=SimpleNamespace(live=SimpleNamespace(connect=connect)))
         browser = Browser()
-        with tempfile.TemporaryDirectory(dir=Path.cwd()) as folder, patch('startup_welcome.get_data_dir', return_value=Path(folder)), patch('elo_memory.get_current_session_turns', return_value=[]), patch('elo_memory.record_turn') as record, patch('elo_tools.duck_spotify'), patch('elo_quota_sentinel.record_request'):
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as folder, patch('startup_welcome.get_data_dir', return_value=Path(folder)), patch('elo_memory.get_current_session_turns', return_value=[]), patch('elo_memory.record_turn') as record, patch('elo_quota_sentinel.record_request'):
             startup_welcome.prepare(dt.datetime(2026,11,25,20))
             await ws_server._run_live_session_once(browser,client,'test-model',None,'elo','test-voice')
             await ws_server._run_live_session_once(browser,client,'test-model',None,'elo','test-voice',is_reconnect=True)

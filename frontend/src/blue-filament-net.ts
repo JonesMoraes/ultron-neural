@@ -19,8 +19,8 @@ export interface BlueFilamentUniforms {
 }
 
 const ELO_NODE_COUNT = 520;
-const MAYA_CYAN_COUNT = 240;
-const MAYA_PURPLE_COUNT = 340;
+const JINX_CYAN_COUNT = 240;
+const JINX_PURPLE_COUNT = 340;
 
 export interface FilamentNetworkOptions {
   targetPink?: 0 | 1;
@@ -269,7 +269,7 @@ export function createBlueFilamentNetwork(
         bands.push({
           candidates: cyanCandidates,
           totalWeight: cyanWeight,
-          nodeCount: includeMagenta ? MAYA_CYAN_COUNT : ELO_NODE_COUNT,
+          nodeCount: includeMagenta ? JINX_CYAN_COUNT : ELO_NODE_COUNT,
           bandVal: 0.0,
           spreadBase: includeMagenta ? 0.002 : 0.003,
           spreadAmp: includeMagenta ? 0.009 : 0.012,
@@ -279,7 +279,7 @@ export function createBlueFilamentNetwork(
         bands.push({
           candidates: purpleCandidates,
           totalWeight: purpleWeight,
-          nodeCount: MAYA_PURPLE_COUNT,
+          nodeCount: JINX_PURPLE_COUNT,
           bandVal: 1.0,
           spreadBase: 0.002,
           spreadAmp: 0.009,

@@ -149,6 +149,48 @@ def retomar_plano_tarefa(plan_path: str = '') -> str:
     return json.dumps(_plan_summary(goal,checks,findings,progress,path),ensure_ascii=False)
 
 
+def review_current_conversation_for_learning() -> str:
+    """Analisa uma conversa para sugerir uma lição; nunca grava sem confirmação explícita."""
+    from elo_learning_loop import review_current_conversation_for_learning as review
+    return review()
+
+
+def list_learned_skills() -> str:
+    """Lista slash-commands, skills descobertas e bundles disponíveis."""
+    from elo_learning_loop import list_skills
+    return json.dumps(list_skills(), ensure_ascii=False)
+
+
+def save_learned_skill(name: str, content: str, triggers: str = '') -> str:
+    """Salva uma skill Agent Skills após pedido ou confirmação explícita do usuário."""
+    from elo_learning_loop import save_as_skill
+    trigger_list = [item.strip() for item in (triggers or '').split(',') if item.strip()]
+    return str(save_as_skill(name, content, trigger_list))
+
+
+def refine_learned_skill(name: str, feedback: str) -> str:
+    """Refina uma skill aprendida usando feedback autorizado pelo usuário."""
+    from elo_learning_loop import refine_skill
+    return str(refine_skill(name, feedback))
+
+
+def create_skill_bundle(bundle_name: str, skills: str) -> str:
+    """Cria um bundle nomeado de até cinco skills, informadas por nomes separados por vírgula."""
+    from elo_learning_loop import save_skill_bundle
+    names = [item.strip().lstrip('/') for item in (skills or '').split(',') if item.strip()]
+    return save_skill_bundle(bundle_name, names)
+
+
+def save_user_model_item(key: str, content: str, category: str, confirmed_by_user: bool = False, tags: str = '') -> str:
+    """Persiste projeto, decisão, estilo ou workflow apenas após confirmação explícita do usuário."""
+    if confirmed_by_user is not True:
+        raise PermissionError('Peça confirmação explícita antes de persistir esse dado.')
+    import elo_preference_cards
+    tag_list = [item.strip() for item in (tags or '').split(',') if item.strip()]
+    card = elo_preference_cards.save_user_model_item(key, content, category, tag_list)
+    return f"Item '{card['key']}' salvo na categoria {card['category']} em {card['path']}."
+
+
 def _find_libreoffice():
     executable = shutil.which('soffice')
     if executable:

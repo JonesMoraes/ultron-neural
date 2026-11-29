@@ -33,12 +33,12 @@ test('main.ts trata eventos de agenda, lembretes ativos e automute', () => {
   assert.ok(mainTs.includes('settings_updated'), 'main.ts deve repassar settings_updated para sincronizar o painel ao vivo');
 });
 
-test('iluminacao estatica suave nos cantos inferior esquerdo e superior direito para Elo e Maya', () => {
+test('iluminacao estatica suave nos cantos inferior esquerdo e superior direito para Elo e Jinx', () => {
   assert.ok(html.includes('id="corner-ambient-lighting"'), 'index.html deve incluir camada #corner-ambient-lighting');
   assert.match(css, /#corner-ambient-lighting/);
   assert.match(css, /\.corner-glow-bl/);
   assert.match(css, /\.corner-glow-tr/);
-  assert.match(css, /html\[data-persona="maya"\]\s*#corner-ambient-lighting|html\[data-persona="maya"\]\s*\.corner-glow/);
+  assert.match(css, /html\[data-persona="jinx"\]\s*#corner-ambient-lighting|html\[data-persona="jinx"\]\s*\.corner-glow/);
   const cornerSection = css.slice(css.indexOf('#corner-ambient-lighting'), css.indexOf('#corner-ambient-lighting') + 2600);
   assert.ok(!cornerSection.includes('chatInputGlowTravel'), 'A iluminação dos cantos deve ser estática e não girar');
   assert.ok(cornerSection.includes('#00f0ff') || cornerSection.includes('0, 240, 255'), 'Elo deve ter tom azul ciano nos cantos');

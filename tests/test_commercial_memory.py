@@ -33,37 +33,37 @@ class MemoryTests(unittest.TestCase):
         self.memory = importlib.import_module('elo_memory')
 
     def test_personas_keep_distinct_persistent_turns(self):
-        for persona in ('elo', 'maya'):
+        for persona in ('elo', 'jinx'):
             with self.memory.persona_scope(persona):
                 self.memory.record_turn('user', 'privado-' + persona)
         self.memory = importlib.reload(self.memory)
-        for persona in ('elo', 'maya'):
+        for persona in ('elo', 'jinx'):
             with self.memory.persona_scope(persona):
                 turns = self.memory.get_current_session_turns()
                 self.assertEqual([t['content'] for t in turns], ['privado-' + persona])
                 self.assertEqual(self.memory._load_stats()['total_turns_recorded'], 1)
 
     def test_archives_summary_and_search_do_not_leak(self):
-        with self.memory.persona_scope('maya'):
+        with self.memory.persona_scope('jinx'):
             for i in range(3):
-                self.memory.record_turn('user', 'segredo-maya-' + str(i))
+                self.memory.record_turn('user', 'segredo-jinx-' + str(i))
             result = self.memory.compact_session(keep_recent=1)
             self.assertTrue(result['compacted'])
-            self.assertIn('segredo-maya', self.memory.search_memory('segredo-maya'))
-            self.assertIn('segredo-maya', self.memory.get_compacted_memory())
+            self.assertIn('segredo-jinx', self.memory.search_memory('segredo-jinx'))
+            self.assertIn('segredo-jinx', self.memory.get_compacted_memory())
         with self.memory.persona_scope('elo'):
-            self.assertNotIn('segredo-maya', self.memory.get_compacted_memory())
-            self.assertNotIn('Registros encontrados', self.memory.search_memory('segredo-maya'))
+            self.assertNotIn('segredo-jinx', self.memory.get_compacted_memory())
+            self.assertNotIn('Registros encontrados', self.memory.search_memory('segredo-jinx'))
             self.assertEqual(self.memory._load_stats()['total_compactions'], 0)
 
     def test_scope_restores_after_exception_and_rejects_path_traversal(self):
         with self.assertRaises(RuntimeError):
-            with self.memory.persona_scope('maya'):
+            with self.memory.persona_scope('jinx'):
                 raise RuntimeError('teste')
         self.memory.record_turn('user', 'elo-default')
-        with self.memory.persona_scope('maya'):
+        with self.memory.persona_scope('jinx'):
             self.assertEqual(self.memory.get_current_session_turns(), [])
-        for invalid in ('../private', '', 'MAYA', None):
+        for invalid in ('../private', '', 'JINX', None):
             with self.assertRaises(ValueError):
                 with self.memory.persona_scope(invalid):
                     pass
@@ -76,16 +76,16 @@ class MemoryTests(unittest.TestCase):
                 await asyncio.sleep(0)
                 return self.memory.get_current_session_turns()[0]['content']
         async def run():
-            return await asyncio.gather(worker('elo'), worker('maya'))
-        self.assertEqual(asyncio.run(run()), ['elo', 'maya'])
+            return await asyncio.gather(worker('elo'), worker('jinx'))
+        self.assertEqual(asyncio.run(run()), ['elo', 'jinx'])
 
     def test_parallel_writers_do_not_lose_turns(self):
         def worker(i):
-            with self.memory.persona_scope('maya'):
+            with self.memory.persona_scope('jinx'):
                 self.memory.record_turn('user', str(i))
         with ThreadPoolExecutor(max_workers=8) as pool:
             list(pool.map(worker, range(40)))
-        with self.memory.persona_scope('maya'):
+        with self.memory.persona_scope('jinx'):
             turns = self.memory.get_current_session_turns()
             self.assertEqual(len(turns), 40)
             self.assertEqual(len({t['content'] for t in turns}), 40)

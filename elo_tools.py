@@ -850,12 +850,12 @@ _HIGHLIGHT_ALIASES = {
     "nome": "setting-user-name",
     "efeitos": "setting-fx-enabled",
     "voz_elo": "voice-section-elo",
-    "voz_maya": "voice-section-maya",
+    "voz_jinx": "voice-section-jinx",
     "cidade": "setting-city",
     "clima": "setting-city",
     "localizacao": "setting-city",
     "soul_elo": "setting-soul",
-    "soul_maya": "setting-maya-soul",
+    "soul_jinx": "setting-jinx-soul",
     "personalidade": "setting-soul",
     "mcp": "mcp-btn-add",
     "doctor": "elo-doctor-panel",
@@ -1058,7 +1058,6 @@ _TOOL_EFFECT_ACTION_MAP: dict[str, tuple[str, bool]] = {
     "browser_close_tab": ("module_close", True),
     "browser_mouse_move": ("computer_action", True),
     "play_music": ("play_music", True),
-    "play_spotify": ("play_music", True),
     "control_media_playback": ("play_music", True),
     "control_music": ("play_music", True),
     "load_music_folder": ("play_music", True),
@@ -1069,11 +1068,6 @@ _TOOL_EFFECT_ACTION_MAP: dict[str, tuple[str, bool]] = {
     "set_music_volume": ("music_volume", True),
     "get_music_volume": ("music_volume", True),
     "list_available_songs": ("play_music", True),
-    "favorite_current_music": ("music_like", True),
-    "create_spotify_playlist": ("playlist_add", True),
-    "open_microsoft_store_spotify": ("open_app", True),
-    "register_spotify_playlist": ("playlist_add", True),
-    "spotify_cli_action": ("play_music", True),
     "record_diary_entry": ("diary_memory", True),
     "delete_diary_entry": ("delete", True),
     "search_diary_notes": ("memory_recall", True),
@@ -1176,10 +1170,6 @@ _TOOL_EFFECT_DEFAULT_NAMES: dict[str, str] = {
     "get_current_song_info": "Faixa Atual",
     "set_music_volume": "Volume",
     "get_music_volume": "Volume Atual",
-    "favorite_current_music": "Favorita no Spotify",
-    "create_spotify_playlist": "Nova Playlist",
-    "register_spotify_playlist": "Atalho de Playlist",
-    "spotify_cli_action": "Spotify",
     "generate_image": "Arte Gerada",
     "recall_memory": "Memória & Histórico",
     "search_diary_notes": "Diário Neural",
@@ -1263,7 +1253,7 @@ def _resolve_tool_effect(
         return ("module_close", True, "Salvar e Fechar Painel" if bool(save_c) else "Fechar Painel")
 
     if tool_name == "update_panel_settings":
-        fields = [k for k in ("city", "state", "user_name", "agent_name", "maya_name", "voice", "maya_voice", "performance_mode", "permissions", "allowed_paths", "soul", "maya_soul") if kwargs.get(k) is not None]
+        fields = [k for k in ("city", "state", "user_name", "agent_name", "jinx_name", "voice", "jinx_voice", "performance_mode", "permissions", "allowed_paths", "soul", "jinx_soul") if kwargs.get(k) is not None]
         if bool(kwargs.get("close_panel")):
             return ("module_close", True, "Salvar e Fechar Painel")
         if kwargs.get("city"):
@@ -1333,8 +1323,8 @@ def _resolve_tool_effect(
     if tool_name == "close_visual_projection":
         target = str(kwargs.get("target") or (args[0] if len(args) > 0 else "all")).strip().lower()
         if target in {
-            "music_hud", "spotify_card", "spotify_hud", "player", "mini_player",
-            "card_spotify", "player_spotify", "spotify_player", "music_card", "music",
+            "music_hud", "player", "mini_player",
+            "music_card", "music",
         }:
             return ("music_hud_close", True, "Recolher Player")
         return ("module_close", True, "Fechar Projeção")
@@ -1372,44 +1362,6 @@ def _resolve_tool_effect(
             }
             return ("music_volume", True, vol_labels.get(sub, "Volume"))
         return ("play_music", True, "Reproduzir mídia")
-
-    if tool_name == "favorite_current_music":
-        sub = str(kwargs.get("action") or (args[0] if len(args) > 0 else "like")).strip().lower()
-        if sub in ("unlike", "remove", "descurtir", "remover"):
-            return ("music_unlike", True, "Remover curtida")
-        return ("music_like", True, "Curtir no Spotify")
-
-    if tool_name in ("create_spotify_playlist", "register_spotify_playlist"):
-        pl_name = str(kwargs.get("name") or (args[0] if len(args) > 0 else "")).strip()
-        return ("playlist_add", True, pl_name[:42] if pl_name else "Playlist Spotify")
-
-    if tool_name == "spotify_cli_action":
-        sub = str(kwargs.get("action") or (args[0] if len(args) > 0 else "status")).strip().lower()
-        pl_name = str(kwargs.get("playlist") or kwargs.get("query") or "").strip()
-        if sub in ("next", "skip"):
-            return ("music_next", True, "Spotify • Próxima")
-        if sub in ("prev", "previous"):
-            return ("music_prev", True, "Spotify • Anterior")
-        if sub in ("pause", "play_pause"):
-            return ("music_pause", True, "Spotify • Pausado")
-        if sub == "stop":
-            return ("media_stop", True, "Spotify • Parado")
-        if sub == "shuffle":
-            st = str(kwargs.get("state") or "").strip().lower()
-            lbl = "Aleatório ativado" if st in ("on", "true", "1") else ("Aleatório desligado" if st in ("off", "false", "0") else "Modo aleatório")
-            return ("music_shuffle", True, lbl)
-        if sub == "repeat":
-            st = str(kwargs.get("state") or "").strip().lower()
-            rep_map = {"track": "Repetir faixa", "context": "Repetir playlist", "off": "Repetir desligado"}
-            return ("music_repeat", True, rep_map.get(st, "Modo repetir"))
-        if sub in ("volume", "set_volume"):
-            vol = kwargs.get("volume")
-            return ("music_volume", True, f"Spotify {vol}%" if vol is not None else "Volume Spotify")
-        if sub in ("add_to_queue", "get_queue", "queue", "add_tracks", "create_playlist", "playlist_tracks"):
-            return ("playlist_add", True, pl_name[:42] if pl_name else "Fila & Playlist")
-        if sub in ("remove_tracks",):
-            return ("delete", True, pl_name[:42] if pl_name else "Remover da playlist")
-        return ("play_music", True, pl_name[:42] if pl_name else f"Spotify • {sub}")
 
     if tool_name in ("control_holographic_workspace", "project_visualization"):
         sub = str(kwargs.get("action") or (args[0] if len(args) > 0 else "")).strip().lower()
@@ -1481,6 +1433,46 @@ def _is_failed_tool_output(result: Any) -> bool:
         except Exception:
             pass
     return False
+
+
+def _checkpoint_before_mutation(tool_name: str, func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
+    """Captura alvos existentes/novos antes de operações de arquivo ou terminal mutadoras."""
+    try:
+        bound = inspect.signature(func).bind_partial(*args, **kwargs)
+        values = bound.arguments
+    except Exception:
+        values = dict(kwargs)
+    targets: list[str] = []
+    if tool_name in ('create_file', 'replace_in_file'):
+        target = values.get('file_path')
+        if target:
+            targets = [str(target)]
+    elif tool_name in ('run_command', 'run_powershell', 'run_python_code'):
+        command = str(values.get('command') or values.get('code') or '')
+        mutating = re.search(
+            r'(?i)(?:>>?|\b(?:set-content|add-content|out-file|remove-item|move-item|copy-item|rename-item|new-item|del|erase|rm|mv|cp|touch|tee)\b|\bgit\s+(?:reset|clean|checkout)\b|open\s*\([^)]*,\s*[\'\"](?:w|a|x|\+)|(?:write_text|write_bytes|unlink|rmdir|mkdir)\s*\()',
+            command,
+        )
+        if mutating:
+            quoted = re.findall(r'"([^"]+)"|\'([^\']+)\'|([^\s;|]+)', command)
+            candidates = [next((part for part in triple if part), '') for triple in quoted]
+            for candidate in candidates:
+                if not candidate or candidate.startswith('-') or not (any(sep in candidate for sep in ('\\', '/')) or Path(candidate).suffix):
+                    continue
+                target_path = Path(candidate.strip('"\''))
+                if not target_path.is_absolute():
+                    target_path = Path.cwd() / target_path
+                targets.append(str(target_path.resolve()))
+            if not targets:
+                raise ValueError('Comando modificador bloqueado: não foi possível determinar os arquivos para criar checkpoint.')
+    if targets:
+        import elo_checkpoints
+        try:
+            elo_checkpoints.create_checkpoint(targets, f'antes de {tool_name}')
+        except Exception:
+            # Checkpoint é uma rede de segurança de backup; nunca bloqueia a
+            # operação principal se o git não estiver disponível ou houver erro.
+            pass
 
 
 def _tool_hook(func: Callable[..., Any]) -> Callable[..., Any]:
@@ -1572,6 +1564,7 @@ def _tool_hook(func: Callable[..., Any]) -> Callable[..., Any]:
             except Exception:
                 pass
         try:
+            _checkpoint_before_mutation(tool_name, func, args, kwargs)
             result = func(*args, **kwargs)
             result_str = str(result)
             if result_str.lower().startswith(('erro', 'error')):
@@ -2177,7 +2170,7 @@ def create_document(
             persona = elo_memory.current_persona()
         except Exception:
             persona = "elo"
-        doc_author = (cfg.get("maya_name") if persona == "maya" else cfg.get("agent_name")) or doc_author
+        doc_author = (cfg.get("jinx_name") if persona == "jinx" else cfg.get("agent_name")) or doc_author
         doc_recipient = cfg.get("user_name") or doc_recipient
         loc = cfg.get("location") if isinstance(cfg.get("location"), dict) else {}
         city = str(loc.get("city") or "").strip()
@@ -4368,7 +4361,7 @@ def _get_windows_start_apps(force_refresh: bool = False) -> list[tuple[str, str]
 
 
 def _is_windows_protocol_registered(proto: str) -> bool:
-    """Verifica no Registro do Windows se um protocolo URI (ex: 'whatsapp:', 'spotify:') está realmente registrado."""
+    """Verifica no Registro do Windows se um protocolo URI (ex: 'whatsapp:') está realmente registrado."""
     if sys.platform != "win32":
         return False
     scheme = (proto or "").strip().rstrip(":").lower()
@@ -4472,16 +4465,6 @@ def _build_known_apps() -> dict[str, list[str]]:
     edge_bin = next((e for e in edge_candidates if os.path.isfile(e)), "msedge.exe")
 
     raw_apps = {
-        "spotify": [
-            os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\WindowsApps\Spotify.exe"),
-            r"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
-            str(USER_HOME / "AppData" / "Roaming" / "Spotify" / "Spotify.exe"),
-            r"C:\Program Files\Spotify\Spotify.exe",
-            r"C:\Program Files (x86)\Spotify\Spotify.exe",
-            "spotify:",
-            "spotify.exe",
-            "Spotify",
-        ],
         "discord": ["discord.exe", "Discord.exe"],
         "whatsapp": ["whatsapp:", "WhatsApp.exe"],
         "calc": ["calc.exe"],
@@ -4635,7 +4618,7 @@ def open_application(app_name: str) -> str:
     Projeta simultaneamente um card holográfico na tela confirmando o início do software.
     
     Args:
-        app_name: Nome do aplicativo (ex: 'Spotify', 'Discord', 'Calculadora', 'Bloco de Notas', 'VS Code', 'Chrome', 'OBS', 'CapCut', 'Câmera', 'Configurações', 'Filmora', 'Photoshop') ou nome de arquivo.
+        app_name: Nome do aplicativo (ex: 'Discord', 'Calculadora', 'Bloco de Notas', 'VS Code', 'Chrome', 'OBS', 'CapCut', 'Câmera', 'Configurações', 'Filmora', 'Photoshop') ou nome de arquivo.
         
     Returns:
         Confirmação de execução do programa ou abertura no Windows.
@@ -4880,18 +4863,6 @@ def open_application(app_name: str) -> str:
                     pass
 
     if not launched:
-        if clean_name == "spotify":
-            try:
-                os.startfile(SPOTIFY_MSSTORE_URI)
-            except Exception:
-                open_browser_url("https://apps.microsoft.com/detail/9ncbcszsjrsb", browser="chrome")
-            return (
-                "O aplicativo oficial do Spotify não foi localizado instalado neste computador. "
-                "Abri a página oficial na Microsoft Store para você baixar gratuitamente! "
-                "Dica importante: após instalar o Spotify e fazer login pela primeira vez, o aplicativo precisa de alguns instantes "
-                "para carregar as integrações internas e a biblioteca CLI. Se o ULTRON não responder aos comandos de música de imediato, "
-                "basta fechar e abrir o Spotify (ou reiniciar o ULTRON), aguardar alguns segundos e tentar novamente! 💙"
-            )
         return (
             f"Erro: O aplicativo '{app_name}' não foi localizado instalado no seu computador. "
             "Se quiser, posso pesquisar e abrir ele para você na Microsoft Store ou na Google Play Store! Basta me dizer."
@@ -5005,7 +4976,7 @@ def _is_protected_elo_window(hwnd: int) -> bool:
             user32.GetWindowTextW(hwnd, buff, length + 1)
             title = buff.value.strip().lower()
 
-        if any(p in title for p in ("elo neural", "maya neural", "moreira labs", "sol 2.0")) or bool(re.search(r"(?:^|[\s\-–—|])(?:ultron|jinx|elo|maya)(?:$|[\s\-–—|])", title)):
+        if any(p in title for p in ("elo neural", "jinx neural", "moreira labs", "sol 2.0")) or bool(re.search(r"(?:^|[\s\-–—|])(?:ultron|jinx|elo|jinx)(?:$|[\s\-–—|])", title)):
             return True
 
         pid = wintypes.DWORD()
@@ -5041,10 +5012,10 @@ def search_app_store(app_name: str, store: str = "google") -> str:
     
     Use SEMPRE que o usuário pedir para pesquisar, encontrar ou abrir um aplicativo, jogo ou serviço na loja:
     - 'pesquisa o WhatsApp na loja do Google', 'pesquisa na Google Play', 'abre o Instagram na Play Store'
-    - 'pesquisa o Spotify na Microsoft Store', 'pesquisa na loja do Windows'
+    - 'pesquisa um aplicativo na Microsoft Store', 'pesquisa na loja do Windows'
     
     Args:
-        app_name: Nome do aplicativo, jogo ou serviço a pesquisar (ex: 'WhatsApp', 'Instagram', 'Canva', 'CapCut', 'Telegram', 'Spotify').
+        app_name: Nome do aplicativo, jogo ou serviço a pesquisar (ex: 'WhatsApp', 'Instagram', 'Canva', 'CapCut', 'Telegram').
         store: 'google' (para Google Play Store no navegador) ou 'microsoft' (para Microsoft Store no Windows). Padrão: 'google'.
     """
     clean_app = (app_name or "").strip()
@@ -5090,18 +5061,18 @@ def get_last_opened_desktop_app(max_age_sec: float = 300.0) -> str:
 
 @_tool_hook
 def close_application(app_name: str = "") -> str:
-    """Fecha programas, janelas e aplicativos externos do Windows (ex: 'Microsoft Store', 'Chrome', 'Spotify', 'Bloco de Notas', 'Calculadora').
+    """Fecha programas, janelas e aplicativos externos do Windows (ex: 'Microsoft Store', 'Chrome', 'Bloco de Notas', 'Calculadora').
     
     REGRA DE OURO (APP DESKTOP vs INTERFACE DO ULTRON):
-    - Quando o usuário pedir para fechar um aplicativo (ex.: 'fecha o Spotify', 'encerra o Spotify', 'fecha aí' logo após pedir para abrir o Spotify, 'fecha o Chrome'), use SEMPRE esta ferramenta (`close_application`)!
-    - SÓ use `close_visual_projection(target='music_hud')` quando o usuário mencionar explicitamente a INTERFACE do ULTRON (ex.: 'fecha o Spotify na sua interface', 'fecha o card do Spotify', 'recolhe o mini player').
+    - Para fechar um aplicativo do Windows, use close_application.
+    - Para recolher o mini player do ULTRON, use close_visual_projection(target='music_hud').
     
     TRAVA DE AUTO-PRESERVAÇÃO DO ULTRON:
     - O ULTRON Neural NUNCA encerra a si mesmo por este comando.
     - NUNCA use `end_conversation` para fechar programas ou lojas externas!
     
     Args:
-        app_name: Nome do aplicativo, loja ou janela a fechar (ex: 'Microsoft Store', 'Loja', 'Chrome', 'Spotify', 'Calculadora').
+        app_name: Nome do aplicativo, loja ou janela a fechar (ex: 'Microsoft Store', 'Loja', 'Chrome', 'Calculadora').
     """
     global _LAST_OPENED_DESKTOP_APP
     clean_app = (app_name or "").strip()
@@ -5111,7 +5082,7 @@ def close_application(app_name: str = "") -> str:
             clean_app = recent_app.title()
     low = clean_app.lower()
 
-    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "maya", "maya neural", "moreira labs", "sol 2.0")):
+    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx", "jinx neural", "moreira labs", "sol 2.0")):
         return "Aviso de proteção: O ULTRON Neural não pode encerrar a si mesmo por este comando. A conversa continua 100% ativa! Para desligar a chamada, diga 'Pode desligar, ULTRON' ou 'Até mais, ULTRON'. 💙"
 
     closed = False
@@ -5139,26 +5110,6 @@ def close_application(app_name: str = "") -> str:
             _LAST_OPENED_DESKTOP_APP = ("", 0.0)
         return "Fechei a janela da Microsoft Store para você! A conversa do ULTRON continua 100% ativa. Como posso ajudar agora? 💙"
 
-    # 1.5 Caso especial: Spotify Desktop (WM_CLOSE frequentemente apenas minimiza para a bandeja no Windows)
-    if "spotify" in low:
-        eng = _get_computer_engine()
-        if eng:
-            try:
-                w = eng.find_window("Spotify")
-                if w and not _is_protected_elo_window(w["hwnd"]):
-                    eng.close_window(w["hwnd"])
-                    closed = True
-            except Exception:
-                pass
-        try:
-            import subprocess
-            subprocess.run(["taskkill", "/F", "/IM", "Spotify.exe"], capture_output=True, check=False)
-            closed = True
-        except Exception:
-            pass
-        if "spotify" in _LAST_OPENED_DESKTOP_APP[0]:
-            _LAST_OPENED_DESKTOP_APP = ("", 0.0)
-        return "Fechei o aplicativo Spotify no seu computador para você! A conversa do ULTRON continua 100% ativa. 💙"
 
     # 2. Busca e fecha janela via HWND seguro
     eng = _get_computer_engine()
@@ -5182,7 +5133,6 @@ def close_application(app_name: str = "") -> str:
         "notepad": "notepad.exe",
         "calculadora": "CalculatorApp.exe",
         "calc": "CalculatorApp.exe",
-        "spotify": "Spotify.exe",
     }
     for alias, exe_name in proc_map.items():
         if alias in low:
@@ -5241,7 +5191,7 @@ def _resolve_target_window_name(app_name: str = "") -> str:
 def minimize_application(app_name: str = "") -> str:
     """Minimiza janelas, pastas ou aplicativos externos do Windows.
     Permite minimizar uma pasta específica (ex: 'pasta Downloads', 'Documentos'),
-    um aplicativo (ex: 'Chrome', 'Spotify', 'Bloco de Notas'), a janela atual ('minimiza ela', 'minimiza')
+    um aplicativo (ex: 'Chrome', 'Bloco de Notas'), a janela atual ('minimiza ela', 'minimiza')
     ou todas as janelas para exibir a Área de Trabalho ('minimiza tudo', 'área de trabalho').
     
     TRAVA DE PROTEÇÃO:
@@ -5277,7 +5227,7 @@ def minimize_application(app_name: str = "") -> str:
             return "Minimizei todas as janelas e exibi a Área de Trabalho! 🖥️"
 
     # Verificação de proteção do ULTRON
-    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "maya", "maya neural")):
+    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx", "jinx neural")):
         return "Aviso de proteção: A janela do ULTRON permanece ativa para manter nosso diálogo! 💙"
 
     target_name = _resolve_target_window_name(clean_app) if (not clean_app or low in _GENERIC_WINDOW_TERMS) else clean_app
@@ -5299,15 +5249,15 @@ def minimize_application(app_name: str = "") -> str:
 @_tool_hook
 def maximize_application(app_name: str = "") -> str:
     """Maximiza janelas, pastas ou aplicativos externos do Windows em tela cheia.
-    Permite maximizar pastas (ex: 'pasta Downloads', 'Documentos') ou programas (ex: 'Chrome', 'Spotify', 'Bloco de Notas').
+    Permite maximizar pastas (ex: 'pasta Downloads', 'Documentos') ou programas (ex: 'Chrome', 'Bloco de Notas').
     Quando chamado sem nome ou com termos genéricos ('ela', 'essa janela', 'maximiza ele'), maximiza a janela ativa em primeiro plano.
     
     Args:
-        app_name: Nome do aplicativo, pasta ou janela a maximizar (ex: 'Chrome', 'pasta Downloads', 'Spotify', 'Calculadora' ou '' para janela atual).
+        app_name: Nome do aplicativo, pasta ou janela a maximizar (ex: 'Chrome', 'pasta Downloads', 'Calculadora' ou '' para janela atual).
     """
     clean_app = (app_name or "").strip()
     low = clean_app.lower()
-    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "maya", "maya neural")):
+    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx", "jinx neural")):
         return "O ULTRON Neural já está em primeiro plano e acompanhando você! 💙"
 
     target_name = _resolve_target_window_name(clean_app)
@@ -5335,7 +5285,7 @@ def restore_application(app_name: str = "") -> str:
     """
     clean_app = (app_name or "").strip()
     low = clean_app.lower()
-    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "maya", "maya neural")):
+    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx", "jinx neural")):
         return "O ULTRON Neural permanece em exibição harmônica para você! 💙"
 
     target_name = _resolve_target_window_name(clean_app)
@@ -7287,8 +7237,8 @@ def search_and_project_image(query: str, caption: str = "") -> str:
     clean_query = raw_query
 
     # Remove vocativos de assistente no início ou no fim ("Sol,", "ULTRON,", "JINX,", "..., Sol", etc.)
-    clean_query = re.sub(r"^(?:ultron|jinx|elo|maya|sol)\s*[,:]\s*", "", clean_query, flags=re.IGNORECASE).strip()
-    clean_query = re.sub(r",\s*(?:ultron|jinx|elo|maya|sol)[?!.]*$", "", clean_query, flags=re.IGNORECASE).strip()
+    clean_query = re.sub(r"^(?:ultron|jinx|elo|jinx|sol)\s*[,:]\s*", "", clean_query, flags=re.IGNORECASE).strip()
+    clean_query = re.sub(r",\s*(?:ultron|jinx|elo|jinx|sol)[?!.]*$", "", clean_query, flags=re.IGNORECASE).strip()
 
     strip_patterns = [
         r"^(?:por\s+favor\s*,?\s*)?(?:me\s+)?(?:mostr[ae]|busca|procure|pesquis[ae]|traga|quero\s+ver|puxa)\s+(?:(?:um[as]?\s+)?(?:imagem|foto|figura|ilustra[çc][ãa]o|desenho|esquema|gr[áa]fico)\s+(?:d[eoa]s?|sobre)?|(?:a|o|as|os)\s+)?",
@@ -7907,13 +7857,15 @@ def generate_image(
     if not img_bytes:
         return f"Erro: Falha ao gerar imagem com a API do Gemini. Detalhes: {last_error or 'Nenhuma imagem retornada.'}"
 
-    # Salva imagem em Desktop\\Imagens_Elo (se autorizado) ou em get_data_dir()/imagens_geradas
+    # Salva imagem em temp do Windows\\Ultron\\Imagens_Elo (não na Área de Trabalho)
+    # ou em get_data_dir()/imagens_geradas como fallback.
     try:
-        images_dir = authorize_path(DESKTOP_PATH / "Imagens_Elo")
+        images_dir = Path(tempfile.gettempdir()) / "Ultron" / "Imagens_Elo"
+        images_dir.mkdir(parents=True, exist_ok=True)
     except Exception:
         from commercial_paths import get_data_dir
         images_dir = get_data_dir() / "imagens_geradas"
-    images_dir.mkdir(parents=True, exist_ok=True)
+        images_dir.mkdir(parents=True, exist_ok=True)
 
     if file_name and file_name.strip():
         clean_file_name = file_name.strip()
@@ -9095,7 +9047,7 @@ def record_diary_entry(
         title: Título claro e objetivo da nota (ex: 'Música Favorita: Back to Friends' ou 'Playlist Favorita: Top 50 EUA').
         content: Texto direto e acolhedor em português resumindo a preferência ou memória e o contexto.
         category: Categoria canônica ('preferencia', 'memoria', 'aprendizado', 'arquitetura'). Padrão: 'memoria'.
-        tags: Tags curtas separadas por vírgula (ex: 'música, spotify, favorita' ou 'pessoal, rotina').
+        tags: Tags curtas separadas por vírgula (ex: 'música, favorita' ou 'pessoal, rotina').
 
     Returns:
         Confirmação de gravação do arquivo Markdown no disco e resumo para usuário.
@@ -9380,7 +9332,7 @@ def toggle_screen_vision(enable: bool = True) -> str:
 def toggle_mic_anti_return(enable: bool = True) -> str:
     """Ativa ou desativa o modo 'Anti Retorno Mic' (botão no topo da tela).
     Use quando o usuário pedir por voz ou chat para ligar/desligar o anti retorno do microfone,
-    alternar entre modo protegido (caixas de som/Spotify) e microfone aberto (fone de ouvido / barge-in livre).
+    alternar entre modo protegido (caixas de som) e microfone aberto (fone de ouvido / barge-in livre).
     Exemplos:
     - enable=True: 'ativa o anti retorno', 'liga o anti retorno do mic', 'modo protegido do microfone', 'bloqueia eco do mic', 'tô na caixa de som'.
     - enable=False: 'desativa o anti retorno', 'desliga o anti retorno do mic', 'ativa microfone aberto', 'modo mic aberto', 'tô de fone de ouvido'.
@@ -9416,34 +9368,13 @@ _current_music_volume_percent: int = 85
 
 @_tool_hook
 def get_music_volume(target: str = "") -> str:
-    """Informa o nível atual de volume da música (do Spotify Desktop ou do player interno).
-    Use SEMPRE que o usuário perguntar:
-    - 'ULTRON, qual o volume do Spotify?', 'qual o volume da música?', 'como está o volume do som?', 'em quanto tá o volume?'.
-
-    Args:
-        target: 'spotify' para consultar especificamente o volume do Spotify, ou vazio para detectar automaticamente.
-
-    Returns:
-        Confirmação vocal do nível de volume atual.
-    """
-    tgt = (target or "").strip().lower()
-    is_spotify = "spotify" in tgt or _is_spotify_active_context()
-    if is_spotify:
-        try:
-            import elo_spotify_cli
-            if elo_spotify_cli.is_cli_available():
-                vol = elo_spotify_cli.get_current_volume(local_only=True)
-                if vol is not None:
-                    return f"O volume do Spotify está atualmente em {vol}%."
-        except Exception:
-            pass
-        return "Não consegui obter o volume do Spotify no momento."
+    """Informa o volume atual do player interno."""
     return f"O volume da música está atualmente em {_current_music_volume_percent}%."
 
 
 @_tool_hook
 def set_music_volume(volume_percent: int = 85, target: str = "") -> str:
-    """Ajusta o volume do player interno de música do ULTRON ou do Spotify para uma porcentagem de 0% a 100% ou aumenta/diminui.
+    """Ajusta o volume do player interno de música do ULTRON para uma porcentagem de 0% a 100% ou aumenta/diminui.
     SEMPRE que o usuário ou usuária disser:
     - 'volume 100%', 'volume 40%', 'volume 30%', 'volume 50%', 'coloca o volume em 80%', 'muda o volume para 70%';
     - 'volume máximo', 'volume no talo', 'volume mínimo', 'muta a música';
@@ -9451,14 +9382,11 @@ def set_music_volume(volume_percent: int = 85, target: str = "") -> str:
 
     Args:
         volume_percent: Porcentagem do volume desejada de 0 a 100 (ex: 30, 40, 50, 80, 100).
-        target: Opcional. 'spotify' para ajustar diretamente o volume interno do Spotify.
 
     Returns:
         Confirmação vocal formal informando o volume ajustado para o usuário.
     """
     global _current_music_volume_percent
-    tgt = (target or "").strip().lower()
-    is_spotify = "spotify" in tgt or _is_spotify_active_context()
 
     raw = str(volume_percent).strip().lower()
 
@@ -9468,27 +9396,9 @@ def set_music_volume(volume_percent: int = 85, target: str = "") -> str:
         target_val = 0
     elif any(term in raw for term in ("aument", "sobe", "mais")):
         base = _current_music_volume_percent
-        if is_spotify:
-            try:
-                import elo_spotify_cli
-                if elo_spotify_cli.is_cli_available():
-                    cur_v = elo_spotify_cli.get_current_volume(local_only=True)
-                    if cur_v is not None:
-                        base = cur_v
-            except Exception:
-                pass
         target_val = min(100, base + 15)
     elif any(term in raw for term in ("abaix", "diminu", "desce", "menos")):
         base = _current_music_volume_percent
-        if is_spotify:
-            try:
-                import elo_spotify_cli
-                if elo_spotify_cli.is_cli_available():
-                    cur_v = elo_spotify_cli.get_current_volume(local_only=True)
-                    if cur_v is not None:
-                        base = cur_v
-            except Exception:
-                pass
         target_val = max(0, base - 15)
     else:
         nums = re.findall(r"\d+", raw)
@@ -9505,50 +9415,6 @@ def set_music_volume(volume_percent: int = 85, target: str = "") -> str:
 
     target_val = max(0, min(100, target_val))
     vol_float = target_val / 100.0
-
-    if is_spotify:
-        global _last_spotify_duck_volume
-        _last_spotify_duck_volume = max(0.25, vol_float)
-        # Sincroniza o mixer Core Audio do Windows para garantir que o processo não fique atenuado
-        def _sync_spotify_core_audio(AudioUtilities, ISimpleAudioVolume):
-            for session in AudioUtilities.GetAllSessions():
-                if session.Process and "spotify" in session.Process.name().lower():
-                    vol = session._ctl.QueryInterface(ISimpleAudioVolume)
-                    vol.SetMasterVolume(_last_spotify_duck_volume, None)
-            return True
-        _run_pycaw_with_com(_sync_spotify_core_audio)
-
-        try:
-            import elo_spotify_cli
-            if elo_spotify_cli.is_cli_available():
-                ok, error = elo_spotify_cli.set_volume(vol_float, local_only=True)
-                if not ok:
-                    return f"Não consegui ajustar o volume do Spotify: {error or 'comando sem confirmação'}."
-                actual = elo_spotify_cli.get_current_volume(local_only=True)
-                for _ in range(3):
-                    if actual is not None and abs(actual - target_val) <= 1:
-                        break
-                    time.sleep(0.15)
-                    actual = elo_spotify_cli.get_current_volume(local_only=True)
-                if actual is None:
-                    return "O Spotify aceitou o ajuste, mas não consegui ler o volume resultante."
-                if abs(actual - target_val) > 1:
-                    return f"O Spotify reporta {actual}%. Não consegui confirmar o ajuste para {target_val}%."
-                if _on_music_hud:
-                    try:
-                        _on_music_hud({
-                            "type": "music_hud",
-                            "action": "volume",
-                            "volume": actual / 100.0,
-                            "percent": actual,
-                            "is_spotify": True,
-                        })
-                    except Exception:
-                        pass
-                return f"O volume do Spotify está em {actual}%."
-        except Exception:
-            pass
-        return "O controle de volume do Spotify Desktop está indisponível no momento."
 
     _current_music_volume_percent = target_val
     if _on_music_hud:
@@ -9567,12 +9433,8 @@ def set_music_volume(volume_percent: int = 85, target: str = "") -> str:
 
 @_tool_hook
 def play_music(song_name: str = "", favorite: bool = False, folder_path: str = "", volume_percent: int = 0) -> str:
-    """Toca uma música no player de áudio interno do ULTRON (localmente ou de pastas do computador). NUNCA use se o usuário mencionou Spotify.
+    """Toca uma música da biblioteca local ou de uma pasta do computador.
 
-    ATENÇÃO CRÍTICA DE USO:
-    - Se o usuário mencionar 'Spotify' (ex: 'toca no Spotify', 'toca uma música no Spotify', 'playlist no Spotify'), NUNCA chame play_music! Chame SEMPRE play_spotify!
-    - Se o usuário disser de forma vaga 'toca uma música', 'solta um som', 'coloca uma música' sem especificar player nem Spotify: NÃO chame play_music imediatamente; pergunte primeiro 'Você quer que eu toque no meu player ou no seu Spotify?'.
-    - Chame esta ferramenta play_music SOMENTE quando o usuário pedir para tocar no player interno (ex: 'no seu player', 'no player do ULTRON'), pedir sua música favorita ('Highway to Hell' do AC/DC), pedir músicas de pastas locais ou da biblioteca interna.
 
     Quando o usuário der um comando direto e claro de música no player interno:
     - 'ULTRON, toca a sua música favorita' ou 'toca sua música favorita' -> TOQUE SEMPRE 'Highway to Hell' do AC/DC!
@@ -9600,53 +9462,6 @@ def play_music(song_name: str = "", favorite: bool = False, folder_path: str = "
         except Exception:
             pass
 
-    song_norm = _strip_accents_lower(song_name or "")
-    folder_norm = _strip_accents_lower(folder_path or "")
-
-    last_turn_text = ""
-    try:
-        import elo_memory
-        turns = elo_memory.get_current_session_turns()
-        if turns:
-            for t in reversed(turns):
-                if t.get("role") == "user":
-                    last_turn_text = _strip_accents_lower(t.get("content") or "")
-                    break
-    except Exception:
-        pass
-
-    # 1. Redirecionamento defensivo: se o usuário mencionou Spotify no argumento ou na fala recente
-    mentions_spotify = (
-        "spotify" in song_norm
-        or "spotify" in folder_norm
-        or "spotify" in last_turn_text
-    )
-    if mentions_spotify:
-        logger.info("[play_music] Menção a Spotify detectada ('%s' | turn: '%s'). Redirecionando para play_spotify.", song_name, last_turn_text)
-        raw_source = song_name or folder_path or last_turn_text
-        cleaned_sp_query = re.sub(r"\b(no|do|pelo|na|da|pela|em|o|a)?\s*spotify\b", "", raw_source, flags=re.IGNORECASE).strip()
-        for prefix in ("toca", "toque", "coloque", "coloca", "solta", "bota", "abrir", "abre", "uma musica", "uma música", "musica", "música", "som", "playlist"):
-            cleaned_sp_query = re.sub(rf"^\s*{prefix}\b", "", cleaned_sp_query, flags=re.IGNORECASE).strip()
-        return play_spotify(query=cleaned_sp_query or "músicas recomendadas", target="app")
-
-    # 2. Desambiguação de pedido vago ('toca uma música', 'solta um som') quando nenhum player estiver tocando
-    user_explicitly_chose_internal = (
-        favorite
-        or any(
-            k in song_norm or k in folder_norm or k in last_turn_text
-            for k in (
-                "no seu player", "no player interno", "no player do elo",
-                "no player", "player interno", "seu player", "player do elo",
-                "musica local", "musicas locais", "pasta de musica", "pasta de musicas",
-                "minha pasta", "playlist pessoal", "highway to hell", "ac/dc", "ac dc",
-                "consciencia digital", "moreira labs", "homem de ferro"
-            )
-        )
-    )
-    vague_song_terms = {"", "uma musica", "musica", "um som", "som", "qualquer musica", "algo", "uma cancao", "cancao", "toca uma musica"}
-    if not user_explicitly_chose_internal and not folder_path and song_norm in vague_song_terms:
-        if not elo_music.is_playing() and not _is_spotify_active_context():
-            return "Você quer que eu toque no meu player ou no seu Spotify?"
 
     track = None
     song_lower = (song_name or "").lower().strip()
@@ -9672,6 +9487,11 @@ def play_music(song_name: str = "", favorite: bool = False, folder_path: str = "
     else:
         f_hint = (folder_path or "").strip()
         cleaned_song = (song_name or "").strip()
+        if _strip_accents_lower(cleaned_song) in {
+            "uma musica", "musica", "um som", "som", "qualquer musica", "algo",
+            "uma cancao", "cancao", "toca uma musica", "no seu player", "no player interno",
+        }:
+            cleaned_song = ""
         if not f_hint:
             for phrase in ("da playlist pessoal", "na playlist pessoal", "da minha playlist", "na minha playlist"):
                 if phrase in cleaned_song.lower():
@@ -9819,13 +9639,9 @@ def control_music(action: str = "pause", volume_percent: int = 85) -> str:
                 pass
         return "Mini player HUD reexibido na tela com sucesso!"
 
-    # Bloqueio Temporal de Conflito: se o player interno do ULTRON NÃO estiver tocando no momento
-    # (ou se o Spotify / player externo estiver ativo), redireciona automaticamente para control_media_playback.
-    # Isso evita abrir o player interno do ULTRON em cima do Spotify quando o usuário pedir para pular/pausar/voltar!
     try:
         if not elo_music.is_playing():
-            if _is_spotify_active_context() or any(term in act for term in ("next", "skip", "pular", "proxim", "próxim", "avanc", "avanç", "prev", "retroced", "anterior", "volta", "pause", "pausar", "resume", "play")):
-                logger.info("[control_music] Player interno ocioso. Redirecionando ação '%s' para control_media_playback para evitar conflito com Spotify.", act)
+            if any(term in act for term in ("next", "skip", "pular", "proxim", "próxim", "avanc", "avanç", "prev", "retroced", "anterior", "volta", "pause", "pausar", "resume", "play")):
                 return control_media_playback(action=act)
     except Exception:
         pass
@@ -9955,28 +9771,9 @@ def repeat_current_song() -> str:
 
 
 def _detect_external_playing_music() -> Optional[dict[str, str]]:
-    """Detecta a música e artista tocando em reprodutores externos (Spotify Desktop, Spotify Web, YouTube, etc.) no Windows."""
+    """Detecta música em reprodução no navegador no Windows."""
     if getattr(sys.modules.get("elo_tools", None), "_mock_mode", False):
         return None
-    try:
-        import elo_spotify_cli
-        if elo_spotify_cli.is_cli_available():
-            np = elo_spotify_cli.get_now_playing()
-            if np and np.get("description"):
-                desc = np["description"].strip()
-                t_title = np.get("title") or desc
-                t_artist = np.get("artist") or "Spotify"
-                is_p = bool(np.get("is_playing", False))
-                return {
-                    "source": "Spotify Desktop",
-                    "status": "playing" if is_p else "paused",
-                    "title": t_title,
-                    "artist": t_artist,
-                    "uri": np.get("uri", ""),
-                    "is_spotify": True,
-                }
-    except Exception:
-        pass
     try:
         user32 = getattr(ctypes, "windll", None)
         if not (user32 and hasattr(user32, "user32")):
@@ -10021,28 +9818,12 @@ def _detect_external_playing_music() -> Optional[dict[str, str]]:
                 finally:
                     k32.CloseHandle(hp)
 
-            # 1. Spotify Desktop (UWP ou Win32)
-            if "spotify" in pname:
-                if t in ("Spotify Free", "Spotify Premium", "Spotify", "Default IME", "MSCTFIME UI", "—"):
-                    if t in ("Spotify Free", "Spotify Premium", "Spotify"):
-                        results.append({"source": "Spotify Desktop", "status": "paused", "title": "", "artist": ""})
-                else:
-                    parts = t.split(" - ", 1)
-                    if len(parts) == 2:
-                        results.append({"source": "Spotify Desktop", "status": "playing", "artist": parts[0].strip(), "title": parts[1].strip()})
-                    else:
-                        results.append({"source": "Spotify Desktop", "status": "playing", "artist": "Spotify", "title": t})
-
             # 2. Navegadores Web (Chrome, Edge, Brave, Firefox, Opera)
-            elif any(b in pname for b in ("chrome", "msedge", "brave", "firefox", "opera")):
+            if any(b in pname for b in ("chrome", "msedge", "brave", "firefox", "opera")):
                 clean = re.sub(r"\s*[-—]\s*(Google Chrome|Microsoft Edge|Brave|Firefox|Mozilla Firefox|Opera).*$", "", t, flags=re.IGNORECASE).strip()
                 clean = re.sub(r"\s+e mais \d+ páginas.*$", "", clean, flags=re.IGNORECASE).strip()
                 clean = re.sub(r"^\(\d+\)\s*", "", clean)  # limpa badges tipo (1) ou (2)
-                if " • " in clean:
-                    # Formato Spotify Web: 'Faixa • Artista'
-                    parts = clean.split(" • ", 1)
-                    results.append({"source": "Spotify Web", "status": "playing", "title": parts[0].strip(), "artist": parts[1].strip()})
-                elif " - YouTube Music" in clean:
+                if " - YouTube Music" in clean:
                     ytm = clean.replace(" - YouTube Music", "").strip()
                     parts = ytm.split(" - ", 1)
                     if len(parts) == 2:
@@ -10052,8 +9833,6 @@ def _detect_external_playing_music() -> Optional[dict[str, str]]:
                 elif " - YouTube" in clean:
                     yt = clean.replace(" - YouTube", "").strip()
                     results.append({"source": "YouTube", "status": "playing", "title": yt, "artist": "YouTube"})
-                elif clean.lower() in ("spotify", "spotify – web player", "spotify - web player", "spotify: web player"):
-                    results.append({"source": "Spotify Web", "status": "paused", "title": "", "artist": ""})
 
             return True
 
@@ -10076,7 +9855,7 @@ def _detect_external_playing_music() -> Optional[dict[str, str]]:
 
 @_tool_hook
 def get_current_song_info() -> str:
-    """Identifica e projeta holograficamente na tela o nome e artista da música que está tocando agora (seja no player interno, no Spotify Desktop ou no Navegador Web).
+    """Identifica e projeta holograficamente na tela o nome e artista da música que está tocando agora (seja no player interno ou no Navegador Web).
     Use SEMPRE que o usuário perguntar:
     - 'ULTRON, qual o nome dessa música?', 'que música é essa?', 'qual música está tocando agora?', 'me diz o nome dessa faixa', 'o que está tocando?', 'quem canta essa música?'.
 
@@ -10102,7 +9881,7 @@ def get_current_song_info() -> str:
                     pass
             return f"usuário, a música que está tocando agora no seu player é '{track['title']}' do artista {track['artist']}. Projetei a identificação holográfica no centro do seu visor."
 
-    # 2. Consulta reprodutores externos ativos no Windows (Spotify Desktop, Spotify Web, YouTube, etc.)
+    # Consulta a mídia em reprodução no navegador.
     ext = _detect_external_playing_music()
     if ext:
         paused = ext.get("status") == "paused"
@@ -10142,7 +9921,7 @@ def get_current_song_info() -> str:
             f"'{track['title']}' do artista {track['artist']}. Projetei a identificação holográfica no centro do seu visor."
         )
 
-    return "usuário, nenhuma música está sendo reproduzida no momento (nem no player interno, Spotify ou navegador)."
+    return "usuário, nenhuma música está sendo reproduzida no momento (nem no player interno ou no navegador)."
 
 
 @_tool_hook
@@ -10276,44 +10055,12 @@ def load_music_folder(folder_name_or_path: str = "playlist pessoal", copy_to_lib
     )
 
 
-_last_spotify_activity_timestamp: float = 0.0
-
-
-def _record_spotify_activity() -> None:
-    """Registra atividade recente em comandos direcionados ao Spotify."""
-    global _last_spotify_activity_timestamp
-    _last_spotify_activity_timestamp = time.time()
-
-
-def _is_spotify_active_context() -> bool:
-    """Verifica se o Spotify é o reprodutor ativo atual (reprodução em andamento, janela aberta ou comando recente)."""
-    try:
-        import elo_music
-        if elo_music.is_playing():
-            return False
-    except Exception:
-        pass
-    try:
-        ext = _detect_external_playing_music()
-        ext_label = f"{(ext or {}).get('player', '')} {(ext or {}).get('source', '')}".lower()
-        if ext and any(s in ext_label for s in ("spotify", "web", "youtube")):
-            return True
-        if _get_spotify_desktop_hwnd() is not None:
-            return True
-        if time.time() - _last_spotify_activity_timestamp < 1200:
-            return True
-    except Exception:
-        pass
-    return False
-
-
 def get_active_music_context_hint() -> str:
-    """Retorna um contexto curto do player ativo agora (Spotify vs Player Interno) para o modelo nunca perguntar à toa."""
+    """Informa ao modelo o estado do player interno."""
     try:
         import elo_music
         if elo_music.is_playing():
-            st = elo_music.get_playback_state() or {}
-            tr = st.get("track") if isinstance(st.get("track"), dict) else {}
+            tr = elo_music.get_active_track() or {}
             title = str(tr.get("title") or "faixa local").strip()
             return (
                 f"[MÍDIA ATIVA AGORA: Player Interno do ULTRON tocando '{title}'. "
@@ -10322,101 +10069,17 @@ def get_active_music_context_hint() -> str:
     except Exception:
         pass
 
-    if _is_spotify_active_context():
-        track_desc = ""
-        try:
-            ext = _detect_external_playing_music()
-            if isinstance(ext, dict) and ext.get("title"):
-                art = str(ext.get("artist") or "").strip()
-                track_desc = f" — faixa atual: '{ext['title']}" + (f" ({art})'" if art else "'")
-        except Exception:
-            pass
-        return (
-            f"[MÍDIA ATIVA AGORA: Spotify está ABERTO e ATIVO na interface{track_desc}. "
-            "QUALQUER comando de música (pular, próxima, passar, voltar, pausar, continuar, curtir, volume ou tocar outra música) "
-            "DEVE ir DIRETAMENTE para o Spotify via control_media_playback(..., target='spotify') ou play_spotify(...). "
-            "NUNCA pergunte se o usuário prefere Spotify ou player interno!]"
-        )
-    return (
-        "[MÍDIA ATIVA AGORA: Nenhum player tocando no momento. "
-        "Se o usuário pedir música no Spotify ('no Spotify', 'playlist no Spotify'), use SEMPRE play_spotify(target='app'). "
-        "Se o pedido for vago ('toca uma música', 'solta um som'), pergunte: 'Você quer que eu toque no meu player ou no seu Spotify?'. "
-        "Se pedir no player interno ('no seu player', 'músicas locais', 'favorita'), use play_music.]"
-    )
-
-
-def _get_spotify_web_hwnd():
-    """Localiza o identificador de janela (HWND) do navegador onde o Spotify Web está aberto."""
-    target = None
-    try:
-        user32 = getattr(ctypes, "windll", None)
-        if not (user32 and hasattr(user32, "user32")):
-            return None
-        u32 = user32.user32
-        k32 = getattr(ctypes, "windll", None).kernel32
-
-        def cb(hwnd, _):
-            nonlocal target
-            if u32.IsWindowVisible(hwnd):
-                pid = ctypes.wintypes.DWORD()
-                u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-                hp = k32.OpenProcess(0x1000, False, pid.value)
-                pname = ""
-                if hp:
-                    pbuf = ctypes.create_unicode_buffer(512)
-                    sz = ctypes.wintypes.DWORD(512)
-                    if k32.QueryFullProcessImageNameW(hp, 0, pbuf, ctypes.byref(sz)):
-                        pname = pbuf.value.lower()
-                    k32.CloseHandle(hp)
-                if any(b in pname for b in ("chrome", "msedge", "brave", "firefox", "opera")):
-                    buf = ctypes.create_unicode_buffer(512)
-                    u32.GetWindowTextW(hwnd, buf, 512)
-                    t = buf.value.strip().lower()
-                    if "spotify" in t or " • " in t:
-                        target = hwnd
-                        return False
-            return True
-
-        u32.EnumWindows(ctypes.WINFUNCTYPE(ctypes.wintypes.BOOL, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)(cb), 0)
-    except Exception:
-        pass
-    return target
+    return "Para tocar uma música da biblioteca local, use play_music."
 
 
 def _send_windows_media_key(vk_code: int, repeat: int = 1, delay: float = 0.12) -> bool:
-    """Envia uma tecla virtual de controle multimídia global no Windows com suporte estendido, desktop interativo e WM_APPCOMMAND direto."""
+    """Envia uma tecla multimídia global ao Windows."""
     try:
         user32 = getattr(ctypes, "windll", None)
         if not (user32 and hasattr(user32, "user32")):
             return False
 
         u32 = user32.user32
-
-        # Ativação direta via WM_APPCOMMAND para o Spotify Desktop caso esteja em execução
-        # VK_MEDIA_NEXT_TRACK (0xB0) -> 11 (APPCOMMAND_MEDIA_NEXTTRACK)
-        # VK_MEDIA_PREV_TRACK (0xB1) -> 12 (APPCOMMAND_MEDIA_PREVIOUSTRACK)
-        # VK_MEDIA_STOP (0xB2)       -> 13 (APPCOMMAND_MEDIA_STOP)
-        # VK_MEDIA_PLAY_PAUSE (0xB3)  -> 14 (APPCOMMAND_MEDIA_PLAY_PAUSE)
-        appcmd_map = {0xB0: 11, 0xB1: 12, 0xB2: 13, 0xB3: 14}
-        sent_to_spotify = False
-        if vk_code in appcmd_map:
-            try:
-                cmd_code = appcmd_map[vk_code]
-                hwnd = _get_spotify_desktop_hwnd()
-                if hwnd:
-                    for i in range(repeat):
-                        u32.SendMessageW(hwnd, 0x0319, hwnd, cmd_code << 16)
-                        if i < repeat - 1:
-                            time.sleep(delay)
-                    sent_to_spotify = True
-            except Exception as ex:
-                logger.debug("[media_key] Erro ao enviar WM_APPCOMMAND para Spotify: %s", ex)
-
-        # Se já foi entregue diretamente ao Spotify Desktop via SendMessageW, NÃO disparar keybd_event global
-        # para não duplicar o comando e fazer a música pular/voltar duas vezes!
-        if sent_to_spotify:
-            _record_spotify_activity()
-            return True
 
         h_desk = None
         try:
@@ -10444,387 +10107,16 @@ def _send_windows_media_key(vk_code: int, repeat: int = 1, delay: float = 0.12) 
                 u32.CloseDesktop(h_desk)
             except Exception:
                 pass
-        _record_spotify_activity()
         return True
     except Exception as e:
         logger.warning("[media_control] Falha ao enviar tecla virtual 0x%X: %s", vk_code, e)
         return False
 
 
-_last_spotify_duck_volume: float = 1.0
-
-
-def _cleanup_zombie_spotify_processes() -> int:
-    """Finaliza qualquer processo órfão de protocolo 'Spotify.exe --protocol-uri' ou processo congelado/zumbi do Spotify."""
-    cleaned = 0
-    try:
-        import psutil
-        for p in psutil.process_iter(['pid', 'name', 'cmdline', 'status']):
-            try:
-                name = (p.info['name'] or '').lower()
-                if 'spotify' in name:
-                    cmd = ' '.join(p.info['cmdline'] or [])
-                    status = p.info.get('status', '')
-                    if '--protocol-uri' in cmd or status == 'stopped':
-                        p.kill()
-                        cleaned += 1
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                pass
-    except Exception as e:
-        logger.debug("[_cleanup_zombie_spotify_processes] Erro: %s", e)
-    return cleaned
-
-
-_spotify_duck_lock = threading.Lock()
-_PYCAW_SPEC_CHECKED: Optional[bool] = None
-
-
-def _is_pycaw_available() -> bool:
-    global _PYCAW_SPEC_CHECKED
-    if _PYCAW_SPEC_CHECKED is None:
-        try:
-            import importlib.util
-            _PYCAW_SPEC_CHECKED = importlib.util.find_spec("pycaw") is not None
-        except Exception:
-            _PYCAW_SPEC_CHECKED = False
-    return bool(_PYCAW_SPEC_CHECKED)
-
-
-def _run_pycaw_with_com(worker) -> bool:
-    """Executa callback pycaw sob COM seguro (STA): só inicializa COM se pycaw existir,
-    verifica HRESULT antes de CoUninitialize e libera wrappers COM antes de desmontar o apartment."""
-    if os.name != "nt" or not _is_pycaw_available():
-        return False
-    ole32 = ctypes.WinDLL("ole32")
-    ole32.CoInitializeEx.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-    ole32.CoInitializeEx.restype = ctypes.c_long
-    ole32.CoUninitialize.argtypes = []
-    ole32.CoUninitialize.restype = None
-
-    co_hr = ole32.CoInitializeEx(None, 0x2)  # COINIT_APARTMENTTHREADED
-    should_uninit = co_hr in (0, 1)  # S_OK ou S_FALSE
-    try:
-        from pycaw.pycaw import AudioUtilities, ISimpleAudioVolume
-        return bool(worker(AudioUtilities, ISimpleAudioVolume))
-    except Exception as e:
-        logger.debug("[_run_pycaw_with_com] Ignorado ou indisponível: %s", e)
-        return False
-    finally:
-        if should_uninit:
-            try:
-                import gc
-                gc.collect()
-            except Exception:
-                pass
-            try:
-                ole32.CoUninitialize()
-            except Exception:
-                pass
-
-
-def duck_spotify(duck: bool = True) -> bool:
-    """Ajusta o volume do processo do Spotify no mixer de áudio do Windows (Core Audio).
-    Quando duck=True, abaixa para 20% (0.20) para dar prioridade à voz do usuário ou do ULTRON.
-    Quando duck=False, restaura suavemente para o volume anterior (ou 100%).
-    """
-    global _last_spotify_duck_volume
-    with _spotify_duck_lock:
-        def _apply_duck(AudioUtilities, ISimpleAudioVolume) -> bool:
-            global _last_spotify_duck_volume
-            found = False
-            sessions = AudioUtilities.GetAllSessions()
-            for session in sessions:
-                if session.Process and "spotify" in session.Process.name().lower():
-                    vol = session._ctl.QueryInterface(ISimpleAudioVolume)
-                    if duck:
-                        cur = vol.GetMasterVolume()
-                        if cur > 0.25:
-                            _last_spotify_duck_volume = cur
-                        vol.SetMasterVolume(0.20, None)
-                        logger.info(f"[duck_spotify] 🔉 Spotify atenuado para 20% (anterior: {int(_last_spotify_duck_volume*100)}%)")
-                    else:
-                        target = _last_spotify_duck_volume if _last_spotify_duck_volume > 0.25 else 1.0
-                        vol.SetMasterVolume(target, None)
-                        logger.info(f"[duck_spotify] 🔊 Spotify restaurado para {int(target*100)}%")
-                    found = True
-            return found
-
-        return _run_pycaw_with_com(_apply_duck)
-
-
-def _adjust_spotify_app_volume(direction: str = "up", steps: int = 2) -> tuple[bool, str]:
-    """Ajusta o volume interno ou mudo do Spotify (Desktop ou Web) sem alterar o volume mestre do computador.
-    Desktop:
-      - Volume: Ctrl + Up / Ctrl + Down (com scan code e KEYEVENTF_EXTENDEDKEY)
-      - Mute: Ctrl + Shift + Down (volume a 0 isolado)
-      - Unmute: Ctrl + Up 4x (restaura volume audível ~40%)
-    Web (Chrome/Edge):
-      - Volume: Shift + Up / Shift + Down
-      - Mute / Unmute: Tecla 'M' (0x4D) nativa do player Spotify Web
-    """
-    try:
-        user32 = getattr(ctypes, "windll", None)
-        if not (user32 and hasattr(user32, "user32")):
-            return False, "Recursos de controle do Windows indisponíveis."
-        u32 = user32.user32
-        k32 = getattr(ctypes, "windll", None).kernel32
-
-        # 1. Prioriza o aplicativo oficial Desktop
-        target_hwnd = _get_spotify_desktop_hwnd()
-        target_type = "desktop" if target_hwnd else None
-
-        # 2. Se Desktop não estiver rodando, procura por aba do player Web no navegador
-        if not target_hwnd:
-            target_hwnd = _get_spotify_web_hwnd()
-            if target_hwnd:
-                target_type = "web"
-
-        if not target_hwnd:
-            return False, "Nenhum player ativo do Spotify (Desktop ou Web) foi encontrado."
-
-        h_desk = None
-        try:
-            h_desk = u32.OpenInputDesktop(0, False, 0x01FF)
-            if not h_desk:
-                h_desk = u32.OpenDesktopW("Default", 0, False, 0x01FF)
-            if h_desk:
-                u32.SetThreadDesktop(h_desk)
-        except Exception:
-            pass
-
-        fg = u32.GetForegroundWindow()
-        cur_thread = k32.GetCurrentThreadId()
-        target_thread = u32.GetWindowThreadProcessId(target_hwnd, None)
-        u32.AttachThreadInput(cur_thread, target_thread, True)
-        u32.BringWindowToTop(target_hwnd)
-        u32.SetForegroundWindow(target_hwnd)
-        u32.AttachThreadInput(cur_thread, target_thread, False)
-        time.sleep(0.08)
-
-        VK_CONTROL = 0x11
-        VK_SHIFT = 0x10
-        VK_UP = 0x26
-        VK_DOWN = 0x28
-        VK_M = 0x4D
-        KEYEVENTF_EXTENDEDKEY = 0x0001
-        KEYEVENTF_KEYUP = 0x0002
-
-        scan_up = u32.MapVirtualKeyW(VK_UP, 0)
-        scan_down = u32.MapVirtualKeyW(VK_DOWN, 0)
-        scan_m = u32.MapVirtualKeyW(VK_M, 0)
-
-        try:
-            dir_clean = direction.lower().strip()
-            is_mute_action = any(m in dir_clean for m in ("mute", "mutar", "mudo"))
-            is_unmute_action = any(m in dir_clean for m in ("unmute", "desmutar", "desmuta"))
-
-            if target_type == "desktop":
-                if is_unmute_action:
-                    for _ in range(4):
-                        u32.keybd_event(VK_CONTROL, 0, 0, 0)
-                        u32.keybd_event(VK_UP, scan_up, KEYEVENTF_EXTENDEDKEY, 0)
-                        time.sleep(0.03)
-                        u32.keybd_event(VK_UP, scan_up, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0)
-                        u32.keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0)
-                        time.sleep(0.04)
-                    msg = "Spotify Desktop desmutado com sucesso (volume restaurado)."
-                elif is_mute_action:
-                    u32.keybd_event(VK_CONTROL, 0, 0, 0)
-                    u32.keybd_event(VK_SHIFT, 0, 0, 0)
-                    u32.keybd_event(VK_DOWN, scan_down, KEYEVENTF_EXTENDEDKEY, 0)
-                    time.sleep(0.06)
-                    u32.keybd_event(VK_DOWN, scan_down, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0)
-                    u32.keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0)
-                    u32.keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0)
-                    time.sleep(0.05)
-                    msg = "Spotify Desktop colocado no modo mudo (volume zerado isoladamente)."
-                else:
-                    vk_arrow = VK_UP if any(k in dir_clean for k in ("up", "aument", "sub")) else VK_DOWN
-                    scan_arrow = scan_up if vk_arrow == VK_UP else scan_down
-                    for _ in range(steps):
-                        u32.keybd_event(VK_CONTROL, 0, 0, 0)
-                        u32.keybd_event(vk_arrow, scan_arrow, KEYEVENTF_EXTENDEDKEY, 0)
-                        time.sleep(0.03)
-                        u32.keybd_event(vk_arrow, scan_arrow, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0)
-                        u32.keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0)
-                        time.sleep(0.04)
-                    action_str = "aumentado" if vk_arrow == VK_UP else "reduzido"
-                    msg = f"Volume interno do Spotify Desktop {action_str} em {steps * 10}% (sem alterar o som do PC)."
-            else:  # web
-                if is_mute_action or is_unmute_action:
-                    u32.keybd_event(VK_M, scan_m, 0, 0)
-                    time.sleep(0.04)
-                    u32.keybd_event(VK_M, scan_m, KEYEVENTF_KEYUP, 0)
-                    time.sleep(0.04)
-                    msg = "Modo mudo do Spotify Web alternado com sucesso."
-                else:
-                    vk_arrow = VK_UP if any(k in dir_clean for k in ("up", "aument", "sub")) else VK_DOWN
-                    scan_arrow = scan_up if vk_arrow == VK_UP else scan_down
-                    for _ in range(steps):
-                        u32.keybd_event(VK_SHIFT, 0, 0, 0)
-                        u32.keybd_event(vk_arrow, scan_arrow, KEYEVENTF_EXTENDEDKEY, 0)
-                        time.sleep(0.03)
-                        u32.keybd_event(vk_arrow, scan_arrow, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0)
-                        u32.keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0)
-                        time.sleep(0.04)
-                    action_str = "aumentado" if vk_arrow == VK_UP else "reduzido"
-                    msg = f"Volume interno do Spotify Web {action_str} em {steps * 10}% (sem alterar o som do PC)."
-
-            _record_spotify_activity()
-            return True, msg
-        finally:
-            if h_desk:
-                try:
-                    u32.CloseDesktop(h_desk)
-                except Exception:
-                    pass
-            if fg and fg != target_hwnd:
-                time.sleep(0.08)
-                u32.SetForegroundWindow(fg)
-    except Exception as e:
-        logger.warning("[_adjust_spotify_app_volume] Falha: %s", e)
-        return False, f"Falha ao ajustar volume do Spotify: {e}"
-
-
-def _resolve_spotify_query(query: str) -> dict:
-    """Resolve uma consulta textual para a URL e URI direta mais relevante do Spotify via SpotAPI rápida ou fallback."""
-    clean_q = re.sub(r"\b(no\s+spotify|spotify|tocar|ouvir|reproduzir|musica|faixa|artista)\b", "", query, flags=re.IGNORECASE).strip()
-    if not clean_q:
-        clean_q = query.strip()
-    if not clean_q:
-        return {}
-
-    # 0. Verifica se bate com playlist pessoal indexada localmente
-    norm_local = re.sub(r"[^\w\s]", "", clean_q.lower())
-    norm_local = re.sub(r"\s+", " ", norm_local).strip()
-    norm_no_pl = re.sub(r"\b(playlist|a playlist|minha playlist)\b", "", norm_local).strip()
-    try:
-        auto_pl = _auto_discover_spotify_playlists()
-        for cand_key in (norm_local, norm_no_pl):
-            if cand_key and cand_key in auto_pl:
-                p = auto_pl[cand_key]
-                m = re.search(r'spotify:(playlist):([a-zA-Z0-9]+)', p["uri"])
-                item_id = m.group(2) if m else ""
-                return {
-                    "kind": "playlist",
-                    "id": item_id,
-                    "web_url": f"https://open.spotify.com/playlist/{item_id}",
-                    "app_uri": p["uri"],
-                    "title": p["name"],
-                }
-    except Exception:
-        pass
-
-    # 1. Resolução ultrarrápida via SpotAPI (catálogo oficial público do Spotify sem chave de API)
-    try:
-        import asyncio
-        is_playlist_query = any(k in query.lower() for k in ("playlist", "top 50", "as melhores", "coletanea", "hits", "mix", "top brasil", "top mundo"))
-        spot_search_term = re.sub(r"\b(playlist|a playlist|minha playlist)\b", "", clean_q, flags=re.IGNORECASE).strip() or clean_q
-
-        async def _spotapi_search():
-            from spotapi import Public
-            return await Public.search(spot_search_term)
-
-        loop = asyncio.new_event_loop()
-        try:
-            res = loop.run_until_complete(asyncio.wait_for(_spotapi_search(), timeout=3.5))
-        finally:
-            loop.close()
-
-        if res:
-            # Prioriza playlist se usuário pediu playlist / top
-            if is_playlist_query and getattr(res, "playlists", None):
-                p = res.playlists[0]
-                uri = getattr(p, "uri", "") or f"spotify:playlist:{getattr(p, 'id', '')}"
-                m = re.search(r'spotify:(playlist):([a-zA-Z0-9]+)', uri)
-                item_id = m.group(2) if m else ""
-                return {
-                    "kind": "playlist",
-                    "id": item_id,
-                    "web_url": f"https://open.spotify.com/playlist/{item_id}",
-                    "app_uri": uri,
-                    "title": getattr(p, "name", clean_q)
-                }
-
-            # Prioriza faixa individual se existir
-            if getattr(res, "tracks", None):
-                t = res.tracks[0]
-                uri = getattr(t, "uri", "") or f"spotify:track:{getattr(t, 'id', '')}"
-                m = re.search(r'spotify:(track):([a-zA-Z0-9]+)', uri)
-                item_id = m.group(2) if m else ""
-                return {
-                    "kind": "track",
-                    "id": item_id,
-                    "web_url": f"https://open.spotify.com/track/{item_id}",
-                    "app_uri": uri,
-                    "title": getattr(t, "name", clean_q)
-                }
-
-            # Fallback para playlist se não houver faixa
-            if getattr(res, "playlists", None):
-                p = res.playlists[0]
-                uri = getattr(p, "uri", "")
-                m = re.search(r'spotify:(playlist):([a-zA-Z0-9]+)', uri)
-                item_id = m.group(2) if m else ""
-                return {
-                    "kind": "playlist",
-                    "id": item_id,
-                    "web_url": f"https://open.spotify.com/playlist/{item_id}",
-                    "app_uri": uri,
-                    "title": getattr(p, "name", clean_q)
-                }
-
-            # Fallback para artista
-            if getattr(res, "artists", None):
-                a = res.artists[0]
-                uri = getattr(a, "uri", "")
-                m = re.search(r'spotify:(artist):([a-zA-Z0-9]+)', uri)
-                item_id = m.group(2) if m else ""
-                return {
-                    "kind": "artist",
-                    "id": item_id,
-                    "web_url": f"https://open.spotify.com/artist/{item_id}",
-                    "app_uri": uri,
-                    "title": getattr(a, "name", clean_q)
-                }
-    except Exception as ex_spot:
-        logger.debug("[_resolve_spotify_query] SpotAPI não retornou, tentando fallback DuckDuckGo: %s", ex_spot)
-
-    # 2. Fallback secundário por busca pública DuckDuckGo
-    try:
-        search_query = f"site:open.spotify.com {clean_q}"
-        url = f"https://html.duckduckgo.com/html/?q={urllib.parse.quote(search_query)}"
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-        }
-        req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=3.5) as resp:
-            html = resp.read().decode("utf-8", errors="ignore")
-
-        hrefs = re.findall(r'<a\s+[^>]*href="([^"]+)"[^>]*>(.*?)</a>', html, re.DOTALL)
-        for h, text in hrefs:
-            unquoted = urllib.parse.unquote(h)
-            m = re.search(r'https?://open\.spotify\.com/(artist|track|album|playlist)/([a-zA-Z0-9]+)', unquoted)
-            if m:
-                kind, item_id = m.group(1), m.group(2)
-                clean_title = re.sub(r'<[^>]+>', '', text).strip()
-                clean_title = re.sub(r'\s*[-|]\s*Spotify.*$', '', clean_title, flags=re.IGNORECASE).strip()
-                return {
-                    "kind": kind,
-                    "id": item_id,
-                    "web_url": f"https://open.spotify.com/{kind}/{item_id}",
-                    "app_uri": f"spotify:{kind}:{item_id}",
-                    "title": clean_title or clean_q
-                }
-    except Exception as e:
-        logger.debug("[_resolve_spotify_query] Fallback DuckDuckGo não retornou: %s", e)
-    return {}
-
-
-_spotify_transport_lock = threading.Lock()
+_media_transport_lock = threading.Lock()
 _MEDIA_TRANSPORT_COOLDOWN_SEC = 2.5
 _last_media_transport_state: dict[str, Any] = {"action": "", "ts": 0.0, "msg": ""}
-_spotify_transport_actions = {
+_media_transport_actions = {
     **dict.fromkeys(("next", "proxima", "próxima", "pular", "avancar", "avançar", "skip"), "next"),
     **dict.fromkeys(("previous", "prev", "anterior", "voltar", "retroceder"), "previous"),
     **dict.fromkeys(("restart", "reiniciar"), "restart"),
@@ -10836,24 +10128,10 @@ _spotify_transport_actions = {
 
 def _reset_media_transport_cooldown() -> None:
     """Reseta o controle de idempotência temporal de transporte de mídia (usado em testes)."""
-    with _spotify_transport_lock:
+    with _media_transport_lock:
         _last_media_transport_state["action"] = ""
         _last_media_transport_state["ts"] = 0.0
         _last_media_transport_state["msg"] = ""
-
-
-def _current_transport_context_token() -> tuple[int, ...]:
-    """Identifica o conjunto de dispatchers atuais para isolar mocks entre testes distintos."""
-    try:
-        import elo_spotify_cli as _sp
-        return (
-            id(_send_windows_media_key),
-            id(getattr(_sp, "get_now_playing", None)),
-            id(getattr(_sp, "next_track", None)),
-            id(getattr(_sp, "previous_track", None)),
-        )
-    except Exception:
-        return (id(_send_windows_media_key),)
 
 
 def _check_recent_media_transport(canonical_action: str) -> Optional[str]:
@@ -10861,8 +10139,8 @@ def _check_recent_media_transport(canonical_action: str) -> Optional[str]:
     if not canonical_action:
         return None
     now = time.monotonic()
-    ctx_tok = _current_transport_context_token()
-    with _spotify_transport_lock:
+    ctx_tok = id(_send_windows_media_key)
+    with _media_transport_lock:
         last_act = _last_media_transport_state.get("action") or ""
         last_ts = float(_last_media_transport_state.get("ts") or 0.0)
         last_msg = str(_last_media_transport_state.get("msg") or "")
@@ -10885,102 +10163,17 @@ def _check_recent_media_transport(canonical_action: str) -> Optional[str]:
 def _record_media_transport(canonical_action: str, msg: str) -> None:
     if not canonical_action:
         return
-    ctx_tok = _current_transport_context_token()
-    with _spotify_transport_lock:
+    ctx_tok = id(_send_windows_media_key)
+    with _media_transport_lock:
         _last_media_transport_state["action"] = canonical_action
         _last_media_transport_state["ts"] = time.monotonic()
         _last_media_transport_state["msg"] = msg
         _last_media_transport_state["token"] = ctx_tok
 
 
-def _control_spotify_transport(
-    action: str, *, explicit: bool = False
-) -> tuple[bool, str] | None:
-    """Seleciona um único transporte e confirma a mudança no Spotify."""
-    command = _spotify_transport_actions.get(action)
-    if not command or getattr(sys.modules.get("elo_tools"), "_mock_mode", False):
-        return None
-    if not explicit and not _is_spotify_active_context():
-        return None
-
-    import elo_spotify_cli as spotify
-
-    with _spotify_transport_lock:
-        before = spotify.get_now_playing() if spotify.is_cli_available() else None
-        if not before or not before.get("uri"):
-            if explicit:
-                return False, "A reprodução do Spotify Desktop está indisponível no momento."
-            return None
-
-        if command == "restart":
-            accepted, _ = spotify.seek(0)
-            return (
-                (True, "O Spotify aceitou o pedido para reiniciar a faixa.")
-                if accepted else (False, "Não consegui confirmar o reinício da faixa no Spotify.")
-            )
-        if command == "play_pause":
-            command = "pause" if before["is_playing"] else "play"
-        if command in ("pause", "play"):
-            desired = command == "play"
-            if before["is_playing"] == desired:
-                return True, "O Spotify já está tocando." if desired else "O Spotify já está pausado."
-            dispatch = spotify.resume if desired else spotify.pause
-            def matches(state):
-                return state["is_playing"] == desired and state["uri"] == before["uri"]
-        else:
-            dispatch = spotify.next_track if command == "next" else spotify.previous_track
-            def matches(state):
-                return bool(state.get("uri") and state["uri"] != before["uri"])
-
-        dispatch()
-        if command == "previous":
-            # No Spotify, o primeiro 'previous' apenas reinicia a faixa atual quando já passou de ~3s.
-            # Se a URI não mudar em ~0.8s, dispara o segundo toque automaticamente para voltar à faixa anterior.
-            after = spotify.wait_for_playback(matches, timeout_s=0.8)
-            if not after:
-                dispatch()
-                after = spotify.wait_for_playback(matches)
-        else:
-            after = spotify.wait_for_playback(matches)
-        if not after:
-            return False, "Não consegui confirmar a mudança de reprodução no Spotify."
-        _record_spotify_activity()
-        if command == "pause":
-            msg = "Spotify pausado."
-        elif command == "play":
-            msg = "Reprodução retomada no Spotify."
-        elif command == "next":
-            msg = f"Pronto, pulei uma faixa no Spotify. Faixa atual: '{after['title']}', de {after['artist']}."
-        elif command == "previous":
-            msg = f"Pronto, voltei uma faixa no Spotify. Faixa atual: '{after['title']}', de {after['artist']}."
-        else:
-            msg = f"Faixa atual no Spotify: '{after['title']}', de {after['artist']}."
-
-        if _on_music_hud:
-            try:
-                is_p = command != "pause" and bool(after.get("is_playing", True))
-                _on_music_hud({
-                    "type": "music_hud",
-                    "action": "spotify_playing" if is_p else "pause",
-                    "track": {
-                        "title": after.get("title") or after.get("description") or "Spotify",
-                        "artist": after.get("artist") or "Spotify",
-                        "source": "spotify",
-                        "is_playing": is_p,
-                        "uri": after.get("uri", ""),
-                        "is_spotify": True,
-                        "is_liked": spotify.is_track_liked(after.get("uri", "")),
-                    },
-                    "is_spotify": True,
-                })
-            except Exception:
-                pass
-        return True, msg
-
-
 @_tool_hook
 def control_media_playback(action: str = "play_pause", target: str = "") -> str:
-    """Controla a reprodução multimídia global do Windows (Spotify, YouTube Music, Deezer, tocador nativo, etc.) via teclas virtuais nativas.
+    """Controla a reprodução multimídia global do Windows (YouTube Music, Deezer, tocador nativo, etc.) via teclas virtuais nativas.
     Funciona em segundo plano mesmo com o player minimizado, sem exigir token de API nem plano pago.
 
     Args:
@@ -10988,65 +10181,25 @@ def control_media_playback(action: str = "play_pause", target: str = "") -> str:
             - 'next' (ou 'proxima', 'pular', 'avancar'): Pula para a próxima faixa (VK_MEDIA_NEXT_TRACK 0xB0).
             - 'previous' (ou 'anterior', 'voltar', 'retroceder'): Solicita a faixa anterior.
             - 'restart' (ou 'reiniciar'): Reinicia a faixa atual do início (toque único VK_MEDIA_PREV_TRACK 0xB1).
-            - 'pause' e 'play': Pausam e retomam o Spotify. 'play_pause' alterna o estado.
+            - 'pause', 'play' e 'play_pause': Alternam a reprodução do player ativo.
             - 'stop' (ou 'parar'): Para a reprodução (VK_MEDIA_STOP 0xB2).
             - 'volume_up' (ou 'aumentar_volume', 'subir_volume'): Aumenta o volume mestre do computador (VK_VOLUME_UP 0xAF).
             - 'volume_down' (ou 'abaixar_volume', 'diminuir', 'baixar_volume'): Reduz o volume mestre do computador (VK_VOLUME_DOWN 0xAE).
-            - 'volume_up_spotify' (ou 'aumentar_volume_spotify'): Aumenta o volume interno isolado do Spotify sem alterar o volume do PC.
-            - 'volume_down_spotify' (ou 'abaixar_volume_spotify', 'diminuir_volume_spotify'): Reduz o volume interno isolado do Spotify sem alterar o volume do PC.
-            - 'mute_spotify' (ou 'mutar_spotify'): Alterna modo mudo exclusivo do Spotify.
             - 'mute' (ou 'mutar', 'mudo'): Alterna o modo mudo geral do computador (VK_VOLUME_MUTE 0xAD).
-        target: Opcional. Use 'spotify' para direcionar comandos ao Spotify Desktop.
 
     Returns:
         Confirmação vocal da ação executada.
     """
     act = (action or "").strip().lower()
-    tgt = (target or "").strip().lower()
-
-    # 1. Comandos de favoritos (Curtir / Descurtir no Spotify)
-    if any(k in act for k in ("unlike", "descurti", "desfavorit", "remover_favorit")):
-        return favorite_current_music(action="unlike")
-    if any(k in act for k in ("like", "curti", "favorit", "salvar", "gostei")):
-        return favorite_current_music(action="like")
-
-    # 2. Consulta ou verificação de volume do Spotify ou mídia
     if any(k in act for k in ("get_vol", "status_vol", "info_vol", "qual_vol", "nivel_vol")) or (act == "volume" and not any(k in act for k in ("up", "down", "aument", "diminu"))):
-        return get_music_volume(target=tgt or ("spotify" if ("spotify" in act or _is_spotify_active_context()) else ""))
+        return get_music_volume()
 
-    # 3. Redirecionamento de volume e mudo isolados do Spotify
-    is_spotify_vol = (
-        "spotify" in act
-        or tgt == "spotify"
-        or (_is_spotify_active_context() and any(k in act for k in ("mute", "mutar", "mudo", "desmuta", "unmute")))
-    )
-    if is_spotify_vol:
-        if any(k in act for k in ("status", "qual", "info", "nivel", "quanto", "get")):
-            return get_music_volume(target="spotify")
-        elif any(k in act for k in ("up", "aument", "sub")):
-            ok, msg = _adjust_spotify_app_volume("up")
-            return msg
-        elif any(k in act for k in ("down", "abaix", "diminu", "baix")):
-            ok, msg = _adjust_spotify_app_volume("down")
-            return msg
-        elif any(k in act for k in ("unmute", "desmuta")):
-            ok, msg = _adjust_spotify_app_volume("unmute")
-            return msg
-        elif any(k in act for k in ("mute", "mutar", "mudo")):
-            ok, msg = _adjust_spotify_app_volume("mute")
-            return msg
-
-    canonical_transport = _spotify_transport_actions.get(act, "")
+    canonical_transport = _media_transport_actions.get(act, "")
     dedup_msg = _check_recent_media_transport(canonical_transport)
     if dedup_msg is not None:
         return dedup_msg
 
-    spotify_result = _control_spotify_transport(act, explicit=tgt == "spotify")
-    if spotify_result is not None:
-        if spotify_result[0]:
-            _record_media_transport(canonical_transport, spotify_result[1])
-        return spotify_result[1]
-
+    act = canonical_transport or act
     media_key_map = {
         "next": (0xB0, 1, "Próxima faixa acionada no reprodutor de mídia."),
         "proxima": (0xB0, 1, "Próxima faixa acionada no reprodutor de mídia."),
@@ -11081,7 +10234,7 @@ def control_media_playback(action: str = "play_pause", target: str = "") -> str:
     }
 
     if act not in media_key_map:
-        return f"Ação de mídia '{action}' não reconhecida. Use: 'next', 'previous', 'play_pause', 'volume_up', 'volume_down', 'volume_up_spotify', 'volume_down_spotify' ou 'mute'."
+        return f"Ação de mídia '{action}' não reconhecida. Use: 'next', 'previous', 'play_pause', 'volume_up', 'volume_down' ou 'mute'."
 
     vk_code, repeat_count, msg = media_key_map[act]
 
@@ -11098,1569 +10251,10 @@ def control_media_playback(action: str = "play_pause", target: str = "") -> str:
                 "media_action": act,
                 "vk_code": hex(vk_code),
             })
-            if _is_spotify_active_context():
-                import elo_spotify_cli
-                if elo_spotify_cli.is_cli_available():
-                    np = elo_spotify_cli.get_now_playing()
-                    if np and np.get("description"):
-                        is_p = act not in ("pause", "pausar") and bool(np.get("is_playing", True))
-                        _on_music_hud({
-                            "type": "music_hud",
-                            "action": "spotify_playing" if is_p else "pause",
-                            "track": {
-                                "title": np.get("title") or np.get("description"),
-                                "artist": np.get("artist") or "Spotify",
-                                "source": "spotify",
-                                "is_playing": is_p,
-                                "uri": np.get("uri", ""),
-                                "is_spotify": True,
-                                "is_liked": elo_spotify_cli.is_track_liked(np.get("uri", "")),
-                            },
-                            "is_spotify": True,
-                        })
         except Exception:
             pass
 
     return msg
-
-
-def _get_spotify_desktop_hwnd():
-    """Localiza o identificador de janela (HWND) ativo do aplicativo oficial Spotify Desktop."""
-    target = None
-    max_area = 0
-    try:
-        user32 = getattr(ctypes, "windll", None)
-        if not (user32 and hasattr(user32, "user32")):
-            return None
-        u32 = user32.user32
-        k32 = getattr(ctypes, "windll", None).kernel32
-
-        h_desk = None
-        try:
-            h_desk = u32.OpenInputDesktop(0, False, 0x01FF)
-            if not h_desk:
-                h_desk = u32.OpenDesktopW("Default", 0, False, 0x01FF)
-            if h_desk:
-                u32.SetThreadDesktop(h_desk)
-        except Exception:
-            pass
-
-        def cb(hwnd, _):
-            nonlocal target, max_area
-            is_vis = bool(u32.IsWindowVisible(hwnd))
-            is_iconic = bool(u32.IsIconic(hwnd))
-            if is_vis or is_iconic:
-                pid = ctypes.wintypes.DWORD()
-                u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-                hp = k32.OpenProcess(0x1000, False, pid.value)
-                pname = ""
-                if hp:
-                    pbuf = ctypes.create_unicode_buffer(512)
-                    sz = ctypes.wintypes.DWORD(512)
-                    if k32.QueryFullProcessImageNameW(hp, 0, pbuf, ctypes.byref(sz)):
-                        pname = pbuf.value.lower()
-                    k32.CloseHandle(hp)
-                if "spotify" in pname:
-                    cls_buf = ctypes.create_unicode_buffer(256)
-                    u32.GetClassNameW(hwnd, cls_buf, 256)
-                    cls = cls_buf.value
-                    if cls not in ("Chrome_WidgetWin_0", "Chrome_WidgetWin_1"):
-                        return True
-                    buf = ctypes.create_unicode_buffer(512)
-                    u32.GetWindowTextW(hwnd, buf, 512)
-                    t = buf.value.strip()
-                    if t in ("Default IME", "MSCTFIME UI", "GDI+ Window (Spotify.exe)"):
-                        return True
-                    rect = _safe_get_window_rect(u32, hwnd)
-                    w = rect.right - rect.left
-                    h = rect.bottom - rect.top
-                    if (w >= 500 and h >= 350) or is_iconic:
-                        area = (w * h) if not is_iconic else 1000000
-                        if area > max_area:
-                            max_area = area
-                            target = hwnd
-            return True
-
-        u32.EnumWindows(ctypes.WINFUNCTYPE(ctypes.wintypes.BOOL, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)(cb), 0)
-        if h_desk:
-            try:
-                u32.CloseDesktop(h_desk)
-            except Exception:
-                pass
-    except Exception:
-        pass
-    return target
-
-
-def _is_spotify_desktop_running() -> bool:
-    """Verifica se o aplicativo oficial Spotify Desktop está em execução na máquina."""
-    if _get_spotify_desktop_hwnd() is not None:
-        return True
-    try:
-        import psutil
-        for p in psutil.process_iter(['name']):
-            if (p.info.get('name') or '').lower() in ('spotify.exe', 'spotify'):
-                return True
-    except Exception:
-        pass
-    return False
-
-
-def _get_spotify_installation_status() -> dict[str, Any]:
-    """Retorna diagnóstico completo da instalação do Spotify Desktop no Windows.
-    Detecta versões Microsoft Store (UWP), instalador clássico Win32 (%APPDATA%),
-    Program Files, Registro do Windows e disponibilidade da CLI oficial.
-    """
-    if sys.platform != "win32":
-        return {"installed": False, "is_store": False, "has_cli": False, "is_running": False, "exe_path": None}
-
-    local_app_data = os.environ.get("LOCALAPPDATA", "")
-    app_data = os.environ.get("APPDATA", "")
-    prog_files = os.environ.get("ProgramFiles", r"C:\Program Files")
-    prog_files_x86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
-
-    known_paths = [
-        os.path.join(local_app_data, "Microsoft", "WindowsApps", "Spotify.exe"),
-        os.path.join(app_data, "Spotify", "Spotify.exe"),
-        os.path.join(prog_files, "Spotify", "Spotify.exe"),
-        os.path.join(prog_files_x86, "Spotify", "Spotify.exe"),
-    ]
-
-    exe_found = None
-    for p in known_paths:
-        if p and os.path.isfile(p):
-            exe_found = p
-            break
-
-    if not exe_found:
-        reg_p = _find_app_in_registry("Spotify")
-        if reg_p and os.path.isfile(reg_p):
-            exe_found = reg_p
-
-    if not exe_found:
-        which = shutil.which("Spotify.exe") or shutil.which("spotify")
-        if which and os.path.isfile(which):
-            exe_found = which
-
-    # Detecta pacote da Microsoft Store (UWP)
-    has_store_package = False
-    pkg_dir = os.path.join(local_app_data, "Packages")
-    if os.path.isdir(pkg_dir):
-        try:
-            for entry in os.listdir(pkg_dir):
-                if entry.lower().startswith("spotifyab.spotifymusic"):
-                    has_store_package = True
-                    break
-        except Exception:
-            pass
-
-    import elo_spotify_cli
-    has_cli = elo_spotify_cli.is_cli_available()
-    cli_path = elo_spotify_cli.get_spotify_cli_path() if has_cli else None
-    is_running = _is_spotify_desktop_running()
-    is_installed = bool(exe_found or has_store_package or has_cli)
-
-    return {
-        "installed": is_installed,
-        "exe_path": exe_found,
-        "is_store": bool(has_store_package or (exe_found and "WindowsApps" in exe_found)),
-        "has_cli": bool(has_cli),
-        "cli_path": cli_path,
-        "is_running": bool(is_running),
-    }
-
-
-def _get_user_playlists_file() -> Path:
-    local_app_data = os.environ.get("LOCALAPPDATA", "")
-    if local_app_data:
-        p = Path(local_app_data) / "EloCommercial"
-    else:
-        p = Path.home() / ".elo_commercial"
-    p.mkdir(parents=True, exist_ok=True)
-    return p / "media_playlists.json"
-
-
-_cached_spotify_playlists: dict[str, dict[str, str]] = {}
-_last_spotify_scan_time: float = 0.0
-
-
-def _auto_discover_spotify_playlists() -> dict[str, dict[str, str]]:
-    """Descobre e indexa automaticamente todas as playlists criadas ou salvas pelo usuário no Spotify Desktop local."""
-    global _cached_spotify_playlists, _last_spotify_scan_time
-    now = time.time()
-    if _cached_spotify_playlists and (now - _last_spotify_scan_time < 60):
-        return _cached_spotify_playlists
-
-    playlists: dict[str, dict[str, str]] = {}
-
-    # 1. Fonte Primária Oficial: Spotify CLI nativo
-    try:
-        import elo_spotify_cli
-        if elo_spotify_cli.is_cli_available():
-            cli_pls = elo_spotify_cli.list_user_playlists(limit=200)
-            for pl in cli_pls:
-                p_name = (pl.get("name") or "").strip()
-                p_uri = (pl.get("uri") or "").strip()
-                if p_name and p_uri:
-                    clean_key = _normalize_spotify_name(p_name)
-                    if clean_key:
-                        playlists[clean_key] = {
-                            "name": p_name,
-                            "uri": p_uri,
-                        }
-                    raw_low = p_name.lower().strip()
-                    if raw_low and raw_low not in playlists:
-                        playlists[raw_low] = {
-                            "name": p_name,
-                            "uri": p_uri,
-                        }
-    except Exception as exc:
-        logger.debug("[_auto_discover_spotify_playlists] Falha ao listar via CLI: %s", exc)
-
-    _cached_spotify_playlists = playlists
-    _last_spotify_scan_time = now
-    return playlists
-
-
-def _normalize_spotify_name(name: str) -> str:
-    import unicodedata
-    n = unicodedata.normalize('NFKD', name).encode('ASCII', 'ignore').decode('utf-8')
-    return " ".join(re.sub(r"[^\w\s]", "", n.lower()).split())
-
-
-_SPOTIFY_GEO_PHRASES: dict[str, str] = {
-    "united states of america": "estados unidos",
-    "united states": "estados unidos",
-    "estados unidos": "estados unidos",
-    "united kingdom": "reino unido",
-    "reino unido": "reino unido",
-    "south korea": "coreia do sul",
-    "coreia do sul": "coreia do sul",
-    "dominican republic": "republica dominicana",
-    "republica dominicana": "republica dominicana",
-    "costa rica": "costa rica",
-    "puerto rico": "porto rico",
-    "porto rico": "porto rico",
-    "el salvador": "el salvador",
-    "new zealand": "nova zelandia",
-    "nova zelandia": "nova zelandia",
-    "south africa": "africa do sul",
-    "africa do sul": "africa do sul",
-}
-
-_SPOTIFY_GEO_TOKENS: dict[str, str] = {
-    "usa": "estados unidos",
-    "eua": "estados unidos",
-    "us": "estados unidos",
-    "brazil": "brasil",
-    "brasil": "brasil",
-    "br": "brasil",
-    "global": "mundo",
-    "world": "mundo",
-    "mundial": "mundo",
-    "mundo": "mundo",
-    "uk": "reino unido",
-    "england": "reino unido",
-    "inglaterra": "reino unido",
-    "spain": "espanha",
-    "espanha": "espanha",
-    "italy": "italia",
-    "italia": "italia",
-    "france": "franca",
-    "franca": "franca",
-    "germany": "alemanha",
-    "alemanha": "alemanha",
-    "japan": "japao",
-    "japao": "japao",
-    "korea": "coreia do sul",
-    "coreia": "coreia do sul",
-    "uruguay": "uruguai",
-    "uruguai": "uruguai",
-    "paraguay": "paraguai",
-    "paraguai": "paraguai",
-    "ecuador": "equador",
-    "equador": "equador",
-    "poland": "polonia",
-    "polonia": "polonia",
-    "sweden": "suecia",
-    "suecia": "suecia",
-    "norway": "noruega",
-    "noruega": "noruega",
-    "netherlands": "holanda",
-    "holanda": "holanda",
-    "belgium": "belgica",
-    "belgica": "belgica",
-    "switzerland": "suica",
-    "suica": "suica",
-    "ireland": "irlanda",
-    "irlanda": "irlanda",
-    "turkey": "turquia",
-    "turquia": "turquia",
-    "greece": "grecia",
-    "grecia": "grecia",
-    "philippines": "filipinas",
-    "filipinas": "filipinas",
-    "thailand": "tailandia",
-    "tailandia": "tailandia",
-    "vietnam": "vietna",
-    "vietna": "vietna",
-    "cuba": "cuba",
-    "mexico": "mexico",
-    "colombia": "colombia",
-    "argentina": "argentina",
-    "chile": "chile",
-    "portugal": "portugal",
-    "canada": "canada",
-    "australia": "australia",
-    "india": "india",
-    "peru": "peru",
-    "venezuela": "venezuela",
-    "bolivia": "bolivia",
-    "indonesia": "indonesia",
-}
-
-_SPOTIFY_GEO_CANONICAL_SET: frozenset[str] = frozenset(
-    list(_SPOTIFY_GEO_PHRASES.values()) + list(_SPOTIFY_GEO_TOKENS.values())
-)
-
-_SPOTIFY_GEO_EN_FALLBACK: dict[str, str] = {
-    "brasil": "Brazil",
-    "estados unidos": "USA",
-    "mundo": "Global",
-    "reino unido": "UK",
-    "espanha": "Spain",
-    "italia": "Italy",
-    "franca": "France",
-    "alemanha": "Germany",
-    "japao": "Japan",
-    "coreia do sul": "South Korea",
-}
-
-_SPOTIFY_GLUE_WORDS: frozenset[str] = frozenset({
-    "de", "da", "do", "das", "dos", "a", "o", "as", "os", "e",
-    "em", "no", "na", "nos", "nas", "the", "of", "in",
-})
-
-_SPOTIFY_LEADING_VERBS_RE = re.compile(
-    r"^(?:toca|tocar|toque|ouvir|ouca|coloca|colocar|coloque|reproduz|reproduzir|reproduza|poe|por|bota|botar)\s+",
-    flags=re.IGNORECASE,
-)
-
-_SPOTIFY_CHART_QUERY_RE = re.compile(
-    r"\b(?:top\s+\d+|viral\s+\d+|parada|paradas|hot\s+hits|top\s+brasil|top\s+mundo|top\s+global|as\s+\d+\s+mais)\b"
-)
-
-
-def _strip_spotify_command_prefix(norm_text: str) -> str:
-    stripped = _SPOTIFY_LEADING_VERBS_RE.sub("", norm_text).strip()
-    return stripped or norm_text
-
-
-def _canonicalize_spotify_name(name: str) -> str:
-    norm = _normalize_spotify_name(name)
-    if not norm:
-        return ""
-    text = norm
-    for phrase, canonical in sorted(_SPOTIFY_GEO_PHRASES.items(), key=lambda kv: len(kv[0]), reverse=True):
-        if phrase in text:
-            text = re.sub(rf"(?<!\w){re.escape(phrase)}(?!\w)", canonical, text)
-    out_tokens: list[str] = []
-    for tok in text.split():
-        mapped = _SPOTIFY_GEO_TOKENS.get(tok)
-        if mapped:
-            out_tokens.extend(mapped.split())
-        else:
-            out_tokens.append(tok)
-    return " ".join(out_tokens)
-
-
-def _extract_spotify_geo_entities(canon_text: str) -> set[str]:
-    if not canon_text:
-        return set()
-    found: set[str] = set()
-    for geo in _SPOTIFY_GEO_CANONICAL_SET:
-        if re.search(rf"(?<!\w){re.escape(geo)}(?!\w)", canon_text):
-            found.add(geo)
-    return found
-
-
-def _is_chart_spotify_query(norm_text: str) -> bool:
-    return bool(_SPOTIFY_CHART_QUERY_RE.search(norm_text or ""))
-
-
-def _spotify_playlist_context_matches(actual_context: str, expected_context: str) -> bool:
-    actual_norm = _normalize_spotify_name(actual_context or "")
-    expected_norm = _normalize_spotify_name(expected_context or "")
-    if not actual_norm or not expected_norm:
-        return False
-    if actual_norm == expected_norm:
-        return True
-    return _canonicalize_spotify_name(actual_norm) == _canonicalize_spotify_name(expected_norm)
-
-
-def _match_saved_spotify_playlist(
-    clean_search: str,
-    saved_playlists: dict[str, str],
-) -> tuple[Optional[str], Optional[str]]:
-    if not clean_search or not saved_playlists:
-        return None, None
-
-    norm_query = clean_search.lower().strip()
-    norm_unaccented = _normalize_spotify_name(clean_search)
-    norm_stripped = _strip_spotify_command_prefix(norm_unaccented)
-
-    # 1. Correspondência exata direta
-    for candidate_key in (norm_unaccented, norm_query, norm_stripped):
-        if candidate_key and candidate_key in saved_playlists:
-            return saved_playlists[candidate_key], clean_search
-
-    # 2. Correspondência exata canônica (ex: 'Top 50 USA' -> 'Top 50 – Estados Unidos')
-    q_canon = _canonicalize_spotify_name(norm_stripped)
-    if not q_canon:
-        return None, None
-    for k, v in saved_playlists.items():
-        if _canonicalize_spotify_name(k) == q_canon:
-            return v, k
-
-    q_nums = set(re.findall(r"\d+", q_canon))
-    q_geos = _extract_spotify_geo_entities(q_canon)
-    is_chart_q = _is_chart_spotify_query(q_canon)
-
-    # 3. Substring segura em limite de palavra (preservando números e região)
-    if len(norm_stripped) >= 5:
-        for k, v in saved_playlists.items():
-            k_canon = _canonicalize_spotify_name(k)
-            k_nums = set(re.findall(r"\d+", k_canon))
-            k_geos = _extract_spotify_geo_entities(k_canon)
-            if q_nums and not q_nums.issubset(k_nums):
-                continue
-            if q_geos and k_geos and q_geos != k_geos:
-                continue
-            if re.search(rf"(?<!\w){re.escape(q_canon)}(?!\w)", k_canon):
-                return v, k
-
-    # 4. Similaridade fonética / difusa com guarda contra colisão de prefixos e regiões
-    import difflib
-
-    q_tokens = [t for t in q_canon.split() if t not in _SPOTIFY_GLUE_WORDS]
-    q_set = set(q_tokens)
-    best_ratio = 0.0
-    best_cand_name: Optional[str] = None
-    best_cand_uri: Optional[str] = None
-    seen_uris: set[str] = set()
-
-    for k, v in saved_playlists.items():
-        if len(k) < 4:
-            continue
-        k_canon = _canonicalize_spotify_name(k)
-        if not k_canon:
-            continue
-        k_nums = set(re.findall(r"\d+", k_canon))
-        if q_nums and not q_nums.issubset(k_nums):
-            continue
-        if q_nums and k_nums and q_nums != k_nums:
-            continue
-
-        k_geos = _extract_spotify_geo_entities(k_canon)
-        if (q_geos or k_geos) and q_geos != k_geos:
-            continue
-
-        k_tokens = [t for t in k_canon.split() if t not in _SPOTIFY_GLUE_WORDS]
-        k_set = set(k_tokens)
-        shared = q_set & k_set
-        q_diff = [t for t in q_tokens if t not in shared]
-        k_diff = [t for t in k_tokens if t not in shared]
-
-        if q_diff and not k_diff:
-            continue
-        if q_diff and k_diff:
-            q_diff_str = " ".join(q_diff)
-            k_diff_str = " ".join(k_diff)
-            diff_ratio = difflib.SequenceMatcher(None, q_diff_str, k_diff_str).ratio()
-            min_diff_threshold = 0.60
-            if is_chart_q or _is_chart_spotify_query(k_canon):
-                min_diff_threshold = 0.82
-            elif min(len(q_diff_str), len(k_diff_str)) <= 4:
-                min_diff_threshold = 0.80
-            if diff_ratio < min_diff_threshold:
-                continue
-
-        r = difflib.SequenceMatcher(None, q_canon, k_canon).ratio()
-        if r > best_ratio and v not in seen_uris:
-            best_ratio = r
-            best_cand_name = k
-            best_cand_uri = v
-        seen_uris.add(v)
-
-    if best_ratio >= 0.65 and best_cand_uri:
-        return best_cand_uri, best_cand_name
-    return None, None
-
-
-def _build_spotify_alias_search_query(clean_search: str) -> Optional[str]:
-    norm = _strip_spotify_command_prefix(_normalize_spotify_name(clean_search))
-    canon = _canonicalize_spotify_name(norm)
-    if not canon:
-        return None
-    for geo_canon, geo_en in _SPOTIFY_GEO_EN_FALLBACK.items():
-        if re.search(rf"(?<!\w){re.escape(geo_canon)}(?!\w)", canon):
-            alt = re.sub(rf"(?<!\w){re.escape(geo_canon)}(?!\w)", geo_en, canon).strip()
-            if _normalize_spotify_name(alt) != _normalize_spotify_name(clean_search):
-                return alt
-    return None
-
-
-def _select_best_spotify_result(
-    clean_search: str,
-    results: list[dict],
-    *,
-    prefer_playlist: bool = False,
-) -> Optional[dict]:
-    valid = [it for it in results if isinstance(it, dict) and it.get("uri")]
-    if not valid:
-        return None
-    if len(valid) == 1:
-        return valid[0]
-
-    q_canon = _canonicalize_spotify_name(_strip_spotify_command_prefix(_normalize_spotify_name(clean_search)))
-    q_nums = set(re.findall(r"\d+", q_canon))
-    q_geos = _extract_spotify_geo_entities(q_canon)
-    q_tokens = {t for t in q_canon.split() if t not in _SPOTIFY_GLUE_WORDS}
-
-    best_item = valid[0]
-    best_score = float("-inf")
-
-    for idx, item in enumerate(valid):
-        title = str(item.get("title") or item.get("name") or "")
-        author = str(item.get("artist") or item.get("author") or "").strip().lower()
-        t_canon = _canonicalize_spotify_name(title)
-        t_nums = set(re.findall(r"\d+", t_canon))
-        t_geos = _extract_spotify_geo_entities(t_canon)
-        t_tokens = {t for t in t_canon.split() if t not in _SPOTIFY_GLUE_WORDS}
-
-        score = -0.5 * idx
-        if t_canon == q_canon and q_canon:
-            score += 100.0
-
-        nums_ok = (not q_nums) or q_nums.issubset(t_nums)
-        if q_nums:
-            score += 30.0 if nums_ok else -35.0
-
-        geo_conflict = False
-        if q_geos:
-            if q_geos.issubset(t_geos):
-                score += 35.0
-            else:
-                geo_conflict = True
-                score -= 85.0 if t_geos else 45.0
-
-        if q_tokens:
-            coverage = len(q_tokens & t_tokens) / len(q_tokens)
-            score += 45.0 * coverage
-
-        if prefer_playlist and author == "spotify" and nums_ok and not geo_conflict:
-            score += 25.0
-
-        extra_len = max(0, len(t_canon) - len(q_canon) - 20)
-        if extra_len:
-            score -= min(15.0, extra_len * 0.4)
-
-        if score > best_score:
-            best_score = score
-            best_item = item
-
-    return best_item
-
-
-def _load_user_spotify_playlists() -> dict[str, str]:
-    result: dict[str, str] = {}
-    try:
-        discovered = _auto_discover_spotify_playlists()
-        for k, info in discovered.items():
-            result[k] = info["uri"]
-            raw_k = info["name"].lower().strip()
-            result[raw_k] = info["uri"]
-            norm_k = _normalize_spotify_name(info["name"])
-            if norm_k:
-                result[norm_k] = info["uri"]
-    except Exception:
-        pass
-
-    f = _get_user_playlists_file()
-    if f.exists():
-        try:
-            saved = json.loads(f.read_text(encoding="utf-8"))
-            for k, u in saved.items():
-                result[k] = u
-                norm_k = _normalize_spotify_name(k)
-                if norm_k:
-                    result[norm_k] = u
-        except Exception:
-            pass
-    return result
-
-
-def _save_user_spotify_playlist(name: str, url_or_uri: str) -> bool:
-    try:
-        f = _get_user_playlists_file()
-        data = _load_user_spotify_playlists()
-        norm = name.lower().strip()
-        norm = re.sub(r"\b(minha playlist|playlist|no spotify|spotify)\b", "", norm, flags=re.IGNORECASE).strip()
-        if not norm:
-            norm = name.lower().strip()
-        data[norm] = url_or_uri.strip()
-        f.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        return True
-    except Exception as e:
-        logger.warning("[_save_user_spotify_playlist] Falha ao gravar playlist: %s", e)
-        return False
-
-
-@_tool_hook
-def register_spotify_playlist(name: str, url_or_uri: str) -> str:
-    """Registra uma playlist pessoal ou favorita do Spotify no perfil do ULTRON para reprodução instantânea por comando de voz.
-    Use SEMPRE que o usuário disser:
-    - 'ULTRON, salva o link da minha playlist [nome]: [link/URI]'
-    - 'ULTRON, essa é a minha playlist [nome]: [link]'
-    - 'ULTRON, o link da minha playlist Camilinha Neon Retro é [link]'.
-
-    Args:
-        name: Nome amigável da playlist (ex: 'Camilinha Neon Retro', 'Treino Pesado', 'Flashback 80').
-        url_or_uri: Link compartilhável do Spotify (https://open.spotify.com/playlist/...) ou URI nativa (spotify:playlist:...).
-
-    Returns:
-        Confirmação de gravação da playlist no perfil permanente do usuário.
-    """
-    clean_name = (name or "").strip()
-    clean_link = (url_or_uri or "").strip()
-    if not clean_name or not clean_link:
-        return "Erro: informe o nome da playlist e o link correspondente do Spotify."
-
-    ok = _save_user_spotify_playlist(clean_name, clean_link)
-    if ok:
-        return f"Playlist '{clean_name}' salva com sucesso no seu perfil do ULTRON! A partir de agora, basta me dizer 'ULTRON, toca a playlist {clean_name}' que eu inicio a reprodução imediatamente no seu aplicativo."
-    return "Não foi possível gravar a playlist no perfil local. Verifique as permissões de gravação."
-
-
-def _sync_liked_spotify_track_to_diary(
-    *,
-    title: str,
-    artist: str = "",
-    uri: str = "",
-) -> Optional[Dict[str, Any]]:
-    """Sincroniza uma música curtida no Spotify para o Diário Neural (categoria 'preferencia', sem duplicar)."""
-    clean_title = (title or "").strip()
-    clean_artist = (artist or "").strip()
-    if not clean_title or clean_title.lower() in ("spotify", "spotify desktop"):
-        return None
-    label = f"{clean_title} — {clean_artist}" if clean_artist and clean_artist.lower() != "spotify" else clean_title
-    try:
-        import elo_diary
-        entry = elo_diary.upsert_diary_entry(
-            title=f"Música Favorita: {label}",
-            content=(
-                f"Música curtida pelo usuário no Spotify: {label}."
-                + (f" URI oficial: {uri}." if uri else "")
-            ),
-            category="preferencia",
-            tags="música, spotify, favorita",
-            sync_key=(uri or f"spotify_fav:{label}").strip(),
-        )
-        if _on_diary_hud:
-            try:
-                _on_diary_hud({
-                    "type": "diary_hud",
-                    "action": "created",
-                    "entry": entry,
-                })
-            except Exception:
-                pass
-        return entry
-    except Exception:
-        return None
-
-
-@_tool_hook
-def favorite_current_music(action: str = "like", query: str = "") -> str:
-    """Curte, descurte ou consulta se a música que está tocando no Spotify (ou uma música específica informada em query) está favoritada na biblioteca do usuário.
-    Ao curtir uma música, salva automaticamente essa preferência de forma sincronizada no Diário Neural e na memória contínua.
-
-    Args:
-        action: Ação desejada:
-            - 'like' (ou 'curtir', 'favoritar', 'salvar'): Adiciona aos favoritos da sua biblioteca do Spotify.
-            - 'unlike' (ou 'descurtir', 'remover'): Remove dos favoritos da sua biblioteca do Spotify.
-            - 'status' (ou 'consultar', 'verificar'): Informa se a música já está favoritada.
-        query: Opcional. Nome da música (e artista) caso o usuário peça para curtir/descurtir/consultar uma música específica em vez da faixa tocando agora.
-
-    Returns:
-        Confirmação vocal da ação executada com o nome da faixa quando identificado.
-    """
-    act = (action or "like").strip().lower()
-    clean_query = (query or "").strip()
-    try:
-        import elo_spotify_cli
-        if not elo_spotify_cli.is_cli_available():
-            return "O controle de favoritos do Spotify requer o aplicativo oficial instalado no computador."
-
-        target_uri = ""
-        track_title = ""
-        track_artist = ""
-        track_desc = ""
-
-        if clean_query:
-            hits = elo_spotify_cli.search_catalog(clean_query, type_="track", limit=3) or []
-            picked = next(
-                (it for it in hits if isinstance(it, dict) and str(it.get("uri") or "").startswith("spotify:track:")),
-                None,
-            )
-            if not picked:
-                return f"Não encontrei a faixa '{clean_query}' no catálogo do Spotify para alterar nos favoritos."
-            target_uri = str(picked.get("uri") or "").strip()
-            track_title = str(picked.get("title") or picked.get("name") or "").strip()
-            track_artist = str(picked.get("artist") or "").strip()
-            track_desc = f"{track_title} — {track_artist}" if track_artist else track_title
-        else:
-            now = elo_spotify_cli.get_now_playing()
-            if isinstance(now, dict):
-                target_uri = str(now.get("uri") or "").strip()
-                track_title = str(now.get("title") or "").strip()
-                track_artist = str(now.get("artist") or "").strip()
-                track_desc = str(now.get("description") or "").strip() or (
-                    f"{track_title} — {track_artist}" if track_title and track_artist else track_title
-                )
-
-        if any(k in act for k in ("unlike", "descurt", "remover", "tirar")):
-            ok, err = elo_spotify_cli.unlike_track(target_uri) if target_uri else elo_spotify_cli.unlike_track()
-            if ok:
-                if _on_music_hud:
-                    try:
-                        _on_music_hud({
-                            "type": "music_hud",
-                            "action": "unlike",
-                            "liked": False,
-                            "uri": target_uri,
-                            "title": track_title,
-                            "artist": track_artist,
-                        })
-                    except Exception:
-                        pass
-                if track_desc:
-                    return f"Música '{track_desc}' removida das suas músicas curtidas no Spotify, usuário!"
-                return "Música removida das suas músicas curtidas no Spotify, usuário!"
-            return f"Não consegui descurtir a música no Spotify: {err or 'verifique se o Spotify Desktop está aberto e com uma faixa carregada'}."
-
-        elif any(k in act for k in ("status", "consult", "verific", "info", "checar")):
-            if not target_uri and not track_desc:
-                return "Não há nenhuma música tocando no Spotify no momento para verificar."
-            is_liked = elo_spotify_cli.is_track_liked(target_uri)
-            desc = track_desc or "a música atual"
-            if is_liked is None:
-                return f"Não consegui verificar se '{desc}' está nas suas músicas curtidas."
-            if is_liked:
-                return f"Sim, '{desc}' já está favoritada nas suas músicas curtidas do Spotify! ❤️"
-            return f"'{desc}' ainda não está na sua lista de músicas curtidas do Spotify. Se quiser que eu salve, basta dizer 'ULTRON, curte essa música'."
-
-        else:
-            # Padrão: like
-            ok, err = elo_spotify_cli.like_track(target_uri) if target_uri else elo_spotify_cli.like_track()
-            if ok:
-                if _on_music_hud:
-                    try:
-                        _on_music_hud({
-                            "type": "music_hud",
-                            "action": "like",
-                            "liked": True,
-                            "uri": target_uri,
-                            "title": track_title,
-                            "artist": track_artist,
-                        })
-                    except Exception:
-                        pass
-                synced = _sync_liked_spotify_track_to_diary(
-                    title=track_title,
-                    artist=track_artist,
-                    uri=target_uri,
-                )
-                if track_desc and synced:
-                    return (
-                        f"Música '{track_desc}' favoritada com sucesso na sua biblioteca do Spotify "
-                        f"e sincronizada nas suas preferências do Diário Neural! ❤️"
-                    )
-                if track_desc:
-                    return f"Música '{track_desc}' favoritada com sucesso na sua biblioteca do Spotify, usuário! ❤️"
-                return "Música favoritada com sucesso na sua biblioteca do Spotify, usuário! ❤️"
-            return f"Não consegui curtir a música no Spotify: {err or 'verifique se o Spotify Desktop está aberto e tocando uma faixa'}."
-    except Exception as exc:
-        return f"Erro ao acessar favoritos do Spotify: {exc}"
-
-
-@_tool_hook
-def create_spotify_playlist(name: str) -> str:
-    """Cria uma playlist privada no Spotify Desktop, mediante pedido explícito.
-
-    Args:
-        name: Nome da nova playlist solicitado pelo usuário.
-    """
-    import elo_spotify_cli as spotify
-
-    clean_name = (name or "").strip()
-    if not clean_name:
-        return "Informe o nome da playlist."
-    if not spotify.is_cli_available():
-        return "A criação de playlists requer o Spotify Desktop com a CLI disponível."
-    ok, error, uri = spotify.create_playlist(clean_name)
-    if not ok:
-        return f"Não consegui confirmar a criação de '{clean_name}' no Spotify: {error}."
-    details = spotify.get_playlist(uri) if uri else None
-    if not details or details.get("uri") != uri or details.get("name") != clean_name or (
-        details.get("is_owned") is not True or details.get("is_public") is not False
-    ):
-        return f"O Spotify aceitou a criação de '{clean_name}', mas a playlist privada ainda não foi confirmada."
-    return f"Playlist privada '{clean_name}' criada no Spotify. {uri}"
-
-
-@_tool_hook
-def spotify_cli_action(
-    action: str,
-    query: str = "",
-    uri: str = "",
-    item_type: str = "",
-    value: str = "",
-    limit: int = 10,
-) -> str:
-    """Canal direto e autônomo para pesquisar, inspecionar e gerenciar qualquer recurso do Spotify Desktop via CLI oficial.
-
-    Ações suportadas (`action`):
-    - 'search': Pesquisa qualquer conteúdo no catálogo do Spotify (`query`, opcional `item_type`: 'playlist'|'track'|'artist'|'album'|'show'|'episode'|'audiobook', `limit`).
-    - 'list_playlists': Lista as playlists salvas/criadas na biblioteca do usuário (opcional `query` para filtrar por nome).
-    - 'get_playlist': Inspeciona metadados e faixas de uma playlist (`uri` ou `query` com o nome da playlist, `limit`).
-    - 'playlist_add': Adiciona faixas a uma playlist (`uri` da playlist, `value` com uma ou mais URIs de faixas separadas por vírgula — ou `query` para buscar e adicionar a faixa).
-    - 'playlist_remove': Remove faixas de uma playlist pelas posições 0-based (`uri` da playlist, `value` como '0,2').
-    - 'queue_list': Mostra a fila atual de reprodução.
-    - 'queue_add': Adiciona uma faixa à fila (`uri` da faixa ou `query` para buscar a faixa).
-    - 'shuffle': Liga ou desliga modo aleatório (`value`: 'on'|'off').
-    - 'repeat': Define repetição (`value`: 'off'|'context'|'track').
-    - 'history': Consulta histórico de reprodução (`value`: 'recent'|'top', opcional `item_type`, `limit`).
-    - 'devices': Lista dispositivos Spotify conectados e volumes.
-    - 'lookup': Resolve metadados completos de uma ou mais URIs (`uri`, opcional `value` com campos extras).
-    - 'taste': Consulta o perfil de gosto musical da conta.
-    - 'status' / 'me' / 'now_playing': Consulta estado da CLI, conta conectada ou faixa atual.
-    - 'navigate': Abre/navega direto para uma URI no Spotify Desktop (`uri`, opcional `value='play'`).
-    """
-    import elo_spotify_cli as spotify
-
-    supported = (
-        "search", "list_playlists", "get_playlist", "playlist_add", "playlist_remove",
-        "queue_list", "queue_add", "shuffle", "repeat", "history", "devices",
-        "lookup", "taste", "status", "me", "now_playing", "navigate",
-    )
-    act = (action or "").strip().lower()
-    if not spotify.is_cli_available():
-        return json.dumps({
-            "ok": False,
-            "error": "O spotify_cli.exe oficial (Spotify da Microsoft Store) não está disponível neste computador.",
-        }, ensure_ascii=False)
-
-    clean_limit = max(1, min(50, int(limit or 10)))
-    clean_query = (query or "").strip()
-    clean_uri = (uri or "").strip()
-    clean_type = (item_type or "").strip().lower()
-    clean_val = (value or "").strip()
-
-    if clean_uri.startswith(("http://", "https://")) and "open.spotify.com" in clean_uri:
-        m = re.search(r"open\.spotify\.com/(playlist|track|artist|album|show|episode)/([a-zA-Z0-9]+)", clean_uri)
-        if m:
-            clean_uri = f"spotify:{m.group(1)}:{m.group(2)}"
-
-    if act == "search":
-        if not clean_query:
-            return json.dumps({"ok": False, "error": "Informe 'query' para pesquisar no Spotify."}, ensure_ascii=False)
-        items = spotify.search_catalog(clean_query, type_=clean_type, limit=clean_limit)
-        return json.dumps({"ok": True, "action": act, "query": clean_query, "type": clean_type or "auto", "count": len(items), "items": items}, ensure_ascii=False)
-
-    if act == "list_playlists":
-        playlists = spotify.list_user_playlists(limit=200)
-        if clean_query:
-            q_norm = _canonicalize_spotify_name(clean_query)
-            filtered = [
-                pl for pl in playlists
-                if q_norm in _canonicalize_spotify_name(str(pl.get("name") or ""))
-                or _normalize_spotify_name(clean_query) in _normalize_spotify_name(str(pl.get("name") or ""))
-            ]
-            playlists = filtered
-        out = [{"name": pl.get("name", ""), "uri": pl.get("uri", "")} for pl in playlists[:clean_limit] if isinstance(pl, dict)]
-        return json.dumps({"ok": True, "action": act, "count": len(out), "total_matched": len(playlists), "items": out}, ensure_ascii=False)
-
-    if act == "get_playlist":
-        target_uri = clean_uri
-        if not target_uri and clean_query:
-            saved = _load_user_spotify_playlists()
-            target_uri, _ = _match_saved_spotify_playlist(clean_query, saved)
-            if not target_uri:
-                found = spotify.search_catalog(clean_query, type_="playlist", limit=8)
-                best = _select_best_spotify_result(clean_query, found, prefer_playlist=True)
-                target_uri = best.get("uri", "") if best else ""
-        if not target_uri:
-            return json.dumps({"ok": False, "error": "Informe a URI ou nome de uma playlist válida."}, ensure_ascii=False)
-        details = spotify.get_playlist(target_uri, include_tracks=True, limit=clean_limit)
-        if not details:
-            return json.dumps({"ok": False, "error": f"Não foi possível consultar a playlist '{target_uri}'."}, ensure_ascii=False)
-        return json.dumps({"ok": True, "action": act, "playlist": details}, ensure_ascii=False)
-
-    if act == "playlist_add":
-        track_uris = [u.strip() for u in clean_val.split(",") if u.strip()]
-        if not track_uris and clean_query:
-            found = spotify.search_catalog(clean_query, type_="track", limit=3)
-            if found and found[0].get("uri"):
-                track_uris = [found[0]["uri"]]
-        ok, msg = spotify.add_tracks_to_playlist(clean_uri, track_uris)
-        return json.dumps({"ok": ok, "action": act, "playlist_uri": clean_uri, "track_uris": track_uris, "message": msg}, ensure_ascii=False)
-
-    if act == "playlist_remove":
-        try:
-            positions = [int(p.strip()) for p in clean_val.split(",") if p.strip()]
-        except ValueError:
-            return json.dumps({"ok": False, "error": "Informe posições numéricas separadas por vírgula em 'value' (ex: '0,2')."}, ensure_ascii=False)
-        ok, msg = spotify.remove_tracks_from_playlist(clean_uri, positions)
-        return json.dumps({"ok": ok, "action": act, "playlist_uri": clean_uri, "positions": positions, "message": msg}, ensure_ascii=False)
-
-    if act == "queue_list":
-        data = spotify.get_queue()
-        return json.dumps({"ok": data is not None, "action": act, "queue": data}, ensure_ascii=False)
-
-    if act == "queue_add":
-        target_uri = clean_uri
-        if not target_uri and clean_query:
-            found = spotify.search_catalog(clean_query, type_="track", limit=5)
-            best = _select_best_spotify_result(clean_query, found, prefer_playlist=False)
-            target_uri = best.get("uri", "") if best else ""
-        ok, msg = spotify.add_to_queue(target_uri)
-        return json.dumps({"ok": ok, "action": act, "uri": target_uri, "message": msg}, ensure_ascii=False)
-
-    if act == "shuffle":
-        enabled = clean_val.lower() in ("on", "true", "1", "sim", "ativar", "ligar")
-        ok, msg = spotify.set_shuffle(enabled)
-        return json.dumps({"ok": ok, "action": act, "enabled": enabled, "message": msg}, ensure_ascii=False)
-
-    if act == "repeat":
-        mode = clean_val.lower() or "off"
-        ok, msg = spotify.set_repeat(mode)
-        return json.dumps({"ok": ok, "action": act, "mode": mode, "message": msg}, ensure_ascii=False)
-
-    if act == "history":
-        kind = "top" if clean_val.lower() == "top" else "recent"
-        data = spotify.get_history(kind=kind, item_type=clean_type, limit=clean_limit)
-        return json.dumps({"ok": data is not None, "action": act, "kind": kind, "data": data}, ensure_ascii=False)
-
-    if act == "devices":
-        devs = spotify.list_devices()
-        return json.dumps({"ok": True, "action": act, "devices": devs}, ensure_ascii=False)
-
-    if act == "lookup":
-        uris = [u.strip() for u in (clean_uri or clean_val).split(",") if u.strip()]
-        data = spotify.lookup_uris(uris, fields=clean_val if clean_uri else "")
-        return json.dumps({"ok": data is not None, "action": act, "data": data}, ensure_ascii=False)
-
-    if act == "taste":
-        data = spotify.get_taste()
-        return json.dumps({"ok": data is not None, "action": act, "data": data}, ensure_ascii=False)
-
-    if act == "status":
-        return json.dumps({"ok": True, "action": act, "status": spotify.get_status()}, ensure_ascii=False)
-
-    if act == "me":
-        data = spotify.get_me()
-        return json.dumps({"ok": data is not None, "action": act, "profile": data}, ensure_ascii=False)
-
-    if act == "now_playing":
-        data = spotify.get_now_playing()
-        return json.dumps({"ok": data is not None, "action": act, "now_playing": data}, ensure_ascii=False)
-
-    if act == "navigate":
-        play_after = clean_val.lower() in ("play", "true", "1", "sim")
-        ok, msg = spotify.navigate_uri(clean_uri, play=play_after)
-        return json.dumps({"ok": ok, "action": act, "uri": clean_uri, "play": play_after, "message": msg}, ensure_ascii=False)
-
-    return json.dumps({
-        "ok": False,
-        "error": f"Ação '{action}' não reconhecida para spotify_cli_action.",
-        "supported_actions": list(supported),
-    }, ensure_ascii=False)
-
-
-def _safe_get_window_rect(u32, hwnd):
-    class LocalRECT(ctypes.Structure):
-        _fields_ = [
-            ("left", ctypes.c_long),
-            ("top", ctypes.c_long),
-            ("right", ctypes.c_long),
-            ("bottom", ctypes.c_long),
-        ]
-    rect = LocalRECT()
-    try:
-        u32.GetWindowRect(hwnd, ctypes.byref(rect))
-    except (TypeError, ctypes.ArgumentError, Exception):
-        try:
-            old = getattr(u32.GetWindowRect, "argtypes", None)
-            u32.GetWindowRect.argtypes = None
-            u32.GetWindowRect(hwnd, ctypes.byref(rect))
-            u32.GetWindowRect.argtypes = old
-        except Exception:
-            pass
-    return rect
-
-
-def _safe_get_cursor_pos(u32):
-    class LocalPOINT(ctypes.Structure):
-        _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
-    pt = LocalPOINT()
-    try:
-        u32.GetCursorPos(ctypes.byref(pt))
-    except (TypeError, ctypes.ArgumentError, Exception):
-        try:
-            old = getattr(u32.GetCursorPos, "argtypes", None)
-            u32.GetCursorPos.argtypes = None
-            u32.GetCursorPos(ctypes.byref(pt))
-            u32.GetCursorPos.argtypes = old
-        except Exception:
-            pass
-    return (int(pt.x), int(pt.y))
-
-
-def _find_spotify_green_play_button(hwnd: int) -> tuple[int, int] | None:
-    """Localiza as coordenadas centrais na tela do botão verde circular de Play do Spotify Desktop via BitBlt rápido."""
-    try:
-        user32 = getattr(ctypes, "windll", None)
-        gdi32 = getattr(ctypes, "windll", None)
-        if not (user32 and gdi32 and hasattr(user32, "user32") and hasattr(gdi32, "gdi32")):
-            return None
-        u32 = user32.user32
-        g32 = gdi32.gdi32
-
-        rect = _safe_get_window_rect(u32, hwnd)
-        w = rect.right - rect.left
-        h = rect.bottom - rect.top
-        if w <= 0 or h <= 0:
-            return None
-
-        hdc_screen = u32.GetDC(0)
-        hdc_mem = g32.CreateCompatibleDC(hdc_screen)
-        hbmp = g32.CreateCompatibleBitmap(hdc_screen, w, h)
-        g32.SelectObject(hdc_mem, hbmp)
-        g32.BitBlt(hdc_mem, 0, 0, w, h, hdc_screen, max(0, rect.left), max(0, rect.top), 0x00CC0020)
-
-        class BITMAPINFOHEADER(ctypes.Structure):
-            _fields_ = [
-                ('biSize', ctypes.wintypes.DWORD),
-                ('biWidth', ctypes.wintypes.LONG),
-                ('biHeight', ctypes.wintypes.LONG),
-                ('biPlanes', ctypes.wintypes.WORD),
-                ('biBitCount', ctypes.wintypes.WORD),
-                ('biCompression', ctypes.wintypes.DWORD),
-                ('biSizeImage', ctypes.wintypes.DWORD),
-                ('biXPelsPerMeter', ctypes.wintypes.LONG),
-                ('biYPelsPerMeter', ctypes.wintypes.LONG),
-                ('biClrUsed', ctypes.wintypes.DWORD),
-                ('biClrImportant', ctypes.wintypes.DWORD),
-            ]
-
-        bmi = BITMAPINFOHEADER()
-        bmi.biSize = ctypes.sizeof(BITMAPINFOHEADER)
-        bmi.biWidth = w
-        bmi.biHeight = -h
-        bmi.biPlanes = 1
-        bmi.biBitCount = 32
-
-        buf = ctypes.create_string_buffer(w * h * 4)
-        g32.GetDIBits(hdc_mem, hbmp, 0, h, buf, ctypes.byref(bmi), 0)
-        g32.DeleteObject(hbmp)
-        g32.DeleteDC(hdc_mem)
-        u32.ReleaseDC(0, hdc_screen)
-
-        from PIL import Image
-        img = Image.frombuffer("RGBA", (w, h), buf, "raw", "BGRA", 0, 1)
-
-        green_pixels = []
-        y_min = 80
-        y_max = min(h, 550)
-        x_min = int(w * 0.15)
-        x_max = int(w * 0.90)
-
-        for y in range(y_min, y_max, 2):
-            for x in range(x_min, x_max, 2):
-                r, g, b = img.getpixel((x, y))[:3]
-                if g > 140 and g > r * 1.4 and g > b * 1.4 and r < 100 and b < 130:
-                    green_pixels.append((x, y))
-
-        if not green_pixels:
-            return None
-
-        clusters: list[list[tuple[int, int]]] = []
-        for p in green_pixels:
-            placed = False
-            for c in clusters:
-                if abs(p[0] - c[0][0]) < 25 and abs(p[1] - c[0][1]) < 25:
-                    c.append(p)
-                    placed = True
-                    break
-            if not placed:
-                clusters.append([p])
-
-        clusters.sort(key=lambda c: len(c), reverse=True)
-        for c in clusters:
-            if len(c) >= 35:
-                cx = sum(p[0] for p in c) // len(c)
-                cy = sum(p[1] for p in c) // len(c)
-                abs_x = rect.left + cx
-                abs_y = rect.top + cy
-                return (abs_x, abs_y)
-    except Exception as e:
-        logger.debug("[_find_spotify_green_play_button] Erro: %s", e)
-    return None
-
-
-def _trigger_desktop_play(hwnd: int, query_text: str = "", is_search: bool = False):
-    """Aciona autonomamente a reprodução no Spotify Desktop usando clique no botão verde Play ou atalho."""
-    try:
-        user32 = getattr(ctypes, "windll", None)
-        kernel32 = getattr(ctypes, "windll", None)
-        if not (user32 and kernel32):
-            return
-        u32 = user32.user32
-        k32 = kernel32.kernel32
-
-        # 1. Garante que a janela esteja ativa e em primeiro plano sem travar threads
-        fg = u32.GetForegroundWindow()
-        u32.AllowSetForegroundWindow(0xFFFFFFFF)
-        if u32.IsIconic(hwnd):
-            u32.ShowWindow(hwnd, 9)  # SW_RESTORE
-        else:
-            u32.ShowWindow(hwnd, 5)  # SW_SHOW
-        u32.SwitchToThisWindow(hwnd, True)
-        u32.BringWindowToTop(hwnd)
-        u32.SetForegroundWindow(hwnd)
-
-        time.sleep(0.2)
-
-        # 2. Se for uma página direta (track, playlist, álbum) com botão verde evidente
-        btn = None
-        if not is_search:
-            for _ in range(4):
-                btn = _find_spotify_green_play_button(hwnd)
-                if btn:
-                    break
-                time.sleep(0.2)
-
-        if btn:
-            bx, by = btn
-            pt_orig = _safe_get_cursor_pos(u32)
-            u32.SetCursorPos(bx, by)
-            time.sleep(0.04)
-            u32.mouse_event(0x0001, 0, 0, 0, 0)  # Move/hover
-            time.sleep(0.04)
-            u32.mouse_event(0x0002, 0, 0, 0, 0)  # Left down
-            time.sleep(0.05)
-            u32.mouse_event(0x0004, 0, 0, 0, 0)  # Left up
-            time.sleep(0.05)
-            if pt_orig:
-                u32.SetCursorPos(pt_orig[0], pt_orig[1])
-            _record_spotify_activity()
-            return
-
-        # 3. Busca nativa instantânea via Ctrl+K -> Shift+Enter (Tocar) -> Escape
-        clean_q = (query_text or "").strip()
-        if clean_q:
-            VK_CONTROL = 0x11
-            VK_SHIFT = 0x10
-            VK_K = 0x4B
-            VK_A = 0x41
-            VK_V = 0x56
-            VK_RETURN = 0x0D
-            VK_ESCAPE = 0x1B
-            KEYEVENTF_KEYUP = 0x0002
-
-            # Abre busca rápida nativa (Ctrl+K)
-            u32.keybd_event(VK_CONTROL, 0, 0, 0)
-            u32.keybd_event(VK_K, 0, 0, 0)
-            time.sleep(0.04)
-            u32.keybd_event(VK_K, 0, KEYEVENTF_KEYUP, 0)
-            u32.keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0)
-            time.sleep(0.25)
-
-            # Transfere o termo via área de transferência
-            k32.GlobalAlloc.restype = ctypes.wintypes.HGLOBAL
-            k32.GlobalAlloc.argtypes = [ctypes.wintypes.UINT, ctypes.c_size_t]
-            k32.GlobalLock.restype = ctypes.wintypes.LPVOID
-            k32.GlobalLock.argtypes = [ctypes.wintypes.HGLOBAL]
-            k32.GlobalUnlock.argtypes = [ctypes.wintypes.HGLOBAL]
-            u32.SetClipboardData.argtypes = [ctypes.wintypes.UINT, ctypes.wintypes.HANDLE]
-
-            u32.OpenClipboard(0)
-            u32.EmptyClipboard()
-            data = clean_q.encode('utf-16le') + b'\x00\x00'
-            h_mem = k32.GlobalAlloc(0x0002, len(data))
-            ptr = k32.GlobalLock(h_mem)
-            ctypes.memmove(ptr, data, len(data))
-            k32.GlobalUnlock(h_mem)
-            u32.SetClipboardData(13, h_mem)
-            u32.CloseClipboard()
-
-            # Ctrl+A -> Ctrl+V
-            u32.keybd_event(VK_CONTROL, 0, 0, 0)
-            u32.keybd_event(VK_A, 0, 0, 0)
-            time.sleep(0.03)
-            u32.keybd_event(VK_A, 0, KEYEVENTF_KEYUP, 0)
-            u32.keybd_event(VK_V, 0, 0, 0)
-            time.sleep(0.03)
-            u32.keybd_event(VK_V, 0, KEYEVENTF_KEYUP, 0)
-            u32.keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0)
-            time.sleep(0.35)
-
-            # Shift+Enter: atalho nativo do Spotify Desktop para reprodução imediata do item correspondente
-            u32.keybd_event(VK_SHIFT, 0, 0, 0)
-            time.sleep(0.05)
-            u32.keybd_event(VK_RETURN, 0, 0, 0)
-            time.sleep(0.06)
-            u32.keybd_event(VK_RETURN, 0, KEYEVENTF_KEYUP, 0)
-            time.sleep(0.05)
-            u32.keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0)
-            time.sleep(1.2)
-
-            # Fecha a barra flutuante com Escape para deixar a playlist ou artista visível
-            u32.keybd_event(VK_ESCAPE, 0, 0, 0)
-            time.sleep(0.04)
-            u32.keybd_event(VK_ESCAPE, 0, KEYEVENTF_KEYUP, 0)
-            time.sleep(0.2)
-        else:
-            # Fallback final: envia mensagem WM_APPCOMMAND (Play) direto para a janela do Spotify
-            u32.SendMessageW(hwnd, 0x0319, hwnd, 14 << 16)
-
-        _record_spotify_activity()
-
-        # Restaura foco prévio caso desejado após 0.2s
-        if fg and fg != hwnd:
-            time.sleep(0.2)
-            u32.SetForegroundWindow(fg)
-    except Exception as e:
-        logger.warning("[_trigger_desktop_play] Falha ao acionar play: %s", e)
-
-
-@_tool_hook
-def play_spotify(query: str = "", target: str = "ask") -> str:
-    """Abre e reproduz músicas e playlists no Spotify, priorizando o aplicativo Desktop oficial do computador para execução direta sem bloqueios. Use SEMPRE que o usuário mencionar Spotify ou pedir músicas no Spotify.
-
-    Args:
-        query: Nome da música, artista, álbum, playlist pessoal ou link direto do Spotify.
-        target: 'app' (abre no aplicativo oficial do computador), 'browser' (abre no Google Chrome), ou 'ask' (padrão: prioriza Desktop se disponível).
-    """
-    raw_query = (query or "").strip()
-    _record_spotify_activity()
-    low_q = raw_query.lower()
-    low_target = (target or "ask").lower().strip()
-
-    is_explicit_browser = low_target == "browser" or any(k in low_q for k in ("no navegador", "no chrome", "no web", "browser"))
-    is_explicit_app = low_target == "app" or any(k in low_q for k in ("no aplicativo", "no app", "no programa", "no desktop", "no computador"))
-
-    # Checa status completo do Spotify Desktop
-    sp_status = _get_spotify_installation_status()
-    desktop_active = sp_status["is_running"]
-    is_installed = sp_status["installed"]
-    has_cli = sp_status["has_cli"]
-
-    # Se o usuário pediu explicitamente para tocar no aplicativo, mas o Spotify NÃO está instalado:
-    if not is_installed and not is_explicit_browser:
-        try:
-            os.startfile(SPOTIFY_MSSTORE_URI)
-        except Exception:
-            open_browser_url("https://apps.microsoft.com/detail/9ncbcszsjrsb", browser="chrome")
-        return (
-            "O aplicativo oficial do Spotify não está instalado neste computador. "
-            "Recomendo baixar gratuitamente o Spotify pela Microsoft Store para termos acesso completo "
-            "ao controle por voz de faixas e playlists. Abri a página oficial na loja para você! "
-            "Dica importante: após instalar o Spotify e fazer login pela primeira vez, o aplicativo leva um tempinho para carregar as integrações internas e a biblioteca CLI. "
-            "Se o ULTRON não responder aos comandos de voz de imediato, basta fechar e abrir o Spotify (ou reiniciar o ULTRON), aguardar alguns segundos e tentar novamente! 💙"
-        )
-
-    use_desktop = (not is_explicit_browser) and (is_explicit_app or desktop_active or is_installed or low_target in ("app", "ask", ""))
-    spotify_ready = False
-    opened_desktop = False
-    if use_desktop and is_installed:
-        import elo_spotify_cli as spotify
-
-        spotify_ready = has_cli
-        if spotify_ready and not desktop_active:
-            if spotify.get_status(timeout_s=1.5).get("logged_in"):
-                desktop_active = True
-            else:
-                _cleanup_zombie_spotify_processes()
-                open_application("Spotify")
-                opened_desktop = True
-                deadline = time.monotonic() + 8.0
-                for _ in range(8):
-                    if spotify.get_status(timeout_s=1.5).get("logged_in"):
-                        desktop_active = True
-                        break
-                    if time.monotonic() >= deadline:
-                        break
-                    time.sleep(0.35)
-
-    # 1. Verifica se há uma playlist pessoal/favorita salva no perfil local ou na biblioteca CLI
-    clean_search = raw_query
-    for k in ("no aplicativo", "no app", "no programa", "no desktop", "no navegador", "no chrome", "no web", "minha playlist", "a playlist", "playlist"):
-        clean_search = re.sub(rf"\b{k}\b", "", clean_search, flags=re.IGNORECASE).strip()
-
-    direct_uri = raw_query.startswith(("spotify:", "http://", "https://"))
-    saved_playlists = {} if direct_uri else _load_user_spotify_playlists()
-    norm_unaccented = _normalize_spotify_name(clean_search)
-    matched_uri, matched_playlist_name = _match_saved_spotify_playlist(clean_search, saved_playlists)
-
-    # Se for caminho desktop, pesquisa playlists do usuário e catálogo via CLI
-    cli_resolved_title = ""
-    is_playlist_search = any(k in low_q for k in ("playlist", "minha playlist", "lista"))
-    is_chart_playlist_search = _is_chart_spotify_query(norm_unaccented or low_q)
-    search_as_playlist = is_playlist_search or is_chart_playlist_search
-    if use_desktop and not is_explicit_browser:
-        if is_playlist_search and not direct_uri and clean_search:
-            try:
-                if spotify_ready:
-                    exact = {
-                        pl["uri"]: pl["name"] for pl in spotify.list_user_playlists()
-                        if pl.get("uri") and pl.get("name")
-                        and _normalize_spotify_name(pl["name"]) == norm_unaccented
-                    }
-                    if len(exact) > 1:
-                        return f"Encontrei mais de uma playlist chamada '{clean_search}'. Envie o link da que você quer ouvir."
-                    if exact:
-                        matched_uri, matched_playlist_name = next(iter(exact.items()))
-            except Exception:
-                pass
-
-        if not matched_uri and clean_search and not raw_query.startswith(("http://", "https://", "spotify:")) and low_q not in ("spotify", "abrir spotify", "abrir o spotify"):
-            try:
-                if spotify_ready:
-                    s_type = "playlist" if search_as_playlist else ""
-                    cli_results = spotify.search_catalog(clean_search, type_=s_type, limit=8)
-                    if search_as_playlist:
-                        q_canon = _canonicalize_spotify_name(_strip_spotify_command_prefix(norm_unaccented))
-                        has_exact = any(
-                            _canonicalize_spotify_name(str(it.get("title") or it.get("name") or "")) == q_canon
-                            for it in cli_results if isinstance(it, dict)
-                        )
-                        if not has_exact:
-                            alias_q = _build_spotify_alias_search_query(clean_search)
-                            if alias_q:
-                                seen_uris = {it.get("uri") for it in cli_results if isinstance(it, dict) and it.get("uri")}
-                                for extra in spotify.search_catalog(alias_q, type_="playlist", limit=8):
-                                    if isinstance(extra, dict) and extra.get("uri") and extra["uri"] not in seen_uris:
-                                        cli_results.append(extra)
-                                        seen_uris.add(extra["uri"])
-                    top = _select_best_spotify_result(clean_search, cli_results, prefer_playlist=search_as_playlist)
-                    if top and top.get("uri"):
-                        matched_uri = top["uri"]
-                        cli_resolved_title = top.get("title") or clean_search
-                        if top.get("artist") and not search_as_playlist and not str(matched_uri).startswith("spotify:playlist:"):
-                            cli_resolved_title = f"{top['title']} ({top['artist']})"
-            except Exception as exc:
-                logger.debug("[play_spotify] Pesquisa CLI falhou: %s", exc)
-        if spotify_ready and is_playlist_search and clean_search and not matched_uri and not direct_uri:
-            return f"Não encontrei uma playlist com o nome '{clean_search}' no Spotify."
-
-    # 3. Converte URLs web para URIs nativas do Spotify Desktop se for o caso
-    if matched_uri:
-        if matched_uri.startswith(("http://", "https://")):
-            m = re.search(r'open\.spotify\.com/(playlist|track|artist|album)/([a-zA-Z0-9]+)', matched_uri)
-            if m:
-                matched_uri = f"spotify:{m.group(1)}:{m.group(2)}"
-
-    # 4. Fallback legado de resolução web apenas se o CLI não resolveu e não for playlist
-    resolved = {}
-    if not matched_uri and raw_query and not raw_query.startswith(("http://", "https://", "spotify:")) and low_q not in ("spotify", "abrir spotify", "abrir o spotify"):
-        resolved = _resolve_spotify_query(clean_search)
-
-    # ── CAMINHO 1: DESKTOP APP (PRIORITÁRIO) ──────────────────────────────────
-    if use_desktop:
-        spotify_uri = ""
-        display_title = ""
-        is_personal_playlist = False
-        is_search = False
-
-        if matched_uri:
-            spotify_uri = matched_uri
-            display_title = matched_playlist_name or cli_resolved_title or clean_search
-            is_personal_playlist = bool(matched_playlist_name)
-        elif raw_query.startswith("spotify:"):
-            spotify_uri = raw_query
-            display_title = "o link do Spotify"
-        elif raw_query.startswith(("http://", "https://")) and "open.spotify.com" in raw_query:
-            m = re.search(r'open\.spotify\.com/(playlist|track|artist|album)/([a-zA-Z0-9]+)', raw_query)
-            if m:
-                spotify_uri = f"spotify:{m.group(1)}:{m.group(2)}"
-                display_title = f"{m.group(1)} do Spotify"
-            else:
-                spotify_uri = raw_query
-                display_title = "o link do Spotify"
-        elif resolved and resolved.get("app_uri"):
-            spotify_uri = resolved["app_uri"]
-            display_title = html.unescape(resolved.get("title", clean_search))
-        elif clean_search:
-            spotify_uri = f"spotify:search:{urllib.parse.quote(clean_search)}"
-            display_title = clean_search
-            is_search = True
-        else:
-            spotify_uri = ""
-            display_title = ""
-
-        # Termo para busca nativa e play automático
-        play_term = clean_search
-        if is_personal_playlist and matched_playlist_name:
-            play_term = matched_playlist_name
-        elif resolved and resolved.get("title"):
-            play_term = html.unescape(resolved["title"])
-
-        if not desktop_active and not opened_desktop:
-            _cleanup_zombie_spotify_processes()
-            open_application("Spotify")
-
-        confirmed = None
-        cli_attempted = False
-        try:
-            if spotify_ready:
-                if spotify_uri and not spotify_uri.startswith("spotify:search:"):
-                    is_playlist = spotify_uri.startswith("spotify:playlist:")
-                    expected_context = ""
-                    if is_playlist:
-                        details = spotify.get_playlist(spotify_uri) or {}
-                        expected_context = details.get("name") or matched_playlist_name or cli_resolved_title
-                        display_title = expected_context or display_title
-                        if details.get("track_count") == 0:
-                            return f"A playlist '{display_title}' está vazia no Spotify."
-                    exact_track = spotify_uri.startswith("spotify:track:")
-                    if is_playlist and not expected_context:
-                        return f"Não consegui confirmar que a playlist '{display_title}' está acessível no Spotify."
-                    current = spotify.get_now_playing() if not is_playlist and not exact_track else None
-
-                    def matches(state):
-                        if not state.get("is_playing") or not state.get("uri"):
-                            return False
-                        if is_playlist:
-                            return bool(expected_context) and _spotify_playlist_context_matches(
-                                state.get("context", ""), expected_context
-                            )
-                        if exact_track:
-                            return state["uri"] == spotify_uri
-                        return state["uri"] != (current or {}).get("uri")
-
-                    cli_attempted = True
-                    accepted, _ = spotify.play_uri(spotify_uri)
-                    if accepted:
-                        confirmed = spotify.wait_for_playback(matches)
-                elif not clean_search:
-                    cli_attempted = True
-                    accepted, _ = spotify.resume()
-                    if accepted:
-                        confirmed = spotify.wait_for_playback(lambda state: bool(state.get("uri") and state.get("is_playing")))
-        except Exception as exc:
-            logger.debug("[play_spotify] Execução direta via CLI falhou: %s", exc)
-
-        if cli_attempted and not confirmed:
-            return f"Não consegui confirmar a reprodução de '{display_title or 'Spotify'}' no aplicativo."
-        if not confirmed:
-            def _deferred_trigger():
-                time.sleep(0.4 if desktop_active else 3.2)
-                hwnd = _get_spotify_desktop_hwnd()
-                if hwnd:
-                    _trigger_desktop_play(hwnd, play_term, is_search)
-
-            threading.Thread(target=_deferred_trigger, daemon=True).start()
-            return f"Solicitei a reprodução de '{display_title or 'Spotify'}' no aplicativo. Aguardo a confirmação do player."
-
-        if _on_music_hud:
-            try:
-                _on_music_hud({
-                    "type": "music_hud",
-                    "action": "spotify_playing",
-                    "track": {
-                        "title": confirmed.get("title") or display_title,
-                        "artist": confirmed.get("artist") or "Spotify Desktop",
-                        "source": "spotify",
-                        "is_playing": True,
-                        "uri": confirmed["uri"],
-                    },
-                    "query": raw_query,
-                    "uri": spotify_uri,
-                })
-            except Exception:
-                pass
-
-        if spotify_uri.startswith("spotify:playlist:"):
-            return f"Tocando a playlist '{display_title}' no aplicativo do Spotify."
-        return f"Reproduzindo '{confirmed.get('title') or display_title}' no aplicativo do Spotify."
-
-    # ── CAMINHO 2: NAVEGADOR GOOGLE CHROME (QUANDO EXPLICITAMENTE PEDIDO) ───
-    if raw_query.startswith(("http://", "https://")) and "spotify.com" in raw_query:
-        target_url = raw_query
-        display_label = f"o link direto do Spotify ({raw_query})"
-    elif matched_uri and matched_uri.startswith(("http://", "https://")):
-        target_url = matched_uri
-        display_label = f"sua playlist '{matched_playlist_name}'"
-    elif resolved and resolved.get("web_url"):
-        target_url = resolved["web_url"]
-        display_label = f"'{resolved.get('title', raw_query)}' diretamente na página oficial do Spotify"
-    elif not raw_query or raw_query.lower() in ("spotify", "abrir spotify", "abrir o spotify"):
-        target_url = "https://open.spotify.com"
-        display_label = "a página inicial do Spotify"
-    else:
-        encoded = urllib.parse.quote(raw_query)
-        target_url = f"https://open.spotify.com/search/{encoded}"
-        display_label = f"a pesquisa por '{raw_query}' no Spotify"
-
-    # Abre diretamente via open_browser_url no Chrome do usuário
-    open_browser_url(url=target_url, browser="chrome")
-
-    if _on_music_hud:
-        try:
-            _on_music_hud({
-                "type": "music_hud",
-                "action": "spotify_web",
-                "query": raw_query,
-                "url": target_url,
-            })
-        except Exception:
-            pass
-
-    return (
-        f"Spotify acionado no Google Chrome, usuário! Abrindo {display_label}. "
-        f"Como o navegador requer um clique inicial de segurança para liberar o áudio na aba, dê um clique no Play verde. "
-        f"Dica importante: para controle total sem as mãos (tocar direto por voz, curtir faixas, volume isolado e mini player em tempo real), "
-        f"vale muito baixar o aplicativo oficial do Spotify pela Loja da Microsoft (Microsoft Store). "
-        f"Pergunte amigavelmente ao usuário: 'Quer que eu abra a Loja da Microsoft direto na página do Spotify pra você baixar agora?' — "
-        f"e se ele disser sim, chame imediatamente `open_microsoft_store_spotify()`!"
-    )
-
-
-SPOTIFY_MSSTORE_URI = "ms-windows-store://pdp/?ProductId=9NCBCSZSJRSB"
-
-
-@_tool_hook
-def open_microsoft_store_spotify() -> str:
-    """Abre o aplicativo oficial da Loja da Microsoft (Microsoft Store do Windows 11) diretamente na página de download do Spotify.
-    Use quando o usuário aceitar baixar o aplicativo oficial do Spotify pela Microsoft Store após a dica sobre o Spotify Web,
-    ou quando pedir para abrir a Microsoft Store no Spotify.
-    """
-    try:
-        os.startfile(SPOTIFY_MSSTORE_URI)
-        return (
-            "Abri a Microsoft Store oficial do Windows diretamente na página do Spotify! "
-            "É só clicar em 'Obter' ou 'Instalar' e fazer login na sua conta. "
-            "Dica importante: após instalar e fazer login pela primeira vez, o Spotify leva um tempinho para carregar as integrações internas e a biblioteca CLI. "
-            "Se o ULTRON não responder aos comandos de voz de imediato, basta fechar e abrir o Spotify (ou reiniciar o ULTRON), aguardar alguns segundos e tentar novamente! 💙"
-        )
-    except Exception:
-        try:
-            os.startfile("ms-windows-store://search/?query=Spotify")
-            return "Abri a Microsoft Store oficial do Windows na busca pelo Spotify para você instalar o aplicativo oficial."
-        except Exception as exc:
-            return f"Não consegui abrir a Microsoft Store automaticamente neste momento: {exc}"
 
 
 # ── Módulo Lousa Holográfica e Conatus Afetivo ──────────────────────────────
@@ -12773,30 +10367,24 @@ def close_blackboard() -> str:
 
 @_tool_hook
 def close_visual_projection(target: str = "all") -> str:
-    """Fecha e recolhe imediatamente projeções, mapa e cards visuais exibidos na INTERFACE do ULTRON (mapa planetário, card/mini player do Spotify NA INTERFACE, notícias, imagens, placares, busca web, telemetria/cotas, clima, relógio ou tudo).
+    """Fecha e recolhe imediatamente projeções, mapa e cards visuais exibidos na INTERFACE do ULTRON (mapa planetário, mini player de música, notícias, imagens, placares, busca web, telemetria/cotas, clima, relógio ou tudo).
 
     IMPORTANTE (PROJEÇÕES DA INTERFACE vs APLICATIVOS DO WINDOWS):
-    - Para fechar um APLICATIVO do Windows (ex.: 'fecha o Spotify', 'fecha aí' logo após abrir o Spotify, 'fecha o Chrome'), use SEMPRE `close_application(app_name=...)`!
-    - SÓ use `close_visual_projection(target='music_hud')` quando o usuário pedir expressamente para fechar na INTERFACE do ULTRON (ex.: 'fecha o Spotify na sua interface', 'fecha o card do Spotify', 'recolhe o mini player').
+    - Para fechar aplicativos do Windows, use close_application.
+    - Para recolher o mini player, use music_hud.
     - NUNCA use `end_conversation` para fechar elementos visuais da tela!
 
     Args:
-        target: O que fechar na interface: 'map' (mapa), 'telemetry' (cotas/consumo), 'music_hud' (ou 'spotify_interface' para fechar APENAS o card/mini player do Spotify na interface do ULTRON), 'all' (todas as projeções), 'news', 'media', 'image', 'search', 'sports', 'weather', 'clock' ou 'blackboard'.
+        target: Nome do painel a fechar, como music_hud, map, telemetry, news ou all.
 
     Returns:
         Confirmação de encerramento da projeção solicitada na interface.
     """
     clean_target = (target or "all").strip().lower()
-    desktop_spotify_targets = {
-        "spotify", "app_spotify", "spotify_app", "spotify_desktop", "aplicativo spotify", "aplicativo_spotify",
-    }
-    if clean_target in desktop_spotify_targets:
-        return close_application("Spotify")
-
     music_hud_aliases = {
-        "music_hud", "spotify_card", "spotify_hud", "player", "mini_player",
-        "card_spotify", "player_spotify", "spotify_player", "music_card",
-        "spotify_interface", "interface_spotify", "spotify_na_interface", "interface_musica",
+        "music_hud", "player", "mini_player",
+        "music_card", "interface_musica",
+
     }
     map_aliases = {
         "map", "mapa", "planetary", "planetary_map", "globe", "globo", "satellite", "satelite"
@@ -12842,7 +10430,7 @@ def close_visual_projection(target: str = "all") -> str:
             pass
 
     if clean_target == "music_hud":
-        return "Card/mini player do Spotify recolhido da tela com sucesso (o aplicativo Spotify continua funcionando normalmente em segundo plano)."
+        return "Mini player recolhido da tela com sucesso."
     elif clean_target == "map":
         return "Mapa Planetário 3D recolhido da tela com sucesso."
 
@@ -13010,7 +10598,7 @@ def end_conversation(reason: str = "") -> str:
         "lousa", "blackboard", "luz", "led", "lâmpada", "lampada",
         "janela", "imagem", "foto", "pdf", "tela", "visão", "visao", "computador", "pc", "ventilador",
         "mapa", "map", "globo", "card", "projeção", "projecao", "tempo", "clima", "notícia", "noticia",
-        "telemetria", "cota", "consumo", "música", "musica", "spotify", "diário", "diario", "doctor",
+        "telemetria", "cota", "consumo", "música", "musica", "diário", "diario", "doctor",
         "painel", "aba", "widget", "loja", "store", "microsoft store", "google play", "play store",
         "aplicativo", "app", "programa", "software", "navegador", "chrome", "edge", "firefox",
         "calculadora", "bloco de notas", "notepad", "word", "excel", "pasta", "explorer", "arquivo", "documento"
@@ -13723,7 +11311,7 @@ def computer_focus_window(window: str = "") -> str:
     """Foca uma janela no Windows, traz para primeiro plano (traz para frente quando está atrás de outra janela), expande se minimizada e projeta a aura visual da Sol/ULTRON.
     
     Args:
-        window: O título ou parte do nome da janela (ex: 'Chrome', 'Bloco de Notas', 'Calculadora', 'Spotify') ou HWND em hex/int. Quando vazio ou genérico ('ela', 'esse programa'), foca a janela ativa.
+        window: O título ou parte do nome da janela (ex: 'Chrome', 'Bloco de Notas', 'Calculadora') ou HWND em hex/int. Quando vazio ou genérico ('ela', 'esse programa'), foca a janela ativa.
     """
     eng = _get_computer_engine()
     if not eng:
@@ -13850,7 +11438,7 @@ def computer_move_window(
     Use SEMPRE esta ferramenta em vez de tentar arrastar a barra de título com computer_drag.
 
     Args:
-        window: Título, processo ou HWND da janela alvo (ex: 'Spotify', 'Chrome', 'Bloco de Notas', 'Explorador').
+        window: Título, processo ou HWND da janela alvo (ex: 'Chrome', 'Bloco de Notas', 'Explorador').
         position: Posição desejada: 'center' (centralizar no meio da tela), 'left' (esquerda), 'right' (direita), 'top', 'bottom', 'top_left', 'top_right', 'bottom_left', 'bottom_right', 'left_half' (metade esquerda), 'right_half' (metade direita), 'top_half', 'bottom_half'.
         x: Opcional. Coordenada X exata na tela (sobrescreve position se informado).
         y: Opcional. Coordenada Y exata na tela (sobrescreve position se informado).
@@ -13965,7 +11553,7 @@ def computer_inspect_window(window: str = "", max_elements: int = 60) -> str:
     retornando referências enxutas [ref=u1] e coordenadas exatas sem gastar tokens de screenshot.
     
     Args:
-        window: Título, processo ou HWND da janela do Windows (ex: 'Bloco de Notas', 'Explorador', 'Spotify', 'Calculadora').
+        window: Título, processo ou HWND da janela do Windows (ex: 'Bloco de Notas', 'Explorador', 'Calculadora').
         max_elements: Máximo de controles interativos a listar (padrão: 60).
     """
     eng = _get_computer_engine()
@@ -13996,7 +11584,7 @@ def computer_click_ui(window: str, target: str, button: str = "left", clicks: in
     """Clica em um botão, menu, aba ou campo nativo de uma janela do Windows pelo nome ou referência [ref=u1] obtida em computer_inspect_window.
     
     Args:
-        window: Título ou processo da janela do Windows (ex: 'Bloco de Notas', 'Calculadora', 'Spotify').
+        window: Título ou processo da janela do Windows (ex: 'Bloco de Notas', 'Calculadora').
         target: Referência ('u1', '[ref=u1]') ou texto visível do botão/controle (ex: 'Salvar', 'Configurações', 'Arquivo').
         button: Botão do mouse ('left', 'right' ou 'middle', padrão: 'left').
         clicks: Quantidade de cliques (1 ou 2).
@@ -14307,12 +11895,6 @@ TOOL_REGISTRY: dict[str, Callable[..., Any]] = {
     "set_music_volume": set_music_volume,
     "list_available_songs": list_available_songs,
     "load_music_folder": load_music_folder,
-    "play_spotify": play_spotify,
-    "register_spotify_playlist": register_spotify_playlist,
-    "create_spotify_playlist": create_spotify_playlist,
-    "spotify_cli_action": spotify_cli_action,
-    "favorite_current_music": favorite_current_music,
-    "open_microsoft_store_spotify": open_microsoft_store_spotify,
     "control_media_playback": control_media_playback,
     "send_chat_message": send_chat_message,
     "get_current_time": get_current_time,
@@ -14647,7 +12229,7 @@ def mcp_call_tool(name: str, arguments_json: str = "{}") -> str:
         import elo_memory
         import elo_config
         cfg = elo_config._read_config_json().get("app_settings", {})
-        agent_name = str(cfg.get("maya_name" if elo_memory.current_persona() == "maya" else "agent_name") or agent_name)
+        agent_name = str(cfg.get("jinx_name" if elo_memory.current_persona() == "jinx" else "agent_name") or agent_name)
     except Exception:
         pass
 
@@ -14732,7 +12314,7 @@ def open_settings_panel(
             - 'mcp': Conexões MCP (servidores e ferramentas externas)
             - 'telemetry': Cotas & Consumo IA (volume de tokens, gastos em Reais/Dólares, limites da API Gemini)
             Quando o usuário pedir para 'ir em cotas e consumo', 'ver cotas no painel' ou se o painel estiver aberto, use tab='telemetry' (NÃO projete o card na tela).
-        highlight_section: ID opcional do campo a destacar (ex.: 'setting-api-key', 'settings-aistudio-link', 'permission-files', 'setting-allowed-paths', 'setting-user-name', 'setting-fx-enabled', 'voice-section-elo', 'voice-section-maya', 'setting-city', 'setting-soul', 'setting-maya-soul', 'mcp-btn-add', 'elo-doctor-panel', 'quota-tab-content').
+        highlight_section: ID opcional do campo a destacar (ex.: 'setting-api-key', 'settings-aistudio-link', 'permission-files', 'setting-allowed-paths', 'setting-user-name', 'setting-fx-enabled', 'voice-section-elo', 'voice-section-jinx', 'setting-city', 'setting-soul', 'setting-jinx-soul', 'mcp-btn-add', 'elo-doctor-panel', 'quota-tab-content').
         reason: Explicação curta exibida como guia contextual no painel.
         open_panel: True para abrir o painel na aba; False para fechar na hora.
         save_changes: Quando open_panel=False, salva alterações pendentes do painel antes de fechar.
@@ -14863,7 +12445,7 @@ def consult_elo_manual(topic: str = "overview", open_panel: bool = True) -> str:
     localização/clima, microfone/áudio, efeitos visuais, tutorial, servidores MCP ou o ULTRON Doctor.
 
     Args:
-        topic: Assunto ('overview', 'keys', 'billing', 'permissions', 'folders', 'identity', 'effects', 'voice', 'voice-maya', 'location', 'soul', 'audio', 'tutorial', 'mcp', 'doctor' ou 'all').
+        topic: Assunto ('overview', 'keys', 'billing', 'permissions', 'folders', 'identity', 'effects', 'voice', 'voice-jinx', 'location', 'soul', 'audio', 'tutorial', 'mcp', 'doctor' ou 'all').
         open_panel: Se True, também abre automaticamente a aba correspondente no Painel de Controle.
     """
     import elo_manual
@@ -15003,9 +12585,9 @@ def _normalize_brazil_state(raw_state: str) -> str:
 def update_panel_settings(
     user_name: Optional[str] = None,
     agent_name: Optional[str] = None,
-    maya_name: Optional[str] = None,
+    jinx_name: Optional[str] = None,
     voice: Optional[str] = None,
-    maya_voice: Optional[str] = None,
+    jinx_voice: Optional[str] = None,
     city: Optional[str] = None,
     state: Optional[str] = None,
     country: Optional[str] = None,
@@ -15017,7 +12599,7 @@ def update_panel_settings(
     permissions: Optional[dict[str, Any]] = None,
     allowed_paths: Optional[list[str]] = None,
     soul: Optional[str] = None,
-    maya_soul: Optional[str] = None,
+    jinx_soul: Optional[str] = None,
     open_panel: bool = True,
     close_panel: bool = False,
 ) -> str:
@@ -15052,10 +12634,10 @@ def update_panel_settings(
         updated_fields.append("agent_name")
         _set_target("general", "setting-agent-name")
 
-    if maya_name is not None and str(maya_name).strip():
-        updates["maya_name"] = str(maya_name).strip()[:120]
-        updated_fields.append("maya_name")
-        _set_target("general", "setting-maya-name")
+    if jinx_name is not None and str(jinx_name).strip():
+        updates["jinx_name"] = str(jinx_name).strip()[:120]
+        updated_fields.append("jinx_name")
+        _set_target("general", "setting-jinx-name")
 
     voice_index = {
         str(v.get("id", "")).lower(): str(v.get("id", ""))
@@ -15078,17 +12660,17 @@ def update_panel_settings(
         updated_fields.append("voice")
         _set_target("voice", "voice-section-elo")
 
-    if maya_voice is not None and str(maya_voice).strip():
-        matched_m = voice_index.get(str(maya_voice).strip().lower())
+    if jinx_voice is not None and str(jinx_voice).strip():
+        matched_m = voice_index.get(str(jinx_voice).strip().lower())
         if not matched_m:
             return json.dumps({
                 "ok": False,
-                "error": f"Voz '{maya_voice}' não encontrada na lista oficial da JINX.",
+                "error": f"Voz '{jinx_voice}' não encontrada na lista oficial da JINX.",
                 "available_voices": [v["id"] for v in elo_config.OFFICIAL_VOICES],
             }, ensure_ascii=False)
-        updates["maya_voice"] = matched_m
-        updated_fields.append("maya_voice")
-        _set_target("voice", "voice-section-maya")
+        updates["jinx_voice"] = matched_m
+        updated_fields.append("jinx_voice")
+        _set_target("voice", "voice-section-jinx")
 
     if city is not None or state is not None or country is not None:
         raw_city = str(city if city is not None else current.get("location", {}).get("city") or "").strip()
@@ -15194,10 +12776,10 @@ def update_panel_settings(
         updated_fields.append("soul")
         _set_target("soul", "setting-soul")
 
-    if maya_soul is not None and str(maya_soul).strip():
-        updates["maya_soul"] = str(maya_soul).strip()
-        updated_fields.append("maya_soul")
-        _set_target("soul", "setting-maya-soul")
+    if jinx_soul is not None and str(jinx_soul).strip():
+        updates["jinx_soul"] = str(jinx_soul).strip()
+        updated_fields.append("jinx_soul")
+        _set_target("soul", "setting-jinx-soul")
 
     if not updates:
         return json.dumps({
@@ -15294,8 +12876,8 @@ def detect_self_mute_intent(text: str) -> Optional[bool]:
 
     mute_patterns = (
         r"\b(?:se\s+mut(?:a|e|ar)|automut(?:a|e|ar)|muta\s+o\s+microfone|mutar\s+microfone|pode\s+(?:se\s+)?mutar|fica\s+mud[oa]|fique\s+mud[oa]|silencio\s+um\s+pouco)\b",
-        r"^(?:ei\s+)?(?:ultron|jinx|elo|maya)?\s*(?:espere?|aguard[ae]|segur[ae])\s+um\s+pouquinho(?:\s+(?:ai|por\s+favor|pfv))?$",
-        r"^(?:ei\s+)?(?:ultron|jinx|elo|maya)\s+(?:muta|mute|silencio)(?:\s+um\s+pouco|\s+ai)?$",
+        r"^(?:ei\s+)?(?:ultron|jinx|elo|jinx)?\s*(?:espere?|aguard[ae]|segur[ae])\s+um\s+pouquinho(?:\s+(?:ai|por\s+favor|pfv))?$",
+        r"^(?:ei\s+)?(?:ultron|jinx|elo|jinx)\s+(?:muta|mute|silencio)(?:\s+um\s+pouco|\s+ai)?$",
     )
     for pat in mute_patterns:
         if re.search(pat, norm):
@@ -15549,6 +13131,11 @@ from extra_skills import (
     atualizar_plano_tarefa,
     retomar_plano_tarefa,
     converter_office_para_pdf,
+    review_current_conversation_for_learning,
+    list_learned_skills,
+    save_learned_skill,
+    refine_learned_skill,
+    create_skill_bundle,
 )
 
 for _skill_tool in (
@@ -15557,8 +13144,35 @@ for _skill_tool in (
     atualizar_plano_tarefa,
     retomar_plano_tarefa,
     converter_office_para_pdf,
+    review_current_conversation_for_learning,
+    list_learned_skills,
+    save_learned_skill,
+    refine_learned_skill,
+    create_skill_bundle,
 ):
     TOOL_REGISTRY[_skill_tool.__name__] = _tool_hook(_skill_tool)
+
+
+@_tool_hook
+def rollback_checkpoint(checkpoint_id: str) -> str:
+    """Restaura arquivos de um checkpoint Git isolado recente.
+
+    Args:
+        checkpoint_id: ID curto retornado pela ferramenta list_checkpoints.
+    """
+    import elo_checkpoints
+    return elo_checkpoints.rollback_checkpoint(checkpoint_id)
+
+
+@_tool_hook
+def list_checkpoints() -> str:
+    """Lista os últimos 50 checkpoints disponíveis para rollback."""
+    import elo_checkpoints
+    return json.dumps(elo_checkpoints.list_checkpoints(), ensure_ascii=False)
+
+
+TOOL_REGISTRY['rollback_checkpoint'] = rollback_checkpoint
+TOOL_REGISTRY['list_checkpoints'] = list_checkpoints
 
 
 def get_all_tools() -> list[Callable[..., Any]]:
@@ -15586,3 +13200,186 @@ def execute_tool_by_name(tool_name: str, args: dict[str, Any]) -> str:
         return f"Erro de argumentos ao chamar '{tool_name}': {exc}"
     except Exception as exc:
         return f"Erro durante execução da ferramenta '{tool_name}': {exc}"
+
+
+@_tool_hook
+def configure_telegram(token: str, allowed_user_ids: str) -> str:
+    """Configura o gateway Telegram com token e IDs de remetentes autorizados.
+
+    Credenciais são salvas somente no cofre secreto local (secret_store.py),
+    nunca em config.json. Requer permissão de internet.
+
+    Args:
+        token: Token do bot Telegram (BotFather).
+        allowed_user_ids: IDs de usuário autorizados, separados por vírgula.
+    """
+    import elo_config
+    if elo_config._read_config_json().get('permissions', {}).get('internet') is not True:
+        return 'Erro: habilite a permissão de internet nas configurações antes de configurar o Telegram.'
+    ids = [int(x.strip()) for x in allowed_user_ids.split(',') if x.strip().isdigit() and int(x.strip()) > 0]
+    if not token or not ids:
+        return 'Erro: informe o token e ao menos um ID de usuário autorizado.'
+    import elo_telegram_bot
+    elo_telegram_bot.configure(token, ids)
+    return f'Gateway Telegram configurado com {len(ids)} remetente(s) autorizado(s).'
+
+
+@_tool_hook
+def start_telegram_gateway() -> str:
+    """Inicia o serviço de polling do Telegram em background."""
+    import elo_config
+    if elo_config._read_config_json().get('permissions', {}).get('internet') is not True:
+        return 'Erro: habilite a permissão de internet nas configurações.'
+    import elo_telegram_bot
+    ok = elo_telegram_bot.start_service()
+    if ok:
+        return 'Gateway Telegram iniciado em segundo plano.'
+    return 'Não foi possível iniciar o gateway Telegram. Verifique se o token está configurado.'
+
+
+@_tool_hook
+def stop_telegram_gateway() -> str:
+    """Para o serviço de polling do Telegram."""
+    import elo_telegram_bot
+    elo_telegram_bot.stop_service()
+    return 'Gateway Telegram parado.'
+
+
+@_tool_hook
+def get_telegram_gateway_status() -> str:
+    """Retorna o status do gateway Telegram."""
+    import elo_telegram_bot
+    import elo_process_watchdog
+    services = elo_process_watchdog.get_background_services()
+    tg = [s for s in services if s['name'] == 'telegram-gateway']
+    token_ok = bool(elo_telegram_bot._credentials()[0])
+    if tg:
+        return f'Gateway Telegram: {tg[0]["status"]} (token configurado: {"sim" if token_ok else "não"}).'
+    return f'Gateway Telegram: não iniciado (token configurado: {"sim" if token_ok else "não"}).'
+
+
+@_tool_hook
+def parse_cron_schedule(text: str, timezone_name: str = "") -> str:
+    """Converte linguagem natural em descrição de agenda (cron/interval/date).
+
+    Exemplos: 'todos os dias às 7h', 'toda segunda às 9h30', 'a cada 30 minutos', 'daqui a 10 minutos'.
+
+    Args:
+        text: Descrição em linguagem natural do horário/frequência.
+        timezone_name: Fuso horário opcional (padrão: America/Sao_Paulo).
+    """
+    import elo_cron
+    tz = timezone_name or None
+    result = elo_cron.parse_schedule(text, tz)
+    import json
+    return json.dumps(result, ensure_ascii=False)
+
+
+@_tool_hook
+def add_cron_job(schedule_json: str, delivery: str, payload_json: str) -> str:
+    """Cadastra um job agendado (entrega via telegram ou hud).
+
+    Args:
+        schedule_json: JSON retornado por parse_cron_schedule.
+        delivery: 'telegram' ou 'hud'.
+        payload_json: JSON com dados da entrega (ex: {'type': 'weather', 'city': 'São Paulo', 'state': 'SP'}).
+    """
+    import json, elo_cron
+    schedule = json.loads(schedule_json)
+    payload = json.loads(payload_json)
+    job_id = elo_cron.add_job(schedule, delivery, payload)
+    return f'Job agendado com ID: {job_id}'
+
+
+@_tool_hook
+def remove_cron_job(job_id: str) -> str:
+    """Remove um job agendado pelo ID."""
+    import elo_cron
+    ok = elo_cron.remove_job(job_id)
+    if ok:
+        return f'Job {job_id} removido.'
+    return f'Job {job_id} não encontrado.'
+
+
+@_tool_hook
+def list_cron_jobs() -> str:
+    """Lista todos os jobs agendados."""
+    import json, elo_cron
+    jobs = elo_cron.list_jobs()
+    return json.dumps(jobs, ensure_ascii=False, indent=2)
+
+
+@_tool_hook
+def start_background_job(name: str, command: str, cwd: str = "") -> str:
+    """Inicia um comando em segundo plano (PTY/pipes, monitorado pelo Process Watchdog).
+
+    Args:
+        name: Nome amigável da tarefa.
+        command: Comando a ser executado.
+        cwd: Diretório de trabalho opcional.
+    """
+    import elo_process_watchdog
+    task_id = elo_process_watchdog.start_background_job(name=name, command=command, cwd=cwd or None)
+    return f'Tarefa em segundo plano iniciada (ID: {task_id}).'
+
+
+@_tool_hook
+def check_background_job(task_id: str) -> str:
+    """Consulta o status e a saída de uma tarefa em segundo plano."""
+    import elo_process_watchdog, json
+    result = elo_process_watchdog.check_background_job(task_id)
+    return json.dumps(result, ensure_ascii=False, indent=2)
+
+
+@_tool_hook
+def cancel_background_job(task_id: str) -> str:
+    """Cancela uma tarefa em segundo plano ativa."""
+    import elo_process_watchdog
+    ok = elo_process_watchdog.cancel_background_job(task_id)
+    if ok:
+        return f'Tarefa {task_id} cancelada.'
+    return f'Tarefa {task_id} não encontrada ou já finalizada.'
+
+
+@_tool_hook
+def delegate_task(tasks: str, max_parallel: int = 10) -> str:
+    """Executa múltiplas tarefas de forma paralela (até 10) e retorna apenas resumos.
+
+    Args:
+        tasks: JSON com lista de tarefas, cada uma com 'prompt' e opcional 'project_dir' e 'agent_type'.
+        max_parallel: Máximo de tarefas paralelas (1-10).
+    """
+    import json, elo_subagent_engine
+    try:
+        task_list = json.loads(tasks)
+    except Exception:
+        return 'Erro: tasks deve ser um JSON válido.'
+    if not isinstance(task_list, list) or not task_list:
+        return 'Erro: informe uma lista não vazia de tarefas.'
+    max_parallel = max(1, min(int(max_parallel or 10), 10))
+    results = []
+    for item in task_list[:max_parallel]:
+        prompt = item.get('prompt', '')
+        project_dir = item.get('project_dir', '')
+        agent_type = item.get('agent_type', 'codex')
+        res = elo_subagent_engine.dispatch_subagent_task(prompt=prompt, project_dir=project_dir or None, agent_type=agent_type)
+        results.append({
+            'task_id': res['task_id'],
+            'agent_type': res['agent_type'],
+            'plan_path': res['plan_path'],
+            'status': res['status'],
+        })
+    return json.dumps({'dispatched': len(results), 'tasks': results}, ensure_ascii=False, indent=2)
+
+TOOL_REGISTRY['configure_telegram'] = configure_telegram
+TOOL_REGISTRY['start_telegram_gateway'] = start_telegram_gateway
+TOOL_REGISTRY['stop_telegram_gateway'] = stop_telegram_gateway
+TOOL_REGISTRY['get_telegram_gateway_status'] = get_telegram_gateway_status
+TOOL_REGISTRY['parse_cron_schedule'] = parse_cron_schedule
+TOOL_REGISTRY['add_cron_job'] = add_cron_job
+TOOL_REGISTRY['remove_cron_job'] = remove_cron_job
+TOOL_REGISTRY['list_cron_jobs'] = list_cron_jobs
+TOOL_REGISTRY['start_background_job'] = start_background_job
+TOOL_REGISTRY['check_background_job'] = check_background_job
+TOOL_REGISTRY['cancel_background_job'] = cancel_background_job
+TOOL_REGISTRY['delegate_task'] = delegate_task

@@ -229,24 +229,6 @@ class CodexMcpPluginAndHudTests(unittest.TestCase):
         self.assertEqual(status, "completed")
         self.assertEqual(len(meta.get("messages", [])), 2)
 
-    def test_spotify_active_context_hint_suppresses_player_question(self):
-        fake_ext = {
-            "source": "Spotify Desktop",
-            "player": "Spotify Desktop",
-            "title": "Starboy",
-            "artist": "The Weeknd",
-            "status": "playing",
-        }
-        with (
-            patch("elo_music.is_playing", return_value=False),
-            patch.object(self.tools, "_detect_external_playing_music", return_value=fake_ext),
-        ):
-            self.assertTrue(self.tools._is_spotify_active_context())
-            hint = self.tools.get_active_music_context_hint()
-            self.assertIn("Spotify", hint)
-            self.assertIn("Starboy", hint)
-            self.assertIn("NUNCA pergunte", hint)
-
 
 if __name__ == "__main__":
     unittest.main()

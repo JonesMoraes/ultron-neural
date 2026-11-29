@@ -1,6 +1,6 @@
-# Elo Neural v2.8.1 (Elo & Maya) — Código-Fonte Oficial
+# Elo Neural v2.8.1 (Elo & Jinx) — Código-Fonte Oficial
 
-Bem-vindo ao código-fonte oficial do **Elo Neural v2.8.1**, um ecossistema de inteligência artificial multimodal em tempo real com interface holográfica 3D em WebGL (Three.js), voz bidirecional de baixa latência (**Google Gemini 3.8 Live**), visão computacional (câmera e tela), memória contínua, dupla persona (**Elo** e **Maya**) e mais de **85 ferramentas integradas**.
+Bem-vindo ao código-fonte oficial do **Elo Neural v2.8.1**, um ecossistema de inteligência artificial multimodal em tempo real com interface holográfica 3D em WebGL (Three.js), voz bidirecional de baixa latência (**Google Gemini 3.8 Live**), visão computacional (câmera e tela), memória contínua, dupla persona (**Elo** e **Jinx**) e mais de **85 ferramentas integradas**.
 
 Este repositório foi estruturado e documentado para que **você ou qualquer Inteligência Artificial de programação** (Cursor, Claude Code, Antigravity, Windsurf, GitHub Copilot, Codex) consiga instalar, executar, personalizar e criar novas habilidades para o Elo em poucos minutos.
 
@@ -13,16 +13,16 @@ Este repositório foi estruturado e documentado para que **você ou qualquer Int
 
 ### Voz, Personalidade e Cérebro Multimodal
 - **Conversa por Voz em Tempo Real (`gemini-3.8-live` via WebSocket `v1beta`):** Conversa fluida com interrupção natural (barge-in), entonação emocional e resposta imediata.
-- **Dupla Persona Independente (`Elo` & `Maya`):**
+- **Dupla Persona Independente (`Elo` & `Jinx`):**
   - **Elo:** Identidade solar dourada, voz padrão *Enceladus*, diretrizes em [`ELO_SOUL.md`](./ELO_SOUL.md).
-  - **Maya:** Identidade ciano/magenta, voz padrão *Kore*, memória e diário próprios, diretrizes em [`MAYA_SOUL.md`](./MAYA_SOUL.md).
-  - Alternância instantânea e calibrada por comando de voz (*"chamar a Maya"*, *"mudar para a Maya"*, *"voltar para o Elo"*, *"chamar o Elo"*) ou pelo botão dedicado no topo da interface.
+  - **Jinx:** Identidade ciano/magenta, voz padrão *Kore*, memória e diário próprios, diretrizes em [`JINX_SOUL.md`](./JINX_SOUL.md).
+  - Alternância instantânea e calibrada por comando de voz (*"chamar a Jinx"*, *"mudar para a Jinx"*, *"voltar para o Elo"*, *"chamar o Elo"*) ou pelo botão dedicado no topo da interface.
 - **30 Vozes Neurais Oficiais:** Catálogo completo em [`voices.json`](./voices.json) com busca e filtro por estilo no Painel de Controle.
 - **Diagnóstico Inteligente de Chave API e Cota:** Validação real da chave Google Gemini no Painel (`test_api_key`), diferenciando chave inválida, falta de internet e limite de cota (*rate limit* `429` / `RESOURCE_EXHAUSTED`) com mensagens claras na tela.
 
 ### Motor Gráfico 3D Holográfico (Three.js / WebGL)
 - **Orbe Neural Reativo à Voz ([`frontend/src/orb.ts`](./frontend/src/orb.ts)):** Milhares de partículas 3D que reagem em tempo real à frequência da voz do usuário e do agente, com pausa automática quando a janela está minimizada e liberação limpa de GPU/WebAudio ao fechar.
-- **Morfagem Facial 3D (`toggle_face_morph` / `reset_orb_to_normal`):** O orbe se transforma na escultura holográfica 3D do rosto do Elo ou da Maya e retorna ao formato esférico sob comando.
+- **Morfagem Facial 3D (`toggle_face_morph` / `reset_orb_to_normal`):** O orbe se transforma na escultura holográfica 3D do rosto do Elo ou da Jinx e retorna ao formato esférico sob comando.
 - **Sistema Solar e Corpos Celestes 3D (`project_celestial_body`):** Projeção interativa do Sol, Terra, Lua, Marte, Júpiter, Saturno (com anéis) e outros astros em partículas 3D.
 - **Catálogo de Projeções 3D (`project_visualization` / `get_projection_catalog`):** Formas tridimensionais e visualizações de dados definidas em [`projection_catalog.json`](./projection_catalog.json).
 
@@ -35,8 +35,8 @@ Este repositório foi estruturado e documentado para que **você ou qualquer Int
 2. **Player Musical Holográfico & Buscador de Pastas (`play_music`, `load_music_folder`, `control_music`):**
    - Já inclui a música favorita do Elo (clássico tema do Homem de Ferro: `AC DC - Highway to Hell.mp3` na pasta [`musicas/`](./musicas)).
    - Quando você pede uma música que não está na pasta padrão, o Elo abre o **Buscador Holográfico de Pastas de Música** (com botão para abrir o seletor nativo de pastas do Windows/Linux ou digitar o caminho) e indexa seus arquivos `.mp3`, `.wav`, `.flac`, `.ogg` e `.m4a`.
-   - Controles completos de play, pausa, próxima faixa, faixa anterior, repetir, volume e atalho/controle direto para Spotify (`play_spotify`, com controle universal de mídia do sistema sem exigir conta Premium).
-3. **Diário Pessoal em Markdown (`record_diary_entry`, `search_diary_notes`, `toggle_diary_drawer`):** Gaveta lateral e leitor holográfico onde o Elo e a Maya registram anotações, ideias, atas de reunião e lembretes, com busca instantânea.
+   - Controles completos de play, pausa, próxima faixa, faixa anterior, repetir, volume e controle do player local.
+3. **Diário Pessoal em Markdown (`record_diary_entry`, `search_diary_notes`, `toggle_diary_drawer`):** Gaveta lateral e leitor holográfico onde o Elo e a Jinx registram anotações, ideias, atas de reunião e lembretes, com busca instantânea.
 4. **Memória Contínua com Auto-Compactação (`recall_memory`, `get_memory_status`, `compact_memory_now`):** O Elo lembra de conversas anteriores, preferências e projetos, resumindo automaticamente turnos antigos em [`elo_memory.py`](./elo_memory.py).
 5. **Clima & Meteorologia (`get_weather_and_project`):** Previsão meteorológica real via MET Norway ([`met_weather.py`](./met_weather.py)) com coordenadas configuráveis por cidade no Painel e cartão holográfico animado.
 6. **Placar Esportivo Ao Vivo (`get_sports_scoreboard`):** Resultados, jogos ao vivo, escudos de clubes e calendário esportivo via ESPN ([`espn_scores.py`](./espn_scores.py)).
@@ -177,7 +177,7 @@ Você pode abrir esta pasta no **Cursor**, **Antigravity**, **Claude Code**, **W
 3. **Banco de Conhecimento Local (RAG para PDFs, Contratos e Livros):** Expandir `elo_memory.py` e `preview_and_open_local_file` com indexação local (SQLite FTS5 ou ChromaDB) para consultar pastas inteiras de livros ou processos jurídicos instantaneamente.
 4. **Agenda e Google Calendar / Notion:** Conectar um servidor MCP do Google Calendar ou Notion para o Elo consultar e agendar compromissos do seu dia.
 5. **Novas Esculturas 3D de Partículas:** Adicionar novas formas matemáticas ou modelos 3D em [`projection_catalog.json`](./projection_catalog.json) e [`frontend/src/particle-projections.ts`](./frontend/src/particle-projections.ts).
-6. **Novas Personas:** Além de Elo e Maya, expandir [`personas.py`](./personas.py) e [`frontend/src/persona-theme.css`](./frontend/src/persona-theme.css) com novas cores de partículas e vozes.
+6. **Novas Personas:** Além de Elo e Jinx, expandir [`personas.py`](./personas.py) e [`frontend/src/persona-theme.css`](./frontend/src/persona-theme.css) com novas cores de partículas e vozes.
 
 ---
 

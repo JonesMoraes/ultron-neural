@@ -11,8 +11,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
 REQUIRED = (
-    "elo-bust-reference.png", "maya-bust-reference.png",
-    "elo-waves-bg.png", "maya-waves-bg.png",
+    "elo-bust-reference.png", "jinx-bust-reference.png",
+    "elo-waves-bg.png", "jinx-waves-bg.png",
     "favicon.ico",
     "sounds/morph_face_custom.mp3", "sounds/morph_reset_custom.mp3",
     "sounds/exec_affirmation.mp3", "sounds/exec_confirm.mp3",

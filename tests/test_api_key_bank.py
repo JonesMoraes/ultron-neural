@@ -291,7 +291,7 @@ class ApiKeyBankTests(unittest.TestCase):
 
         s1 = 'AIzaSyHttpKeyAlpha11111111'
         s2 = 'AIzaSyHttpKeyBeta22222222'
-        ws_server._gemini_chat = {'elo': object(), 'maya': object()}
+        ws_server._gemini_chat = {'elo': object(), 'jinx': object()}
         st, res = call_post(ws_server._handle_api_config_keys_add, {'api_key': s1, 'label': 'Alpha', 'activate': True})
         self.assertEqual(st, 200)
         self.assertTrue(res['ok'])

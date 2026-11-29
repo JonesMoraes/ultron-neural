@@ -13,7 +13,7 @@
   --settings-tab-active-bg: linear-gradient(90deg, rgba(255, 215, 0, 0.22) 0%, rgba(255, 186, 8, 0.06) 100%);
 }
 
-html[data-persona="maya"] {
+html[data-persona="jinx"] {
   --settings-accent-primary: #ff4da6;
   --settings-accent-secondary: #ff1493;
   --settings-accent-text: #ffb3da;
@@ -69,7 +69,7 @@ html[data-persona="maya"] {
   opacity: 0;
 }
 
-html[data-persona="maya"] .settings-drawer-overlay {
+html[data-persona="jinx"] .settings-drawer-overlay {
   background:
     radial-gradient(circle at 22% 74%, rgba(0, 240, 255, 0.18) 0%, rgba(56, 189, 248, 0.07) 30%, transparent 62%),
     radial-gradient(circle at 78% 26%, rgba(255, 77, 166, 0.20) 0%, rgba(255, 20, 147, 0.08) 30%, transparent 62%),
@@ -1596,7 +1596,7 @@ html[data-persona="maya"] .settings-drawer-overlay {
 }
 
 /* ========================================================
-   SELETOR DE VOZES DUAL: ELO & MAYA
+   SELETOR DE VOZES DUAL: ELO & JINX
    ======================================================== */
 
 /* Switcher no topo da aba de Vozes */
@@ -1640,7 +1640,7 @@ html[data-persona="maya"] .settings-drawer-overlay {
   box-shadow: 0 0 20px rgba(var(--settings-accent-rgb), 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
-.voice-persona-tab.is-active#voice-tab-btn-maya {
+.voice-persona-tab.is-active#voice-tab-btn-jinx {
   background: linear-gradient(135deg, rgba(255, 77, 166, 0.25) 0%, rgba(255, 20, 147, 0.12) 100%);
   border-color: rgba(255, 77, 166, 0.65);
   color: #ffffff;
@@ -1659,7 +1659,7 @@ html[data-persona="maya"] .settings-drawer-overlay {
   box-shadow: 0 0 8px #ffd700;
 }
 
-.voice-persona-dot.maya-dot {
+.voice-persona-dot.jinx-dot {
   background: #ff4da6;
   box-shadow: 0 0 8px #ff4da6;
 }
@@ -1678,12 +1678,12 @@ html[data-persona="maya"] .settings-drawer-overlay {
   color: var(--settings-accent-primary);
 }
 
-.voice-persona-tab.is-active#voice-tab-btn-maya .voice-tab-badge-maya {
+.voice-persona-tab.is-active#voice-tab-btn-jinx .voice-tab-badge-jinx {
   background: rgba(255, 77, 166, 0.25);
   color: #ff80c2;
 }
 
-/* Divisor Visual Entre Elo e Maya */
+/* Divisor Visual Entre Elo e Jinx */
 .voice-section-divider {
   display: flex;
   align-items: center;
@@ -1716,23 +1716,23 @@ html[data-persona="maya"] .settings-drawer-overlay {
   font-size: 0.85rem;
 }
 
-/* Customizações Específicas da Seção da Maya */
-.settings-section-title-maya {
+/* Customizações Específicas da Seção da Jinx */
+.settings-section-title-jinx {
   color: #ff80c2 !important;
 }
 
-.settings-section-title-maya svg {
+.settings-section-title-jinx svg {
   stroke: #ff4da6 !important;
 }
 
-.voice-count-badge-maya {
+.voice-count-badge-jinx {
   color: #ff80c2 !important;
   background: rgba(255, 77, 166, 0.14) !important;
   border-color: rgba(255, 77, 166, 0.38) !important;
   box-shadow: 0 0 14px rgba(255, 77, 166, 0.22) !important;
 }
 
-.voice-chip-maya {
+.voice-chip-jinx {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: rgba(255, 255, 255, 0.7);
@@ -1744,14 +1744,14 @@ html[data-persona="maya"] .settings-drawer-overlay {
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.voice-chip-maya:hover {
+.voice-chip-jinx:hover {
   background: rgba(255, 77, 166, 0.1);
   border-color: rgba(255, 77, 166, 0.35);
   color: #ffffff;
   transform: translateY(-1px);
 }
 
-.voice-chip-maya.is-active {
+.voice-chip-jinx.is-active {
   background: linear-gradient(135deg, rgba(255, 77, 166, 0.3) 0%, rgba(255, 20, 147, 0.18) 100%);
   border-color: rgba(255, 77, 166, 0.75);
   color: #ffffff;
@@ -1759,35 +1759,35 @@ html[data-persona="maya"] .settings-drawer-overlay {
   box-shadow: 0 0 16px rgba(255, 77, 166, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
-.voice-search-input-maya:focus {
+.voice-search-input-jinx:focus {
   border-color: rgba(255, 77, 166, 0.75) !important;
   box-shadow: 0 0 18px rgba(255, 77, 166, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
 }
 
-/* Cards da Maya */
-.voice-card-maya:hover {
+/* Cards da Jinx */
+.voice-card-jinx:hover {
   border-color: rgba(255, 77, 166, 0.5);
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4), 0 0 22px rgba(255, 77, 166, 0.22);
 }
 
-.voice-card-maya.is-selected {
+.voice-card-jinx.is-selected {
   background: linear-gradient(145deg, rgba(255, 77, 166, 0.22) 0%, rgba(255, 20, 147, 0.08) 100%) !important;
   border: 1.5px solid rgba(255, 77, 166, 0.85) !important;
   box-shadow: 0 0 28px rgba(255, 20, 147, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
 }
 
-.voice-card.is-primary-maya {
+.voice-card.is-primary-jinx {
   background: linear-gradient(135deg, rgba(255, 77, 166, 0.25) 0%, rgba(255, 20, 147, 0.1) 50%, rgba(30, 8, 24, 0.9) 100%) !important;
   border: 1.5px solid rgba(255, 77, 166, 0.7) !important;
   box-shadow: 0 0 32px rgba(255, 77, 166, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
 }
 
-.voice-card.is-primary-maya.is-selected {
+.voice-card.is-primary-jinx.is-selected {
   border: 2px solid #ff4da6 !important;
   box-shadow: 0 0 42px rgba(255, 77, 166, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
 }
 
-.voice-badge-maya {
+.voice-badge-jinx {
   background: linear-gradient(135deg, #ff4da6, #ff1493) !important;
   color: #ffffff !important;
   box-shadow: 0 0 16px rgba(255, 77, 166, 0.5) !important;

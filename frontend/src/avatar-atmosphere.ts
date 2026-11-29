@@ -105,7 +105,7 @@ const STAR_DEPTH = 60;
 const STAR_COUNT = 780;
 const palettes = {
   elo: ["#21154d", "#55378e", "#8571d8", "#aa9af3"],
-  maya: ["#2e1349", "#703476", "#b959b5", "#f7b1db"],
+  jinx: ["#2e1349", "#703476", "#b959b5", "#f7b1db"],
 } as const;
 
 export function createAvatarAtmosphere(scene: THREE.Scene) {
