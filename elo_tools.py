@@ -1100,6 +1100,26 @@ _TOOL_EFFECT_ACTION_MAP: dict[str, tuple[str, bool]] = {
     "get_conatus_status": ("system_diag", True),
     "mcp_list_tools": ("mcp_tool", True),
     "mcp_call_tool": ("mcp_tool", True),
+    # ── Hermes: cron, background jobs, Telegram, skills, checkpoints, delegação ──
+    "add_cron_job": ("agenda_schedule", True),
+    "remove_cron_job": ("agenda_close", True),
+    "list_cron_jobs": ("system_diag", True),
+    "parse_cron_schedule": ("system_diag", True),
+    "start_background_job": ("system_diag", True),
+    "check_background_job": ("system_diag", True),
+    "cancel_background_job": ("system_diag", True),
+    "configure_telegram": ("settings_fill", True),
+    "start_telegram_gateway": ("run_command", True),
+    "stop_telegram_gateway": ("run_command", True),
+    "get_telegram_gateway_status": ("system_diag", True),
+    "create_skill_bundle": ("create_file", False),
+    "save_learned_skill": ("memory_learn", True),
+    "refine_learned_skill": ("edit_file", False),
+    "list_learned_skills": ("read_file", False),
+    "review_current_conversation_for_learning": ("memory_learn", True),
+    "list_checkpoints": ("system_diag", True),
+    "rollback_checkpoint": ("orb_reset", True),
+    "delegate_task": ("hologram_open", True),
 }
 
 _TOOL_EFFECT_DEFAULT_NAMES: dict[str, str] = {
@@ -1183,6 +1203,26 @@ _TOOL_EFFECT_DEFAULT_NAMES: dict[str, str] = {
     "skip_to_next_song": "Próxima faixa",
     "skip_to_previous_song": "Faixa anterior",
     "computer_screenshot": "Captura de tela",
+    # ── Hermes ──
+    "add_cron_job": "Agendamento Cron",
+    "remove_cron_job": "Remover Cron",
+    "list_cron_jobs": "Tarefas Cron",
+    "parse_cron_schedule": "Interpretar Cron",
+    "start_background_job": "Tarefa em Segundo Plano",
+    "check_background_job": "Status da Tarefa",
+    "cancel_background_job": "Cancelar Tarefa",
+    "configure_telegram": "Configurar Telegram",
+    "start_telegram_gateway": "Gateway do Telegram",
+    "stop_telegram_gateway": "Parar Gateway Telegram",
+    "get_telegram_gateway_status": "Status do Telegram",
+    "create_skill_bundle": "Bundle de Skills",
+    "save_learned_skill": "Skill Aprendida",
+    "refine_learned_skill": "Refinar Skill",
+    "list_learned_skills": "Skills Aprendidas",
+    "review_current_conversation_for_learning": "Revisar e Aprender",
+    "list_checkpoints": "Checkpoints",
+    "rollback_checkpoint": "Restaurar Checkpoint",
+    "delegate_task": "Delegar Tarefas",
 }
 
 
@@ -7928,13 +7968,13 @@ def generate_image(
 @_tool_hook
 def project_celestial_body(body: str, duration_seconds: int = 30) -> str:
     """Modela e projeta um corpo celeste ou planeta do Sistema Solar diretamente através das partículas 3D do orbe do ULTRON.
-    As partículas se reorganizam em tempo real na geometria 3D, relevo e cores reais do planeta (como a Terra com oceanos azuis e continentes verdes, Saturno com anéis concêntricos inclinados, Marte avermelhado com calotas de gelo, a Lua craterada, Júpiter listrado com a Grande Mancha Vermelha, o Sol incandescente ou os demais planetas do Sistema Solar).
+    As partículas se reorganizam em tempo real na geometria 3D, relevo e cores reais do planeta (como a Terra com oceanos azuis e continentes verdes, Saturno com anéis concêntricos inclinados, Marte avermelhado com calotas de gelo, a Lua craterada, Júpiter listrado com a Grande Mancha Vermelha, o Sol incandescente, a Galáxia Espiral com bojo dourado e braços azul-gelo ou os demais planetas do Sistema Solar).
     
-    Use esta ferramenta SEMPRE que o usuário pedir para ver, projetar ou mostrar qualquer planeta ou astro do Sistema Solar (ex: 'me mostra a Terra', 'me mostra Marte', 'mostra Saturno', 'projeta a Lua', 'como é o Sistema Solar', 'transforme-se na Terra', 'mostra o planeta Netuno').
+    Use esta ferramenta SEMPRE que o usuário pedir para ver, projetar ou mostrar qualquer planeta ou astro do Sistema Solar (ex: 'me mostra a Terra', 'me mostra Marte', 'mostra Saturno', 'projeta a Lua', 'como é o Sistema Solar', 'transforme-se na Terra', 'mostra o planeta Netuno') e também para a Galáxia Espiral procedural (ex: 'me mostra a galáxia', 'projeta a Via Láctea', 'transforme-se numa galáxia').
     Use `search_and_project_image` apenas quando ele pedir explicitamente uma FOTO ou FOTOGRAFIA real (ex: 'foto real de Marte', 'mostra uma foto da Terra').
     
     Args:
-        body: Nome do planeta ou corpo celeste (ex: 'Terra', 'Saturno', 'Marte', 'Lua', 'Júpiter', 'Sol', 'Vênus', 'Mercúrio', 'Urano', 'Netuno', 'Sistema Solar').
+        body: Nome do planeta ou corpo celeste (ex: 'Terra', 'Saturno', 'Marte', 'Lua', 'Júpiter', 'Sol', 'Vênus', 'Mercúrio', 'Urano', 'Netuno', 'Sistema Solar', 'Galáxia').
         duration_seconds: Duração da projeção planetária em segundos (padrão: 30).
     
     Returns:
@@ -7956,6 +7996,8 @@ def project_celestial_body(body: str, duration_seconds: int = 30) -> str:
         "urano": "urano", "uranus": "urano",
         "netuno": "netuno", "neptune": "netuno",
         "sistema solar": "sistema_solar", "sistema_solar": "sistema_solar",
+        "galaxia": "galaxia", "galaxy": "galaxia", "galáxia": "galaxia",
+        "via lactea": "galaxia", "via láctea": "galaxia",
     }
     
     planet_key = "terra"
@@ -8059,6 +8101,7 @@ def project_celestial_body(body: str, duration_seconds: int = 30) -> str:
         "sistema_solar": {"name":"Sistema Solar", "english":"Solar System", "diameter":"Escala didática", "distance":"Órbitas comprimidas", "rotation":"Movimentos ilustrativos", "axial_tilt":"Plano inclinado", "gravity":"Sol + oito planetas", "color_theme":["#fbbf24","#67c8ff","#ef8758"], "summary":"Composição de partículas com Sol, Mercúrio, Vênus, Terra, Marte, Júpiter, Saturno, Urano e Netuno. Tamanhos, distâncias, velocidades e posições são didáticos, não uma efeméride nem uma simulação física em escala real."},
         "urano": {"name":"Urano", "english":"Uranus", "diameter":"Gigante de gelo", "distance":"Sétimo planeta", "rotation":"Representação ilustrativa", "axial_tilt":"Eixo muito inclinado", "gravity":"Não exibida", "color_theme":["#80e0e7"], "summary":"Gigante de gelo, representado em azul-esverdeado. Ilustração procedural, sem escala física."},
         "netuno": {"name":"Netuno", "english":"Neptune", "diameter":"Gigante de gelo", "distance":"Oitavo planeta", "rotation":"Representação ilustrativa", "axial_tilt":"Representação ilustrativa", "gravity":"Não exibida", "color_theme":["#497bdd"], "summary":"Oitavo planeta, um gigante de gelo representado em azul. Ilustração procedural, sem escala física."},
+        "galaxia": {"name":"Galáxia Espiral", "english":"Spiral Galaxy", "diameter":"Forma procedural", "distance":"Ilustrativa", "rotation":"Rotação espiral lenta", "axial_tilt":"51,6° (exibição)", "gravity":"Não exibida", "color_theme":["#ffd27a","#9db8ff","#f38bc0"], "summary":"Composição procedural com bojo dourado central, três braços espirais azul-gelo, aglomerados rosados de formação estelar e um halo difuso de estrelas antigas. As partículas do orbe giram como um disco galáctico inclinado."},
     })
     duration_seconds = max(5, min(600, int(duration_seconds)))
     pdata = planets_db.get(planet_key, planets_db["terra"])

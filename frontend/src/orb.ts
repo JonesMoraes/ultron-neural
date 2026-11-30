@@ -289,6 +289,60 @@ export function samplePlanetPoints(planet: string, count: number): PlanetData {
         colors[i * 3 + 2] = 0.25;
       }
     }
+  } else if (p === "galaxia" || p === "galaxy") {
+    // ── GALÁXIA ESPIRAL: bojo dourado, três braços azul-gelo e halo estelar difuso ──
+    axialTilt = 0.9; // ~51,6° de inclinação de exibição
+    rotationSpeed = 0.35;
+    const arms = 3;
+
+    for (let i = 0; i < count; i++) {
+      const role = Math.random();
+      let gx: number, gy: number, gz: number;
+
+      if (role < 0.08) {
+        // Halo estelar difuso envolvendo o disco (estrelas antigas e apagadas)
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const rHalo = 24 + Math.random() * 8;
+        gx = rHalo * Math.sin(phi) * Math.cos(theta);
+        gy = rHalo * Math.cos(phi) * 0.45;
+        gz = rHalo * Math.sin(phi) * Math.sin(theta);
+      } else {
+        // Disco: braços espirais logarítmicos com densidade decrescente
+        const arm = i % arms;
+        const t01 = Math.pow(Math.random(), 0.7);
+        const angle = t01 * 5.2 + (arm / arms) * Math.PI * 2 + (Math.random() - 0.5) * 0.55;
+        const r = t01 * 23;
+        const jitter = 1.1 * (1 - t01) + 0.55;
+        gx = Math.cos(angle) * r + (Math.random() - 0.5) * jitter;
+        gz = Math.sin(angle) * r + (Math.random() - 0.5) * jitter;
+        gy = (Math.random() - 0.5) * (2.4 * (1 - t01) + 0.5); // bojo central mais espesso
+      }
+
+      positions[i * 3]     = gx;
+      positions[i * 3 + 1] = gy;
+      positions[i * 3 + 2] = gz;
+
+      const radial = Math.hypot(gx, gz);
+      if (role < 0.08) {
+        const dim = 0.28 + Math.random() * 0.22;
+        colors[i * 3]     = dim;
+        colors[i * 3 + 1] = dim;
+        colors[i * 3 + 2] = dim * 1.25;
+      } else if (radial < 6) {
+        colors[i * 3]     = 1.00; // Núcleo dourado incandescente
+        colors[i * 3 + 1] = 0.84;
+        colors[i * 3 + 2] = 0.45;
+      } else if (Math.random() < 0.06) {
+        colors[i * 3]     = 0.95; // Aglomerados rosados de formação estelar nos braços
+        colors[i * 3 + 1] = 0.45;
+        colors[i * 3 + 2] = 0.75;
+      } else {
+        colors[i * 3]     = 0.48; // Braços azul-gelo
+        colors[i * 3 + 1] = 0.66;
+        colors[i * 3 + 2] = 1.00;
+      }
+    }
   } else {
     // ── PLANETA TERRA: Continentes Verdes, Oceanos Azuis, Calotas e Nuvens ──
     axialTilt = 0.41; // 23.5°

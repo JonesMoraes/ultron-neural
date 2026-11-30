@@ -10900,6 +10900,10 @@ try {
     setTimeout(trigger, 500);
     setTimeout(trigger, 1000);
   }
+  const planetParam = urlParams.get("planet");
+  if (planetParam && typeof orb !== "undefined" && typeof orb.setPlanetMorph === "function") {
+    setTimeout(() => orb.setPlanetMorph(planetParam, 600), 350);
+  }
 } catch {
   // ignore
 }

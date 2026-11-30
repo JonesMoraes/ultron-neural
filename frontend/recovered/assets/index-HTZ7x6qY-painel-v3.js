@@ -4,6 +4,8 @@ import {
   updateIntegrationSearch,
 } from "./integration-management.js";
 import "./second-brain.js";
+import { initMarketplace } from "./marketplace.js";
+initMarketplace();
 import { isRemoteProject, ultronSocketAddress } from "./ultron-remote-panel.js";
 import { refreshExternalKeySummaries } from "./provider-key-bank.js";
 import { recordGeminiTest, renderGeminiSummary } from "./provider-key-summary.js";

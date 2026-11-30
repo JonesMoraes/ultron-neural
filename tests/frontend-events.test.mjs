@@ -44,8 +44,9 @@ test('reconnection closes old socket and ignores its queued messages and close c
 test('persona activation changes the event subscription without restarting an inactive live call',async()=>{
   let connected=0;
   const ctx=vm.createContext({personaSwitching:false,activePersona:'elo',liveActive:false,
-    showPersona:p=>{ctx.activePersona=p;},connect:()=>connected++,conversationLogEl:{innerHTML:''},
+    showPersona:p=>{ctx.activePersona=p;},connect:()=>connected++,conversationLogEl:{innerHTML:''},personaToggleLabelEl:{textContent:''},personaToggleButtonEl:{classList:{toggle(){}}},
     loadRecentMemory:async()=>{},appendMessage(){},personaName:p=>p});
+   ctx.window = ctx;
   vm.runInContext(extract('async function activatePersona(',"if(new URLSearchParams(location.search)"),ctx);
   await ctx.activatePersona('jinx');assert.equal(connected,1);
 });
