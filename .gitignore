@@ -23,7 +23,7 @@ elo_runtime.pid
 /dist_packages/
 /instaladores/
 /frontend/dist/
-/frontend/dist-official/
+/frontend/dist-*/
 
 # Dependências Node
 /frontend/node_modules/
