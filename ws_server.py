@@ -2931,6 +2931,214 @@ def _handle_api_memory_facts(handler: http.server.BaseHTTPRequestHandler) -> Non
         _api_failure(handler, "api/memory/facts", exc)
 
 
+def _handle_api_memory_import(handler: http.server.BaseHTTPRequestHandler) -> None:
+    """Importa memórias externas (segundo cérebro) sem apagar as existentes."""
+    try:
+        import elo_memory
+        from personas import persona_from_path
+        payload = _read_json_body(handler)
+        items = payload.get("items")
+        with elo_memory.persona_scope(persona_from_path(handler.path)):
+            result = elo_memory.import_facts(items)
+        _json_response(handler, 200, {"ok": True, **result})
+    except ValueError as exc:
+        _json_response(handler, 400, {"error": str(exc)})
+    except Exception as exc:
+        _api_failure(handler, "api/memory/import", exc)
+
+
+def _second_brain_credentials() -> tuple[str, str]:
+    """Retorna (repo, token) do MCP segundo cérebro, ou levanta ValueError."""
+    import elo_config
+    from secret_store import read_secrets
+    cfg = elo_config._read_config_json()
+    server = next((s for s in cfg.get("mcp_servers") or [] if s.get("id") == "second-brain"), None)
+    if not server or not server.get("enabled") or len(server.get("args") or []) < 3:
+        raise ValueError("O MCP Segundo cérebro não está vinculado.")
+    repo = str(server["args"][1])
+    try:
+        secrets = read_secrets()
+    except RuntimeError:
+        secrets = {}
+    token = str(secrets.get("mcp_env", {}).get("second-brain", {}).get("SECOND_BRAIN_GITHUB_TOKEN") or "")
+    if not token:
+        raise ValueError("Token do segundo cérebro não encontrado no cofre. Vincule novamente.")
+    return repo, token
+
+
+def _github_sb(token: str, repo: str, suffix: str = "", body: dict | None = None) -> dict | None:
+    """Chama a API do GitHub para o segundo cérebro. Retorna dict ou None (404)."""
+    import urllib.request, urllib.error
+    url = "https://api.github.com/repos/" + repo + suffix
+    data = json.dumps(body).encode() if body else None
+    headers = {"Accept": "application/vnd.github+json", "Authorization": "Bearer " + token, "User-Agent": "ULTRON-Neural"}
+    if body:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, headers=headers, method="PUT" if body else "GET")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return json.loads(resp.read().decode())
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404 and not body:
+            return None
+        raise ValueError(f"GitHub retornou HTTP {exc.code}.") from None
+    except Exception:
+        raise ValueError("Não foi possível contatar o GitHub.") from None
+
+
+def _gh_device_request(client_id: str) -> dict:
+    """Inicia o GitHub Device Flow. Retorna {device_code, user_code, verification_uri, interval}."""
+    import urllib.request, urllib.parse
+    data = urllib.parse.urlencode({"client_id": client_id, "scope": "repo"}).encode()
+    req = urllib.request.Request("https://github.com/login/device/code", data=data,
+        headers={"Accept": "application/json", "User-Agent": "ULTRON-Neural", "Content-Type": "application/x-www-form-urlencoded"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return json.loads(resp.read().decode())
+    except Exception:
+        raise ValueError("Não foi possível iniciar a autenticação com o GitHub.") from None
+
+
+def _gh_device_poll(client_id: str, device_code: str) -> dict:
+    """Verifica o status do Device Flow. Retorna {status, token?}."""
+    import urllib.request, urllib.parse
+    data = urllib.parse.urlencode({"client_id": client_id, "device_code": device_code, "grant_type": "urn:ietf:params:oauth:grant-type:device_code"}).encode()
+    req = urllib.request.Request("https://github.com/login/oauth/access_token", data=data,
+        headers={"Accept": "application/json", "User-Agent": "ULTRON-Neural", "Content-Type": "application/x-www-form-urlencoded"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            result = json.loads(resp.read().decode())
+        if "access_token" in result:
+            return {"status": "authorized", "token": result["access_token"]}
+        err = result.get("error", "")
+        if err == "authorization_pending":
+            return {"status": "pending"}
+        if err == "slow_down":
+            return {"status": "slow_down"}
+        if err == "expired_token":
+            return {"status": "expired"}
+        if err == "access_denied":
+            return {"status": "denied"}
+        return {"status": "error", "error": err or "unknown"}
+    except Exception:
+        raise ValueError("Não foi possível verificar a autenticação com o GitHub.") from None
+
+
+def _handle_api_second_brain_device_start(handler: http.server.BaseHTTPRequestHandler) -> None:
+    """Inicia o fluxo de autenticação via navegador (GitHub Device Flow)."""
+    try:
+        payload = _read_json_body(handler)
+        client_id = str(payload.get("client_id") or "").strip()
+        if not client_id:
+            raise ValueError("Informe o Client ID do GitHub OAuth.")
+        result = _gh_device_request(client_id)
+        _json_response(handler, 200, {"ok": True, **result})
+    except ValueError as exc:
+        _json_response(handler, 400, {"error": str(exc)})
+    except Exception as exc:
+        _api_failure(handler, "api/second-brain/device-start", exc)
+
+
+def _handle_api_second_brain_device_poll(handler: http.server.BaseHTTPRequestHandler) -> None:
+    """Verifica o status da autenticação via navegador e salva o token se autorizado."""
+    try:
+        payload = _read_json_body(handler)
+        client_id = str(payload.get("client_id") or "").strip()
+        device_code = str(payload.get("device_code") or "").strip()
+        repo = str(payload.get("repo") or "").strip()
+        if not client_id or not device_code:
+            raise ValueError("Informe client_id e device_code.")
+        result = _gh_device_poll(client_id, device_code)
+        if result.get("status") == "authorized" and result.get("token"):
+            from secret_store import read_secrets, write_secrets
+            secrets = read_secrets()
+            secrets.setdefault("mcp_env", {}).setdefault("second-brain", {})["SECOND_BRAIN_GITHUB_TOKEN"] = result["token"]
+            write_secrets(secrets)
+            result.pop("token", None)
+        _json_response(handler, 200, {"ok": True, **result})
+    except ValueError as exc:
+        _json_response(handler, 400, {"error": str(exc)})
+    except Exception as exc:
+        _api_failure(handler, "api/second-brain/device-poll", exc)
+
+
+def _handle_api_second_brain_pull(handler: http.server.BaseHTTPRequestHandler) -> None:
+    """Puxa memórias do repositório GitHub vinculado e importa para a memória local."""
+    try:
+        import base64, re
+        import elo_memory
+        repo, token = _second_brain_credentials()
+        managed = "<!-- ultron:approved-memory -->\n"
+        imported = updated = skipped = 0
+        for persona, agent in [["elo", "ultron"], ["jinx", "jinx"]]:
+            old = _github_sb(token, repo, "/contents/memorias/" + agent + ".md")
+            if not old or old.get("type") != "file" or old.get("encoding") != "base64":
+                continue
+            previous = base64.b64decode(old["content"]).decode("utf-8", "ignore")
+            if not previous.startswith(managed):
+                continue
+            items = [{"label": m.group(1).replace("\\", "").strip(), "value": m.group(2).replace("\\", "").strip()}
+                     for m in re.finditer(r"^-\s*\*\*(.+?):\*\*\s*(.+)$", previous, re.MULTILINE)]
+            if not items:
+                continue
+            with elo_memory.persona_scope(persona):
+                result = elo_memory.import_facts(items)
+            imported += result["imported"]
+            updated += result["updated"]
+            skipped += result["skipped"]
+        _json_response(handler, 200, {"ok": True, "imported": imported, "updated": updated, "skipped": skipped})
+    except ValueError as exc:
+        _json_response(handler, 400, {"error": str(exc)})
+    except Exception as exc:
+        _api_failure(handler, "api/second-brain/pull", exc)
+
+
+def _handle_api_second_brain_sync(handler: http.server.BaseHTTPRequestHandler) -> None:
+    """Sincroniza memórias aprovadas locais para o GitHub (append, nunca sobrescreve)."""
+    try:
+        import base64, re
+        import elo_memory
+        repo, token = _second_brain_credentials()
+        managed = "<!-- ultron:approved-memory -->\n"
+        updated = skipped = 0
+        for persona, agent in [["elo", "ultron"], ["jinx", "jinx"]]:
+            with elo_memory.persona_scope(persona):
+                approved = elo_memory._approved_facts()
+            existing = []
+            old = _github_sb(token, repo, "/contents/memorias/" + agent + ".md")
+            if old and old.get("type") == "file" and old.get("encoding") == "base64":
+                prev = base64.b64decode(old["content"]).decode("utf-8", "ignore")
+                if prev.startswith(managed):
+                    existing = [{"label": m.group(1).replace("\\", "").strip(), "value": m.group(2).replace("\\", "").strip()}
+                                for m in re.finditer(r"^-\s*\*\*(.+?):\*\*\s*(.+)$", prev, re.MULTILINE)]
+            merged = list(existing)
+            seen = {it["label"].casefold() for it in existing}
+            for label, row in approved.items():
+                if label.casefold() in seen:
+                    continue
+                seen.add(label.casefold())
+                merged.append({"label": label, "value": row.get("value", "")})
+            lines = [managed + "# Memórias aprovadas · " + agent.upper() +
+                "\n\nCópia das memórias aprovadas no ULTRON Neural.\n\n"]
+            for it in merged:
+                lines.append("- **" + it["label"].replace("*", "\\*") + ":** " + it["value"].replace("*", "\\*"))
+            text = "\n".join(lines) + "\n"
+            if len(text.encode("utf-8")) > 90_000:
+                skipped += 1
+                continue
+            body = {"message": "Sincronizar memórias de " + agent.upper(),
+                    "content": base64.b64encode(text.encode()).decode()}
+            if old:
+                body["sha"] = old["sha"]
+            _github_sb(token, repo, "/contents/memorias/" + agent + ".md", body)
+            updated += 1
+        _json_response(handler, 200, {"ok": True, "updated": updated, "skipped": skipped})
+    except ValueError as exc:
+        _json_response(handler, 400, {"error": str(exc)})
+    except Exception as exc:
+        _api_failure(handler, "api/second-brain/sync", exc)
+
+
 def _handle_api_memory_recent(handler: http.server.BaseHTTPRequestHandler) -> None:
     try:
         import elo_memory
@@ -3111,61 +3319,171 @@ def _ensure_browser_agent_native_host(tools_browser_agent_dir: Path) -> None:
         logger.warning("[browser-agent] Falha ao configurar host nativo: %s", exc)
 
 
+def _first_party_mcp_presets() -> list[dict]:
+    """Presets próprios do ULTRON (Codex bridge e Browser Agent)."""
+    import shutil
+    resource_base = Path(getattr(sys, "_MEIPASS", None) or Path(__file__).resolve().parent)
+    bridge_path = resource_base / "tools" / "codex-bridge" / "mcp_server.py"
+    if not bridge_path.is_file():
+        bridge_path = Path(__file__).resolve().parent / "tools" / "codex-bridge" / "mcp_server.py"
+
+    if getattr(sys, "frozen", False):
+        python_cmd = shutil.which("python") or shutil.which("python3") or sys.executable
+    else:
+        python_cmd = sys.executable
+
+    detected, detected_version, desktop_db = _detect_local_codex_cli()
+    presets = [
+        {
+            "id": "openai-codex",
+            "name": "ChatGPT / OpenAI Codex",
+            "category": "IA & Código",
+            "description": (
+                "Integra o ULTRON/JINX diretamente ao ChatGPT / OpenAI Codex instalado no PC para enviar tarefas, "
+                "gerar imagens pelo gerador nativo da OpenAI, ler conversas e projetar respostas e imagens geradas ao vivo na tela."
+            ),
+            "icon": "🤖",
+            "runtime": "local",
+            "command": str(python_cmd),
+            "args": [str(bridge_path.resolve())],
+            "env": {},
+            "secret_env": [],
+            "tools_count": "7",
+            "detected": detected,
+            "detected_version": detected_version,
+            "desktop_db": desktop_db,
+        }
+    ]
+
+    b_detected, b_version, b_server_path, node_cmd = _detect_browser_agent(resource_base)
+    if b_server_path:
+        presets.append({
+            "id": "browser-agent-chrome",
+            "name": "Navegador Chrome / Browser Agent",
+            "category": "Automação & Web",
+            "description": (
+                "Controla e navega no Google Chrome via extensão e host nativo do Codex para abrir sites, "
+                "navegar autonomamente, clicar, pesquisar, tirar prints e interagir com páginas web ao vivo."
+            ),
+            "icon": "🌐",
+            "runtime": "local",
+            "command": str(node_cmd),
+            "args": [str(b_server_path.resolve())],
+            "env": {},
+            "secret_env": [],
+            "tools_count": "11",
+            "detected": b_detected,
+            "detected_version": b_version,
+        })
+    return presets
+
+
+def _all_mcp_presets() -> list[dict]:
+    """Catálogo completo do Marketplace: presets ULTRON + catálogo curado."""
+    import mcp_presets
+    installed_ids = {s.get("id") for s in _installed_mcp_server_ids()}
+    presets = _first_party_mcp_presets()
+    for entry in presets:
+        entry["installed"] = entry["id"] in installed_ids
+    for entry in mcp_presets.build_preset_entries():
+        entry["installed"] = entry["id"] in installed_ids
+        presets.append(entry)
+    return presets
+
+
 def _handle_api_mcp_presets(handler: http.server.BaseHTTPRequestHandler) -> None:
     """Retorna plugins MCP oficiais prontos para ativação em 1 clique no Painel de Controle."""
     try:
-        import shutil
-        resource_base = Path(getattr(sys, "_MEIPASS", None) or Path(__file__).resolve().parent)
-        bridge_path = resource_base / "tools" / "codex-bridge" / "mcp_server.py"
-        if not bridge_path.is_file():
-            bridge_path = Path(__file__).resolve().parent / "tools" / "codex-bridge" / "mcp_server.py"
-
-        if getattr(sys, "frozen", False):
-            python_cmd = shutil.which("python") or shutil.which("python3") or sys.executable
-        else:
-            python_cmd = sys.executable
-
-        detected, detected_version, desktop_db = _detect_local_codex_cli()
-        presets = [
-            {
-                "id": "openai-codex",
-                "name": "ChatGPT / OpenAI Codex",
-                "category": "IA & Código",
-                "description": (
-                    "Integra o ULTRON/JINX diretamente ao ChatGPT / OpenAI Codex instalado no PC para enviar tarefas, "
-                    "gerar imagens pelo gerador nativo da OpenAI, ler conversas e projetar respostas e imagens geradas ao vivo na tela."
-                ),
-                "command": str(python_cmd),
-                "args": [str(bridge_path.resolve())],
-                "env": {},
-                "tools_count": "7",
-                "detected": detected,
-                "detected_version": detected_version,
-                "desktop_db": desktop_db,
-            }
-        ]
-
-        b_detected, b_version, b_server_path, node_cmd = _detect_browser_agent(resource_base)
-        if b_server_path:
-            presets.append({
-                "id": "browser-agent-chrome",
-                "name": "Navegador Chrome / Browser Agent",
-                "category": "Automação & Web",
-                "description": (
-                    "Controla e navega no Google Chrome via extensão e host nativo do Codex para abrir sites, "
-                    "navegar autonomamente, clicar, pesquisar, tirar prints e interagir com páginas web ao vivo."
-                ),
-                "command": str(node_cmd),
-                "args": [str(b_server_path.resolve())],
-                "env": {},
-                "tools_count": "11",
-                "detected": b_detected,
-                "detected_version": b_version,
-            })
-
-        _json_response(handler, 200, {"presets": presets})
+        _json_response(handler, 200, {"presets": _all_mcp_presets()})
     except Exception as exc:
         _api_failure(handler, 'api/mcp/presets', exc)
+
+
+def _installed_mcp_server_ids() -> list[dict]:
+    """Servidores MCP já cadastrados, sem expor valores de ambiente."""
+    try:
+        import elo_config
+        servers = elo_config.get_config().get('mcp_servers') or []
+        return [s for s in servers if isinstance(s, dict)]
+    except Exception:
+        return []
+
+
+def _handle_api_mcp_preset_install(handler: http.server.BaseHTTPRequestHandler) -> None:
+    """Instala (ou reativa) um preset do Marketplace em 1 clique.
+
+    O preset vem exclusivamente do catálogo curado do backend: o cliente
+    envia apenas o `id` e as credenciais opcionais. O ambiente é gravado no
+    cofre criptografado via `elo_config.save_config`, que já mascara os
+    valores na resposta pública.
+    """
+    try:
+        import elo_config
+        import mcp_presets
+        body = _read_json_body(handler) or {}
+        preset_id = body.get('id')
+        if not isinstance(preset_id, str) or not preset_id.strip():
+            _json_response(handler, 400, {"ok": False, "error": "Informe o servidor MCP do Marketplace."})
+            return
+        preset = next((p for p in _all_mcp_presets() if p.get('id') == preset_id.strip()), None)
+        if preset is None:
+            _json_response(handler, 404, {"ok": False, "error": "Servidor MCP indisponível no catálogo."})
+            return
+
+        supplied = body.get('env') if isinstance(body.get('env'), dict) else {}
+        env = dict(preset.get('env') or {})
+        secret_env = list(preset.get('secret_env') or [])
+        # Credenciais reais nunca são devolvidas: o save_config as guarda no
+        # cofre (DPAPI) e a resposta pública apenas mostra o mask.
+        for name in secret_env:
+            value = supplied.get(name)
+            if isinstance(value, str) and value.strip():
+                env[name] = value.strip()
+
+        servers = _installed_mcp_server_ids()
+        existing = next((i for i, s in enumerate(servers) if s.get('id') == preset['id']), None)
+        previous_env = dict(servers[existing].get('env') or {}) if existing is not None else {}
+        # Reinstalar preserva as credenciais já cadastradas.
+        merged_env = dict(previous_env)
+        merged_env.update(env)
+
+        # Um servidor que exige credencial não pode ser instalado sem ela:
+        # caso contrário o ULTRON criaria uma entrada quebrada e silenciosa.
+        missing = [name for name in secret_env if not str(merged_env.get(name) or '').strip()]
+        if missing:
+            _json_response(handler, 400, {
+                "ok": False,
+                "error": "Informe a credencial necessária para instalar este servidor.",
+                "requires_env": secret_env,
+                "missing_env": missing,
+            })
+            return
+
+        command = preset['command']
+        if preset.get('runtime') == 'binary':
+            # Binários oficiais (ex.: GitHub MCP) são baixados para
+            # %TEMP%\Ultron\mcp\bin — nunca para a Área de Trabalho.
+            target = mcp_presets.install_binary(mcp_presets._catalog_entry(preset['id']))
+            command = str(target)
+
+        entry = {'id': preset['id'], 'name': preset['name'], 'enabled': True,
+                 'command': command, 'args': list(preset['args']),
+                 'env': merged_env, 'tools_count': preset.get('tools_count', '')}
+        if existing is None:
+            servers.append(entry)
+        else:
+            servers[existing] = entry
+
+        saved = elo_config.save_config({'mcp_servers': servers})
+        _json_response(handler, 200, {
+            "ok": True,
+            "preset": preset['id'],
+            "requires_env": secret_env,
+            "config": saved,
+        })
+    except Exception as exc:
+        _api_failure(handler, 'api/mcp/presets/install', exc)
+
 
 
 _ALLOWED_MCP_IMAGE_MIMES: dict[str, str] = {
@@ -4363,6 +4681,9 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
         if self.path.split("?", 1)[0] == "/api/mcp/test":
             _handle_api_mcp_test(self)
             return
+        if self.path.split("?", 1)[0] == "/api/mcp/presets/install":
+            _handle_api_mcp_preset_install(self)
+            return
         if self.path.split("?", 1)[0] == "/api/config/sync-bionic":
             _handle_api_config_sync_bionic(self)
             return
@@ -4439,6 +4760,21 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
             return
         if self.path.split("?", 1)[0] == "/api/memory/facts":
             _handle_api_memory_facts(self)
+            return
+        if self.path.split("?", 1)[0] == "/api/memory/import":
+            _handle_api_memory_import(self)
+            return
+        if self.path.split("?", 1)[0] == "/api/second-brain/pull":
+            _handle_api_second_brain_pull(self)
+            return
+        if self.path.split("?", 1)[0] == "/api/second-brain/sync":
+            _handle_api_second_brain_sync(self)
+            return
+        if self.path.split("?", 1)[0] == "/api/second-brain/device-start":
+            _handle_api_second_brain_device_start(self)
+            return
+        if self.path.split("?", 1)[0] == "/api/second-brain/device-poll":
+            _handle_api_second_brain_device_poll(self)
             return
         if self.path.split("?", 1)[0] == "/api/app/remote-start":
             _handle_api_app_remote_start(self)
@@ -4592,6 +4928,9 @@ def _serve_http() -> None:
             if self.path.split("?", 1)[0] == "/api/mcp/test":
                 _handle_api_mcp_test(self)
                 return
+            if self.path.split("?", 1)[0] == "/api/mcp/presets/install":
+                _handle_api_mcp_preset_install(self)
+                return
             if self.path.split("?", 1)[0] == "/api/config/sync-bionic":
                 _handle_api_config_sync_bionic(self)
                 return
@@ -4668,6 +5007,21 @@ def _serve_http() -> None:
                 return
             if self.path.split("?", 1)[0] == "/api/memory/facts":
                 _handle_api_memory_facts(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/memory/import":
+                _handle_api_memory_import(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/second-brain/pull":
+                _handle_api_second_brain_pull(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/second-brain/sync":
+                _handle_api_second_brain_sync(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/second-brain/device-start":
+                _handle_api_second_brain_device_start(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/second-brain/device-poll":
+                _handle_api_second_brain_device_poll(self)
                 return
             if self.path.split("?", 1)[0] == "/api/app/remote-start":
                 _handle_api_app_remote_start(self)

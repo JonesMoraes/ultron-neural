@@ -462,6 +462,46 @@ def change_memory_fact(action: str, proposal_id: str) -> None:
 
 
 @_serialized
+def import_facts(items: list[dict]) -> dict[str, int]:
+    """Importa fatos/memórias externas (ex.: do segundo cérebro) sem apagar os existentes.
+
+    Args:
+        items: lista de dicts com 'label' e 'value'.
+    Returns:
+        dict com contadores imported (novos), updated (atualizados) e skipped (inválidos).
+    """
+    if not isinstance(items, list):
+        raise ValueError("items deve ser uma lista de {label, value}.")
+    facts = _approved_facts()
+    imported = 0
+    updated = 0
+    skipped = 0
+    for item in items:
+        if not isinstance(item, dict):
+            skipped += 1
+            continue
+        label = str(item.get("label") or "").strip()[:120]
+        value = str(item.get("value") or "").strip()[:1200]
+        if not label or not value or _FACT_SECRET.search(label + "\n" + value):
+            skipped += 1
+            continue
+        existing = facts.get(label)
+        if existing and existing.get("value", "").casefold() == value.casefold():
+            skipped += 1
+            continue
+        if existing:
+            facts[label] = {"id": existing.get("id") or uuid.uuid4().hex, "value": value,
+                            "previous": {"id": existing.get("id"), "value": existing.get("value")}}
+            updated += 1
+        else:
+            facts[label] = {"id": uuid.uuid4().hex, "value": value}
+            imported += 1
+    if imported or updated:
+        _atomic_write_text(_path("approved_facts.json"), json.dumps(facts, ensure_ascii=False, indent=2))
+    return {"imported": imported, "updated": updated, "skipped": skipped}
+
+
+@_serialized
 def get_compacted_memory(max_recent_turns: int = KEEP_RECENT_TURNS) -> str:
     """Retorna a memória contínua do ULTRON/JINX sincronizada:
     1. Diário Neural sincronizado (preferências, músicas favoritas, memórias pessoais e aprendizados).
