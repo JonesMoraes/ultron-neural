@@ -947,8 +947,18 @@
                 </svg>
                 <span>Sua Cidade & Região</span>
               </h3>
-              <p class="settings-desc">ULTRON e Jinx consultam a previsão MET Norway da localização confirmada quando você perguntar. Ative a permissão Internet para consultar o clima.</p>
-
+              <div class="settings-form-group">
+                <label class="settings-label" for="location-query">Buscar cidade para a previsão</label>
+                <div style="display:flex;flex-wrap:wrap;gap:8px">
+                  <input id="location-query" class="settings-input" style="flex:1 1 12rem" maxlength="100" placeholder="Cidade ou cidade, UF" enterkeyhint="search" />
+                  <button id="location-find" class="settings-btn-inline" type="button">Buscar cidade</button>
+                </div>
+                <p id="location-search-status" class="settings-desc" role="status"></p>
+                <div id="location-options" style="display:grid;gap:6px"></div>
+                <p id="location-selection" class="settings-label" aria-live="polite"></p>
+              </div>
+              <details id="location-manual" class="settings-fold">
+                <summary class="settings-section-title">Usar GPS ou ajustar coordenadas</summary>
               <div class="settings-form-group">
                 <label class="settings-label" for="setting-city">Cidade</label>
                 <div style="display: flex; gap: 8px; align-items: center;">
@@ -980,11 +990,17 @@
               <div class="settings-form-group">
                 <label class="settings-label" for="setting-location-confirmed"><input id="setting-location-confirmed" type="checkbox" /> Conferi que estas coordenadas correspondem à cidade e ao país acima.</label>
               </div>
+              </details>
+              <details class="settings-fold">
+                <summary class="settings-section-title">Serviço de previsão do tempo</summary>
+                <p class="settings-desc">A consulta ao MET Norway usa a permissão Internet e a identificação pública abaixo.</p>
               <div class="settings-form-group">
                 <label class="settings-label" for="setting-weather-identity">Identificação pública do aplicativo no MET</label>
                 <input id="setting-weather-identity" class="settings-input" type="text" maxlength="300" placeholder="NomeDoApp/1 https://seusite.exemplo/contato" />
+                <button id="location-weather-default" class="settings-btn-inline" type="button">Usar identificação do ULTRON</button>
                 <p class="settings-desc">Nome/versão e contato público real (URL HTTPS ou e-mail), enviados como User-Agent ao MET. Não coloque senha ou chave. Vazio desativa consultas de clima até configurar.</p>
               </div>
+              </details>
             </div>
 
             <!-- Tab 4: SOUL do Agente -->

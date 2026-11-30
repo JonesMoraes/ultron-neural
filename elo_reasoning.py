@@ -8,6 +8,11 @@ import requests
 
 
 PROVIDERS = {
+    'anthropic': ('https://api.anthropic.com/v1/messages', 'claude-sonnet-4-6'),
+    'deepseek': ('https://api.deepseek.com/chat/completions', 'deepseek-flash'),
+    'huggingface': ('https://router.huggingface.co/v1/chat/completions', 'openai/gpt-oss-120b'),
+    'nvidia': ('https://integrate.api.nvidia.com/v1/chat/completions', 'nvidia/nemotron-3.5-bolt-e4b'),
+    'vercel': ('https://ai-gateway.vercel.sh/v1/chat/completions', 'openai/gpt-oss-120b'),
     'openrouter': ('https://openrouter.ai/api/v1/chat/completions', 'openai/gpt-oss-120b'),
     'groq': ('https://api.groq.com/openai/v1/chat/completions', 'openai/gpt-oss-120b'),
 }
@@ -24,6 +29,10 @@ def update_settings(current, updates):
     if priority not in tuple(PROVIDERS):
         raise ValueError('Provedor de raciocínio inválido.')
     saved = {'enabled': updates.get('enabled', current.get('enabled')) is True, 'priority': priority}
+    chat_provider = updates.get('chat_provider', current.get('chat_provider', 'gemini'))
+    if chat_provider != 'gemini' and chat_provider not in PROVIDERS:
+        raise ValueError('Provedor de chat inválido.')
+    saved['chat_provider'] = chat_provider
     for name, (_, default_model) in PROVIDERS.items():
         previous = current.get(name, {})
         changes = updates.get(name, {})
@@ -46,6 +55,46 @@ def public_settings(current):
     return settings
 
 
+def _headers(provider, key):
+    if provider == 'anthropic':
+        return {'x-api-key': key, 'anthropic-version': '2023-06-01'}
+    return {'Authorization': f'Bearer {key}'}
+
+
+def _request_reply(provider, key, model, text, instruction):
+    url = PROVIDERS[provider][0]
+    messages = [{'role': 'user', 'content': text}]
+    body = {'model': model, 'messages': messages}
+    if provider == 'anthropic':
+        body.update(system=instruction, max_tokens=4096)
+    else:
+        messages.insert(0, {'role': 'system', 'content': instruction})
+        body['max_completion_tokens' if provider in ('groq', 'openrouter') else 'max_tokens'] = 4096
+    return requests.post(url, headers=_headers(provider, key), json=body,
+                         timeout=(3, 45), allow_redirects=False)
+
+
+def _reply_text(provider, response):
+    data = response.json()
+    if provider == 'anthropic':
+        return '\n'.join(part['text'] for part in data['content'] if part.get('type') == 'text')
+    return data['choices'][0]['message']['content']
+
+
+def chat_reply(provider, config, text, persona):
+    key = config.get('key')
+    if not key:
+        raise ValueError('Salve uma chave para o provedor selecionado.')
+    response = _request_reply(provider, key, config.get('model') or PROVIDERS[provider][1],
+                              text, f'Você é {persona}. Responda no idioma do usuário.')
+    if response.status_code != 200:
+        raise ValueError(f'{provider} retornou HTTP {response.status_code}. Confira a chave, o modelo e o saldo no painel.')
+    reply = _reply_text(provider, response)
+    if not isinstance(reply, str) or not reply.strip():
+        raise ValueError('O provedor retornou uma resposta vazia.')
+    return reply.strip()
+
+
 def consult(task, settings):
     if settings.get('enabled') is not True:
         return 'Raciocínio externo desativado. Prossiga com a análise no Gemini.'
@@ -66,20 +115,7 @@ def consult(task, settings):
             if bucket in _COOLDOWNS:
                 continue
         try:
-            response = requests.post(
-                url,
-                headers={'Authorization': f'Bearer {key}'},
-                json={
-                    'model': model,
-                    'messages': [
-                        {'role': 'system', 'content': 'Analise a tarefa e retorne conclusões verificáveis e ressalvas relevantes.'},
-                        {'role': 'user', 'content': task},
-                    ],
-                    'max_completion_tokens': 4096,
-                },
-                timeout=(3, 15),
-                allow_redirects=False,
-            )
+            response = _request_reply(name, key, model, task, 'Analise a tarefa e retorne conclusões verificáveis e ressalvas relevantes.')
             if response.status_code in (402, 429):
                 try:
                     delay = max(1, min(int(response.headers.get('Retry-After', 60)), 3600))
@@ -90,7 +126,7 @@ def consult(task, settings):
             if response.status_code != 200:
                 _LOG.info('Raciocínio %s indisponível (HTTP %s).', name, response.status_code)
                 continue
-            content = response.json()['choices'][0]['message']['content']
+            content = _reply_text(name, response)
             if isinstance(content, str) and content.strip():
                 return content.strip()
         except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
@@ -98,13 +134,18 @@ def consult(task, settings):
     return 'Provedores de raciocínio indisponíveis. Prossiga com a análise no Gemini.'
 
 _MODEL_ENDPOINTS = {
+    'anthropic': (None, 'https://api.anthropic.com/v1/models'),
+    'deepseek': (None, 'https://api.deepseek.com/models'),
+    'huggingface': ('https://huggingface.co/api/whoami-v2', 'https://router.huggingface.co/v1/models'),
+    'vercel': ('https://ai-gateway.vercel.sh/v1/credits', 'https://ai-gateway.vercel.sh/v1/models'),
+    'nvidia': (None, 'https://integrate.api.nvidia.com/v1/models'),
     'openrouter': ('https://openrouter.ai/api/v1/key', 'https://openrouter.ai/api/v1/models?output_modalities=text'),
     'groq': (None, 'https://api.groq.com/openai/v1/models'),
 }
 
 
 def test_provider_key(provider, key):
-    """Confere autenticação e lista modelos sem executar inferência."""
+    """Confere a credencial antes de oferecer o catálogo de modelos."""
     import re
 
     if provider not in _MODEL_ENDPOINTS:
@@ -115,9 +156,17 @@ def test_provider_key(provider, key):
         return 400, {'ok': False, 'error': 'Formato de chave inválido.'}
     auth_url, models_url = _MODEL_ENDPOINTS[provider]
     try:
+        if provider == 'nvidia':
+            # The NVIDIA catalog is public. Probe a single token to authenticate.
+            probe = requests.post(PROVIDERS[provider][0], headers=_headers(provider, key),
+                                  json={'model': PROVIDERS[provider][1], 'messages': [{'role': 'user', 'content': 'OK'}], 'max_tokens': 1},
+                                  timeout=(3, 12), allow_redirects=False)
+            if probe.status_code != 200:
+                code = probe.status_code
+                return code if code in (401, 402, 403, 429) else 502, {'ok': False, 'error': f'NVIDIA retornou HTTP {code} no teste de inferência.'}
         for url in filter(None, (auth_url, models_url)):
             # OpenRouter's catalog is public. Validate the key at its account endpoint.
-            headers = {} if auth_url and url == models_url else {'Authorization': f'Bearer {key}'}
+            headers = {} if auth_url and url == models_url else _headers(provider, key)
             response = requests.get(url, headers=headers, allow_redirects=False, timeout=(3, 7))
             status = response.status_code
             if status in (401, 403):

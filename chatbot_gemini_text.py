@@ -944,7 +944,10 @@ class GeminiTextChat:
                 self._history_for_retry(elo_memory, max_turns=14),
                 model_name=self.text_model,
             )
-        model_idx = model_chain.index(current_model) if current_model in model_chain else 0
+        # A conversa pode estar em um fallback de um turno anterior. Preserve
+        # a sessão atual e mantenha todos os outros modelos elegíveis para retry.
+        model_chain = [current_model, *(model for model in model_chain if model != current_model)]
+        model_idx = 0
         used_model_fallback = False
         rebuilt_transient = False
         tried_no_thinking: set[str] = set()
@@ -1010,6 +1013,7 @@ class GeminiTextChat:
                         model_idx = 0
                         used_model_fallback = False
                         self._switch_api_key(current_key)
+                        model_chain = _build_text_model_chain(primary_model)
                         try:
                             import ws_server
                             ws_server.send_event(ws_server._build_failover_event(nxt, code))
@@ -1032,10 +1036,7 @@ class GeminiTextChat:
                     raise
                 if model_idx + 1 < len(model_chain):
                     prev_model = self.text_model
-                    if (
-                        code in ('service_unavailable', 'connection_error')
-                        or any(tok in low_exc for tok in ('503', '504', '502', 'unavailable', 'deadline_exceeded', 'high demand', 'overloaded', 'timed out', 'timeout'))
-                    ):
+                    if code in ('service_unavailable', 'connection_error'):
                         _mark_model_overloaded(prev_model)
                     model_idx += 1
                     self.text_model = model_chain[model_idx]
@@ -1049,10 +1050,11 @@ class GeminiTextChat:
                         model_name=self.text_model,
                     )
                     continue
-                if rebuilt_transient:
+                if rebuilt_transient or code not in ('service_unavailable', 'connection_error'):
                     raise
                 # Em caso de erro temporário no último modelo, recria a conversa uma vez mantendo ferramentas e histórico
                 rebuilt_transient = True
+                time.sleep(1)
                 self.tools = [elo_memory.bind_persona(tool, self.persona)
                               for tool in elo_tools.get_all_tools()]
                 self.system_prompt = load_system_prompt(self.persona)

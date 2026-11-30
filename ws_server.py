@@ -1100,6 +1100,7 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
     current_key = api_key
     is_reconnect = False
     rapid_reconnects = 0
+    unavailable_retries = 0
 
     while True:
         session_started_at = time.monotonic()
@@ -1182,7 +1183,17 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
                     use_pt_br_hints=False,
                 )
                 continue
-            code, _, _ = elo_config.classify_provider_error(exc, context='live')
+            if code == 'service_unavailable' and unavailable_retries < 2:
+                if _is_ws_closed(ws):
+                    break
+                unavailable_retries += 1
+                await ws.send(json.dumps({
+                    "type": "live_reconnecting", "model": model, "attempt": unavailable_retries,
+                }))
+                await asyncio.sleep(2 ** (unavailable_retries - 1))
+                if _is_ws_closed(ws):
+                    break
+                continue
             if code in ('rate_limit', 'invalid_api_key'):
                 nxt = elo_config.failover_to_next_api_key(current_key, reason_code=code)
                 if nxt and nxt.get('key') and nxt['key'] not in seen_keys:
@@ -2629,7 +2640,30 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
 
         if _live_clients_count <= 0:
             set_state("thinking")
-        reply = _get_gemini_chat(persona).ask(text, attachment=attachment)
+        from secret_store import read_secrets
+        from elo_reasoning import chat_reply
+        from tool_policy import check_tool
+        try:
+            reasoning = read_secrets().get('reasoning', {})
+        except RuntimeError:
+            reasoning = {}
+        provider = reasoning.get('chat_provider', 'gemini')
+        if provider == 'gemini':
+            reply = _get_gemini_chat(persona).ask(text, attachment=attachment)
+        else:
+            try:
+                denied = check_tool('consult_external_reasoning')
+                if denied:
+                    raise ValueError(denied)
+                if attachment:
+                    raise ValueError('Selecione Gemini para conversar com anexos.')
+                reply = chat_reply(provider, reasoning.get(provider, {}), text, persona)
+            except Exception as exc:
+                if _live_clients_count <= 0:
+                    set_state("idle")
+                message = str(exc) if type(exc) is ValueError else 'Falha na conexão com o provedor de texto.'
+                _json_response(handler, 400, {'code': 'external_chat_error', 'error': message})
+                return
         try:
             import elo_tools, elo_memory
             mute_intent = elo_tools.detect_self_mute_intent(text)
@@ -4233,6 +4267,17 @@ def _handle_api_config_geocode(handler: http.server.BaseHTTPRequestHandler) -> N
             _json_response(handler, 400, {"ok": False, "error": "Informe a cidade para geocodificação."})
             return
         import weather_agent
+        if body.get("choices") is True:
+            if not 2 <= len(city) <= 100:
+                _json_response(handler, 400, {"ok": False, "error": "Informe de 2 a 100 caracteres."})
+                return
+            try:
+                choices = weather_agent.city_choices(city)
+            except (OSError, ValueError):
+                _json_response(handler, 503, {"ok": False, "error": "Busca indisponível. Tente novamente ou informe as coordenadas."})
+                return
+            _json_response(handler, 200, {"ok": True, "choices": choices})
+            return
         geo = weather_agent.geocode_location(city, state)
         if geo:
             lat, lon, res_city, res_state, res_country = geo

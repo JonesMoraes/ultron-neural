@@ -77,6 +77,34 @@ function element(tag, className, text) {
   return node;
 }
 
+// Reuse the same bank controls and event handlers for every external provider.
+const additionalProviders = [
+  ["anthropic", "Anthropic", "https://platform.claude.com/settings/keys"],
+  ["deepseek", "DeepSeek", "https://platform.deepseek.com/api_keys"],
+  ["huggingface", "Hugging Face", "https://huggingface.co/settings/tokens"],
+  ["nvidia", "NVIDIA", "https://build.nvidia.com/"],
+  ["vercel", "Vercel AI Gateway", "https://vercel.com/dash/ai-gateway"],
+];
+const template = document.querySelector('[data-provider-keys="groq"]');
+const priority = document.getElementById("setting-reasoning-priority");
+const chat = document.getElementById("setting-chat-provider");
+if (template && priority && chat) {
+  let previous = template;
+  for (const [id, name, url] of additionalProviders) {
+    // The template and replacements are bundled application constants.
+    const markup = template.outerHTML
+      .replace("https://console.groq.com/keys", url)
+      .replaceAll("groq", id)
+      .replace("Gerar chave grátis no GroqCloud", "Gerenciar chaves")
+      .replaceAll("GroqCloud", name)
+      .replaceAll("Groq", name);
+    previous.insertAdjacentHTML("afterend", markup);
+    previous = previous.nextElementSibling;
+    priority.add(new Option(name, id));
+  }
+  for (const option of priority.options) chat.add(new Option(option.text, option.value));
+}
+
 for (const section of document.querySelectorAll("[data-provider-keys]")) {
   const provider = section.dataset.providerKeys;
   const field = name => document.getElementById("setting-" + provider + "-" + name);

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import json
 import os
 import math
+import re
 from pathlib import Path
 import threading
 import uuid
@@ -565,9 +566,10 @@ def classify_provider_error(exc: Exception, context: str = 'chat') -> tuple[str,
             'connection',
             'Falha de rede ao alcançar os servidores externos do Google Gemini (o sistema local do ULTRON está operacional). Verifique sua internet e tente novamente.',
         )
-    if any(token in raw for token in (
-        '503', '502', '500 internal', 'internal server error', 'service unavailable',
-        'bad gateway', 'unavailable', 'overloaded', 'high demand',
+    provider_status = str(getattr(exc, 'status', '')).upper()
+    if provider_status == 'UNAVAILABLE' or re.search(r'\b(?:502|503|504)\b', raw) or any(token in raw for token in (
+        '500 internal', 'internal server error', 'service unavailable',
+        'bad gateway', 'overloaded', 'high demand',
     )):
         return (
             'service_unavailable',

@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -110,6 +110,21 @@ class TestFallbackAndLiveResilience(unittest.TestCase):
                         asyncio.run(ws_server._live_handler_scoped(fake_ws))
 
                 self.assertEqual(tried_live_models, ["gemini-3.8-live"])
+
+    def test_live_retries_503_twice_before_reporting_it(self):
+        ws = SimpleNamespace(path="/", send=AsyncMock())
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.dict(os.environ, {"ELO_DATA_DIR": tmp, "ELO_GOOGLE_API_KEY": "test-key"}), \
+             patch("google.genai.Client"), \
+             patch("chatbot_gemini_text.load_env_file"), \
+             patch("chatbot_gemini_text.load_system_prompt", return_value="Neutral"), \
+             patch.object(ws_server, "_get_cached_persona_tools", return_value=[]), \
+             patch.object(ws_server, "_run_live_session_once", side_effect=RuntimeError("503 UNAVAILABLE")) as run, \
+             patch("asyncio.sleep", new_callable=AsyncMock) as delay:
+            with self.assertRaisesRegex(RuntimeError, "503"):
+                asyncio.run(ws_server._live_handler_scoped(ws))
+        self.assertEqual(run.await_count, 3)
+        self.assertEqual([c.args[0] for c in delay.await_args_list], [1, 2])
 
     def test_live_handler_reconnects_silently_when_upstream_gemini_drops(self):
         with tempfile.TemporaryDirectory(prefix="elo-live-reconn-") as tmp:

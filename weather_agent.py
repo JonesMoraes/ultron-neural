@@ -359,6 +359,41 @@ def _fetch_nominatim_results(query: str) -> list[dict]:
         return converted
 
 
+def city_choices(query: str) -> list[dict]:
+    """Opções de cidade para confirmação explícita no painel de localização."""
+    city, region = _split_location_and_state(query, "")
+    def options(rows):
+        found = {}
+        for row in rows:
+            name = str(row.get("name") or "").strip()
+            state = str(row.get("admin1") or "").strip()
+            country = str(row.get("country_code") or "").upper()
+            if not name or not re.fullmatch(r"[A-Z]{2}", country):
+                continue
+            if region and not (_canonical_state(region) == _canonical_state(state)
+                               or _normalized(region) in (_normalized(country), _normalized(row.get("country") or ""))):
+                continue
+            try:
+                lat, lon = float(row["latitude"]), float(row["longitude"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                continue
+            if country == "BR":
+                state = next((uf.upper() for uf, full in _BR_UF_NAMES.items()
+                              if full == _normalized(state)), state)
+            found[(lat, lon)] = dict(city=name, state=state, country=country, latitude=lat, longitude=lon)
+            if len(found) >= 8:
+                break
+        return list(found.values())
+
+    try:
+        matches = options(_fetch_open_meteo_results(city))
+    except (OSError, ValueError):
+        matches = []
+    return matches or options(_fetch_nominatim_results(query))
+
+
 def geocode_location(city: str, state: str = "") -> tuple[float, float, str, str, str] | None:
     """Geocode any city name into (lat, lon, city, state, country) with normalized cache and fallback."""
     clean_city, clean_state = _split_location_and_state(city, state)
