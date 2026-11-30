@@ -16,7 +16,7 @@ echo   Repositorio: https://github.com/JonesMoraes/ultron-neural
 echo ========================================================================
 echo.
 echo   Requisitos do Sistema:
-echo   - Python 3.11 ou 3.12 (64-bit)
+echo   - Python 3.12 ou superior (64-bit)
 echo   - Node.js (para compilar a interface grafica)
 echo   - Google Chrome, Microsoft Edge ou Brave
 echo   - Chave de API Google Gemini (gratuita em https://aistudio.google.com)

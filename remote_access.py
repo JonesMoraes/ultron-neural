@@ -1,5 +1,6 @@
 """Own the protected Cloudflare tunnel and its loopback-only gateway."""
 import atexit
+import json
 import os
 from pathlib import Path
 from queue import Empty, Queue
@@ -30,6 +31,18 @@ def find_cloudflared():
     return None
 
 
+def find_tailscale():
+    executable = shutil.which("tailscale")
+    if executable:
+        return executable
+    for variable in ("ProgramFiles", "ProgramFiles(x86)"):
+        if os.environ.get(variable):
+            candidate = Path(os.environ[variable]) / "Tailscale/tailscale.exe"
+            if candidate.is_file():
+                return str(candidate)
+    return None
+
+
 class RemoteAccess:
     def __init__(self):
         self.lock = threading.Lock()
@@ -45,22 +58,30 @@ class RemoteAccess:
                 self._stop()
                 return self.status.copy()
             if action == "status":
-                if self.status["state"] == "ready" and (
-                    self.tunnel.poll() is not None or self.gateway.poll() is not None
-                ):
-                    self._stop()
-                    self.status = {"ok": True, "state": "error", "error": "O túnel foi encerrado."}
+                if self.status["state"] == "ready":
+                    tunnel_ok = self.tunnel is None or self.tunnel.poll() is None
+                    gateway_ok = self.gateway is not None and self.gateway.poll() is None
+                    if not tunnel_ok or not gateway_ok:
+                        self._stop()
+                        self.status = {"ok": True, "state": "error", "error": "O túnel foi encerrado."}
                 return self.status.copy()
             if action != "start":
                 return {"ok": False, "error": "Ação de acesso remoto inválida."}
+            provider = body.get("provider", "cloudflare")
+            if provider not in ("funnel", "cloudflare"):
+                return {"ok": False, "error": "Provedor de acesso remoto inválido."}
             email = body.get("email")
-            if not isinstance(email, str) or len(email) > 254 or not EMAIL.fullmatch(email.strip()):
-                return {"ok": False, "error": "Informe um único endereço de e-mail válido."}
+            if provider == "cloudflare":
+                if not isinstance(email, str) or len(email) > 254 or not EMAIL.fullmatch(email.strip()):
+                    return {"ok": False, "error": "Informe um único endereço de e-mail válido."}
+                email = email.strip()
+            else:
+                email = None
             if self.status["state"] in ("starting", "ready"):
                 return {"ok": False, "error": "Revogue o acesso atual antes de gerar outro convite."}
             self.revision += 1
             self.status = {"ok": True, "state": "starting"}
-            threading.Thread(target=self._run, args=(self.revision, email.strip(), ports), daemon=True).start()
+            threading.Thread(target=self._run, args=(self.revision, provider, email, ports), daemon=True).start()
             return self.status.copy()
 
     def _stop(self):
@@ -75,6 +96,7 @@ class RemoteAccess:
                 except OSError:
                     pass
         self.tunnel = self.gateway = None
+        self._stop_funnel()
         self.status = {"ok": True, "state": "idle"}
 
     def close(self):
@@ -91,20 +113,63 @@ class RemoteAccess:
                 if self.tunnel and self.tunnel.poll() is not None:
                     raise ValueError("O túnel foi encerrado antes de ficar disponível.")
             try:
-                with urlopen(origin + "/", timeout=4):
-                    return
-            except HTTPError:
+                with urlopen(origin + "/", timeout=4) as response:
+                    if response.status < 500:
+                        return
+            except HTTPError as error:
                 # 401/403 is expected here: it proves the protected edge is online.
-                return
+                if error.code < 500:
+                    return
             except (URLError, TimeoutError, OSError):
                 time.sleep(.75)
         raise ValueError("O endereço do túnel ainda não está disponível. Tente novamente.")
 
-    def _run(self, revision, email, ports):
+    def _start_funnel(self, revision):
+        executable = find_tailscale()
+        if not executable:
+            raise ValueError("Instale o Tailscale para usar o acesso remoto gratuito (https://tailscale.com/download).")
         try:
-            executable = find_cloudflared()
-            if not executable:
-                raise ValueError("Instale o cloudflared para gerar o QR Code.")
+            result = subprocess.run(
+                [executable, "funnel", "--bg", "13028"],
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=30, creationflags=FLAGS,
+            )
+        except subprocess.TimeoutExpired as error:
+            raise ValueError("O Tailscale não respondeu. Tente novamente.") from error
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "").strip()
+            raise ValueError("Não foi possível ativar o Tailscale Funnel. " + detail[:240])
+        status = subprocess.run(
+            [executable, "status", "--json"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=20, creationflags=FLAGS,
+        )
+        if status.returncode != 0 or not status.stdout.strip():
+            raise ValueError("Não foi possível obter o endereço do Tailscale.")
+        try:
+            data = json.loads(status.stdout)
+        except (ValueError, json.JSONDecodeError):
+            raise ValueError("Resposta inválida do Tailscale.")
+        dns_name = str((data.get("Self") or {}).get("DNSName") or "").strip().rstrip(".")
+        if not dns_name:
+            raise ValueError("Ative o MagicDNS e os certificados HTTPS no Tailscale.")
+        origin = "https://" + dns_name
+        return origin
+
+    def _stop_funnel(self):
+        executable = find_tailscale()
+        if not executable:
+            return
+        try:
+            subprocess.run([executable, "funnel", "--https=443", "off"], capture_output=True,
+                           timeout=15, creationflags=FLAGS)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    def _run(self, revision, provider, email, ports):
+        tunnel = None
+        origin = None
+        try:
             root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
             app = Path(sys.executable).parent if getattr(sys, "frozen", False) else root
             bundled_node = app / "mcp-bundle/node/node.exe"
@@ -112,33 +177,41 @@ class RemoteAccess:
             entry = root / "tools/remote-access/ultron-remote.mjs"
             if not node or not entry.is_file():
                 raise ValueError("O Node.js ou o serviço de acesso remoto está ausente.")
-            with self.lock:
-                if revision != self.revision:
-                    return
-                tunnel = self.tunnel = subprocess.Popen(
-                    [executable, "tunnel", "--url", "http://127.0.0.1:13028", "--allowed-mail", email],
-                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                    errors="replace", creationflags=FLAGS,
-                )
 
-            links = Queue(maxsize=1)
+            if provider == "cloudflare":
+                executable = find_cloudflared()
+                if not executable:
+                    raise ValueError("Instale o cloudflared para gerar o QR Code.")
+                with self.lock:
+                    if revision != self.revision:
+                        return
+                    tunnel = self.tunnel = subprocess.Popen(
+                        [executable, "tunnel", "--url", "http://127.0.0.1:13028", "--allowed-mail", email],
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                        errors="replace", creationflags=FLAGS,
+                    )
 
-            def read_output():
-                with tunnel.stdout:
-                    for line in tunnel.stdout:
-                        match = QUICK_URL.search(line)
-                        if match and links.empty():
-                            links.put_nowait(match.group())
+                links = Queue(maxsize=1)
 
-            threading.Thread(target=read_output, daemon=True).start()
-            try:
-                origin = links.get(timeout=30)
-            except Empty:
-                raise ValueError("A Cloudflare não retornou um endereço para o túnel protegido.") from None
+                def read_output():
+                    with tunnel.stdout:
+                        for line in tunnel.stdout:
+                            match = QUICK_URL.search(line)
+                            if match and links.empty():
+                                links.put_nowait(match.group())
+
+                threading.Thread(target=read_output, daemon=True).start()
+                try:
+                    origin = links.get(timeout=30)
+                except Empty:
+                    raise ValueError("A Cloudflare não retornou um endereço para o túnel protegido.") from None
+            else:
+                origin = self._start_funnel(revision)
 
             http, events, live = ports
             env = {**os.environ, "ULTRON_REMOTE_ORIGIN": origin, "ULTRON_REMOTE_HTTP_PORT": str(http),
-                   "ULTRON_REMOTE_EVENTS_PORT": str(events), "ULTRON_REMOTE_LIVE_PORT": str(live)}
+                   "ULTRON_REMOTE_EVENTS_PORT": str(events), "ULTRON_REMOTE_LIVE_PORT": str(live),
+                   "ULTRON_REMOTE_SESSION_DAYS": "30"}
             if not getattr(sys, "frozen", False):
                 executable = Path(sys.executable)
                 env["ULTRON_REMOTE_PYTHON"] = str(executable.with_name("python.exe") if executable.name.lower() == "pythonw.exe" else executable)
@@ -159,13 +232,15 @@ class RemoteAccess:
             self._wait_until_public(origin, revision)
             with self.lock:
                 if revision == self.revision:
-                    if tunnel.poll() is not None or gateway.poll() is not None:
+                    if (tunnel is not None and tunnel.poll() is not None) or gateway.poll() is not None:
                         raise ValueError("O túnel ou o serviço local não iniciou.")
-                    self.status = {"ok": True, "state": "ready", "origin": origin}
-        except (ValueError, OSError) as error:
+                    self.status = {"ok": True, "state": "ready", "origin": origin, "provider": provider}
+        except (ValueError, OSError, subprocess.TimeoutExpired) as error:
             with self.lock:
                 if revision == self.revision:
                     self._stop()
+                    if provider == "funnel":
+                        self._stop_funnel()
                     message = str(error) if isinstance(error, ValueError) else "Não foi possível iniciar o acesso remoto."
                     self.status = {"ok": True, "state": "error", "error": message}
 

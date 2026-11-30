@@ -1,4 +1,12 @@
-export const isRemoteProject = location.protocol === "https:" && location.hostname.endsWith(".trycloudflare.com") && !location.port;
+function hasRemoteCookie() {
+  try {
+    return document.cookie.split(";").some(value => value.trim() === "ultron_remote=1");
+  } catch {
+    return false;
+  }
+}
+export const isRemoteProject = location.protocol === "https:" && !location.port &&
+  (hasRemoteCookie() || location.hostname.endsWith(".ts.net") || location.hostname.endsWith(".trycloudflare.com"));
 
 export function ultronSocketAddress(kind, queryParameter, fallback) {
   if (isRemoteProject) return "wss://" + location.host + "/remote/ws/" + kind;
@@ -88,6 +96,7 @@ if (isRemoteProject) {
   const status = field("host-status");
   const pair = field("pair");
   const revoke = field("revoke");
+  const provider = field("provider");
   const email = field("email");
   const screen = field("screen-allow");
   const inviteUrl = field("invite-url");
@@ -123,14 +132,16 @@ if (isRemoteProject) {
 
   function render(state) {
     const running = ["ready", "starting"].includes(state.state);
+    const isFunnel = provider.value === "funnel";
     pair.disabled = busy || running;
     revoke.disabled = busy || !running;
-    email.disabled = busy || running;
+    provider.disabled = busy || running;
+    email.disabled = busy || running || isFunnel;
     screen.disabled = busy || running;
     if (!running) clearInvite();
     status.textContent = state.error || (state.state === "starting" ? "Iniciando o túnel protegido…" :
       state.state === "ready" ? "Túnel ativo. Use Revogar acesso para encerrá-lo." :
-      "Informe o e-mail autorizado e gere o QR Code.");
+      isFunnel ? "Selecione o transporte e gere o QR Code." : "Informe o e-mail autorizado e gere o QR Code.");
   }
 
   async function refresh() {
@@ -171,11 +182,14 @@ if (isRemoteProject) {
   }
 
   pair.addEventListener("click", async () => {
-    if (busy || !email.reportValidity()) return;
+    const isFunnel = provider.value === "funnel";
+    if (busy || (!isFunnel && !email.reportValidity())) return;
     busy = true;
     render({ state: "starting" });
     try {
-      let state = await tunnel("start", { email: email.value.trim() });
+      let state = await tunnel("start", isFunnel
+        ? { provider: "funnel" }
+        : { provider: "cloudflare", email: email.value.trim() });
       for (let i = 0; i < 60 && state.state === "starting"; i++) {
         await pause();
         state = await tunnel("status");

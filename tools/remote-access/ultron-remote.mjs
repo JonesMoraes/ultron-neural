@@ -11,10 +11,14 @@ const folder = dirname(fileURLToPath(import.meta.url));
 const loopback = "127.0.0.1";
 const managementPort = 13027;
 const tunnelPort = 13028;
-const ttl = 8 * 60 * 60 * 1000;
+const sessionDays = Math.min(365, Math.max(1, Number(process.env.ULTRON_REMOTE_SESSION_DAYS || 30)));
+const ttl = sessionDays * 24 * 60 * 60 * 1000;
 const inviteTtl = 10 * 60 * 1000;
 const cookieName = "__Host-ultron-remote";
+const markerCookie = "ultron_remote";
 const nativePorts = { events: 18765, live: 18766 };
+const pairWindow = 10 * 60 * 1000;
+const pairLimit = 5;
 const routes = new Map();
 function allow(methods, paths) {
   for (const path of paths.split(" ")) routes.set("/api/" + path, new Set(methods.split(" ")));
@@ -46,6 +50,7 @@ const pairingJs = [
 function headers(origin) {
   return {
     "Cache-Control": "no-store",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
@@ -90,7 +95,14 @@ function readRoute(req) {
 function isPublicAsset(path) {
   return path === "/" || path === "/index.html" ||
     /^\/(assets|sounds|ultron-icons|jinx-icons)\/[A-Za-z0-9_.\/-]+$/.test(path) ||
-    /^\/[A-Za-z0-9_.-]+\.(?:png|jpg|jpeg|webp|ico|mp3|mp4)$/.test(path);
+    /^\/[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|gif|svg|ico|mp3|mp4|webm|woff2?|ttf|otf|css|js|mjs|json|webmanifest|txt|map)$/.test(path);
+}
+
+function cacheControl(path) {
+  if (path.startsWith("/api/") || path.startsWith("/remote/") || path === "/" || path === "/index.html") return "no-store";
+  if (/^\/assets\/.+-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?)$/.test(path)) return "public, max-age=31536000, immutable";
+  if (/\.(?:png|jpe?g|webp|gif|svg|ico|mp3|mp4|webm|woff2?|ttf|otf)$/.test(path)) return "public, max-age=604800";
+  return "public, max-age=3600";
 }
 
 export function createGateway({ origin, capture, now = Date.now, appPort = 13000, socketPorts = nativePorts }) {
@@ -106,6 +118,27 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
   let lastFrameAt = 0;
   const activeSockets = new Set();
   const activeResponses = new Set();
+  const pairAttempts = new Map();
+
+  function clientIp(req) {
+    const forwarded = req.headers["cf-connecting-ip"] ||
+      (typeof req.headers["x-forwarded-for"] === "string" ? req.headers["x-forwarded-for"].split(",")[0] : "");
+    return String(forwarded || req.socket.remoteAddress || "").trim();
+  }
+  function pairAllowed(req) {
+    const key = clientIp(req);
+    const t = now();
+    let entry = pairAttempts.get(key);
+    if (!entry || entry.reset <= t) {
+      entry = { count: 0, reset: t + pairWindow };
+      pairAttempts.set(key, entry);
+    }
+    entry.count += 1;
+    if (pairAttempts.size > 500) {
+      for (const [k, v] of pairAttempts) if (v.reset <= t) pairAttempts.delete(k);
+    }
+    return entry.count <= pairLimit;
+  }
 
   function revoke() {
     invite = undefined;
@@ -117,8 +150,11 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
     for (const response of activeResponses) response.destroy();
   }
 
+  function isLoopbackAddress(value) {
+    return value === loopback || value === "::1" || value === "::ffff:127.0.0.1";
+  }
   function trustedOrigin(req) {
-    return req.socket.remoteAddress === loopback && req.headers.host === expectedHost;
+    return isLoopbackAddress(req.socket.remoteAddress) && req.headers.host === expectedHost;
   }
 
   function authenticated(req) {
@@ -133,6 +169,8 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
       origin,
       screenEnabled,
       sessionActive: !!session && session.until > now(),
+      sessionUntil: session?.until,
+      sessionDays,
       inviteActive: !!invite && invite.until > now(),
     };
   }
@@ -205,9 +243,11 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
       headers: outgoing, timeout: 90_000,
     }, reply => {
       const forwarded = { ...remoteHeaders };
-      for (const name of ["content-type", "content-length", "content-range", "accept-ranges", "content-encoding"]) {
+      for (const name of ["content-type", "content-length", "content-range", "accept-ranges", "content-encoding", "etag", "last-modified", "content-disposition"]) {
         if (reply.headers[name] !== undefined) forwarded[name] = reply.headers[name];
       }
+      if (reply.headers.location) forwarded.location = String(reply.headers.location).replace(appOrigin, origin);
+      forwarded["Cache-Control"] = cacheControl(route.pathname);
       res.writeHead(reply.statusCode || 502, forwarded);
       reply.on("error", () => res.destroy());
       reply.pipe(res);
@@ -247,14 +287,20 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
         return;
       }
       if (pathname === "/remote/pair" && req.method === "POST") {
+        if (!pairAllowed(req)) {
+          respond(res, 429, { error: "Muitas tentativas. Aguarde 10 minutos." }, remoteHeaders); return;
+        }
         const data = JSON.parse(await requestBody(req, 2048));
         if (!invite || invite.until <= now() || !safeEqual(data.token, invite.token)) {
           respond(res, 403, { error: "Convite inválido." }, remoteHeaders); return;
         }
         invite = undefined;
         session = { token: randomBytes(32).toString("base64url"), until: now() + ttl };
-        respond(res, 200, { linked: true }, { ...remoteHeaders,
-          "Set-Cookie": cookieName + "=" + session.token + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" + ttl / 1000,
+        respond(res, 200, { linked: true, sessionDays }, { ...remoteHeaders,
+          "Set-Cookie": [
+            cookieName + "=" + session.token + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" + Math.floor(ttl / 1000),
+            markerCookie + "=1; Path=/; Secure; SameSite=Strict; Max-Age=" + Math.floor(ttl / 1000),
+          ],
         });
         return;
       }
@@ -265,12 +311,15 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
         return;
       }
       if (pathname === "/remote/status" && req.method === "GET") {
-        respond(res, 200, { screenEnabled }, remoteHeaders);
+        respond(res, 200, { screenEnabled, sessionUntil: session?.until, sessionDays }, remoteHeaders);
         return;
       }
       if (pathname === "/remote/logout" && req.method === "POST") {
         revoke();
-        respond(res, 204, "", { ...remoteHeaders, "Set-Cookie": cookieName + "=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0" });
+        respond(res, 204, "", { ...remoteHeaders, "Set-Cookie": [
+          cookieName + "=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0",
+          markerCookie + "=; Path=/; Secure; SameSite=Strict; Max-Age=0",
+        ] });
         return;
       }
       if (pathname === "/remote/screen.jpg" && req.method === "GET") {
@@ -351,9 +400,24 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
   return { server, controlServer };
 }
 
+function allowedOrigin(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.port || url.username || url.password ||
+        url.pathname !== "/" || url.search || url.hash) return false;
+    const host = url.hostname.toLowerCase();
+    if (host.endsWith(".ts.net") || host.endsWith(".trycloudflare.com")) return true;
+    const extra = String(process.env.ULTRON_REMOTE_ALLOWED_HOSTS || "")
+      .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+    return extra.includes(host);
+  } catch {
+    return false;
+  }
+}
+
 async function start() {
   const origin = process.env.ULTRON_REMOTE_ORIGIN;
-  if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(origin || "")) {
+  if (!allowedOrigin(origin)) {
     throw Error("Endereço do túnel protegido indisponível.");
   }
   const python = process.env.ULTRON_REMOTE_PYTHON || join(process.env.LOCALAPPDATA, "Programs", "Python", "Python312", "python.exe");

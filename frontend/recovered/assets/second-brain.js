@@ -2,8 +2,8 @@ import { hasServiceDraft } from "./integration-management.js";
 
 const form = document.getElementById("second-brain-form");
 const field = id => document.getElementById("second-brain-" + id);
-const [repo, token, auto, connect, sync, disconnect, status, link] =
-  ["repo", "token", "auto", "connect", "sync", "disconnect", "status", "link"].map(field);
+const [repo, token, auto, connect, sync, disconnect, status, link, pull, deviceAuth, clientId] =
+  ["repo", "token", "auto", "connect", "sync", "disconnect", "status", "link", "pull", "device-auth", "client-id"].map(field);
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 const formatDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -133,6 +133,43 @@ async function verifyPrivate(name, apiToken, id) {
 function markdownText(value) {
   return value.replace(/\s+/g, " ").replace(/[\\`*_{}\[\]<>()#+.!|]/g, "\\$&");
 }
+function parseMemories(text) {
+  const items = [];
+  const re = /^-\s*\*\*(.+?):\*\*\s*(.+)$/gm;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const label = m[1].replace(/\\(.)/g, "$1").trim();
+    const value = m[2].replace(/\\(.)/g, "$1").trim();
+    if (label && value) items.push({ label, value });
+  }
+  return items;
+}
+async function pullMemories(record) {
+  const config = await localJson("/api/config");
+  if (config.permissions?.internet === false) throw new Error("O acesso à internet do ULTRON está desativado em Sistema.");
+  const apiToken = await linkedToken(record);
+  await verifyPrivate(record.name, apiToken, record.id);
+  const personas = [["elo", "ultron"], ["jinx", "jinx"]];
+  let imported = 0, updated = 0, skipped = 0;
+  for (const [persona, agent] of personas) {
+    const filePath = "/contents/memorias/" + agent + ".md";
+    const old = await github(record.name, apiToken, filePath);
+    if (!old || old.type !== "file" || old.encoding !== "base64") continue;
+    const previous = fromBase64(old.content);
+    if (!previous.startsWith(managed)) continue;
+    const items = parseMemories(previous);
+    if (!items.length) continue;
+    const result = await localJson("/api/memory/import", { items, persona });
+    if (result.ok) {
+      imported += result.imported || 0;
+      updated += result.updated || 0;
+      skipped += result.skipped || 0;
+    }
+  }
+  record.lastPull = new Date().toISOString();
+  await saveLink(record);
+  return { imported, updated, skipped };
+}
 function memoryMarkdown(agent, approved) {
   if (!Array.isArray(approved)) throw new Error("O ULTRON não retornou a lista de memórias aprovadas.");
   const lines = [];
@@ -179,20 +216,37 @@ async function syncApproved(record) {
   let updated = 0;
   let skipped = 0;
   for (const [i, [, agent]] of personas.entries()) {
-    const memory = memoryMarkdown(agent, approvedByAgent[i].approved);
-    skipped += memory.skipped;
     const filePath = "/contents/memorias/" + agent + ".md";
     const old = await github(record.name, apiToken, filePath);
-    if (!old && !memory.count) continue;
-    if (old) {
-      if (old.type !== "file" || old.encoding !== "base64" || old.size > 95_000) {
-        throw new Error("O arquivo de " + agent.toUpperCase() + " não corresponde ao formato da sincronização.");
-      }
+    // Puxa memórias já existentes no repositório para mesclar (append, nunca sobrescreve)
+    let existingItems = [];
+    if (old && old.type === "file" && old.encoding === "base64" && old.size <= 95_000) {
       const previous = fromBase64(old.content);
-      if (!previous.startsWith(managed)) throw new Error("Já existe um arquivo manual de " + agent.toUpperCase() + ". Ele foi preservado.");
-      if (previous === memory.text) continue;
+      if (previous.startsWith(managed)) {
+        existingItems = parseMemories(previous);
+      } else {
+        throw new Error("Já existe um arquivo manual de " + agent.toUpperCase() + ". Ele foi preservado.");
+      }
     }
-    await github(record.name, apiToken, filePath, {
+    // Mescla existentes + novas (dedup por label, preservando as do repo)
+    const merged = [...existingItems];
+    const seen = new Set(existingItems.map(it => it.label.casefold()));
+    for (const item of approvedByAgent[i].approved || []) {
+      const label = typeof item?.label === "string" ? item.label.trim() : "";
+      const value = typeof item?.value === "string" ? item.value.trim() : "";
+      if (!label || !value || secretPattern.test(label + "\n" + value)) { skipped++; continue; }
+      if (seen.has(label.casefold())) continue;
+      seen.add(label.casefold());
+      merged.push({ label, value });
+    }
+    const memory = memoryMarkdown(agent, merged);
+    const filePath2 = "/contents/memorias/" + agent + ".md";
+    if (!old && !memory.count) continue;
+    if (old && old.content) {
+      const prevText = fromBase64(old.content);
+      if (prevText === memory.text) continue;
+    }
+    await github(record.name, apiToken, filePath2, {
       message: "Sincronizar memórias aprovadas de " + agent.toUpperCase(),
       content: toBase64(memory.text),
       ...(old && { sha: old.sha }),
@@ -205,12 +259,15 @@ async function syncApproved(record) {
 }
 
 function render() {
-  sync.disabled = busy || !binding;
+  sync.disabled = busy || (!binding && !nativeLinked);
+  pull.disabled = busy || (!binding && !nativeLinked);
   disconnect.disabled = busy || (!binding && !nativeLinked);
   connect.disabled = busy;
+  deviceAuth.disabled = busy;
   repo.disabled = busy;
   token.disabled = busy;
   auto.disabled = busy;
+  clientId.disabled = busy;
   link.href = "https://github.com/" + (binding?.name || defaultRepo);
 }
 function show(message, isError = false) {
@@ -288,7 +345,36 @@ auto.addEventListener("change", () => {
     if (enabled) window.setTimeout(() => void synchronize(true), 0);
   });
 });
-sync.addEventListener("click", () => void synchronize(false));
+sync.addEventListener("click", () => {
+  if (binding) { void synchronize(false); return; }
+  void run(async () => {
+    show("Sincronizando memórias aprovadas…");
+    const result = await localJson("/api/second-brain/sync", {});
+    show(result.ok ? "Sincronização concluída: " + (result.updated || 0) + " arquivo(s) atualizado(s)." : "Falha na sincronização.");
+  });
+});
+pull.addEventListener("click", () => {
+  if (binding) {
+    void run(async record => {
+      if (!record) return;
+      show("Puxando memórias do repositório…");
+      const { imported, updated, skipped } = await pullMemories(record);
+      const detail = imported + updated > 0 ? imported + " nova(s), " + updated + " atualizada(s)." : "Nenhuma memória nova encontrada no repositório.";
+      show("Memórias puxadas: " + detail + (skipped ? " " + skipped + " item(ns) ignorado(s)." : ""));
+    });
+    return;
+  }
+  void run(async () => {
+    show("Puxando memórias do repositório…");
+    const result = await localJson("/api/second-brain/pull", {});
+    if (result.ok) {
+      const detail = (result.imported + result.updated) > 0 ? result.imported + " nova(s), " + result.updated + " atualizada(s)." : "Nenhuma memória nova encontrada no repositório.";
+      show("Memórias puxadas: " + detail + (result.skipped ? " " + result.skipped + " item(ns) ignorado(s)." : ""));
+    } else {
+      show(result.error || "Não foi possível puxar as memórias.");
+    }
+  });
+});
 disconnect.addEventListener("click", () => void run(async () => {
   await saveMcp(null);
   await saveLink(null);
@@ -305,7 +391,7 @@ void run(async record => {
     const server = registeredServer(await localJson("/api/config"));
     nativeLinked = server?.enabled === true && server.args?.length === 3;
     if (nativeLinked) repo.value = server.args[1];
-    show(nativeLinked ? "MCP vinculado no Windows. Para sincronizar neste perfil, informe o token novamente." : "Vínculo pendente.");
+    show(nativeLinked ? "MCP vinculado no Windows. Use Puxar memórias ou Sincronizar agora (o token fica no cofre)." : "Vínculo pendente.");
     return;
   }
   nativeLinked = true;
@@ -315,3 +401,39 @@ void run(async record => {
   if (record.automatic) window.setTimeout(() => void synchronize(true), 0);
 });
 window.setInterval(() => void synchronize(true), 180_000);
+
+deviceAuth.addEventListener("click", () => void run(async () => {
+  const cid = clientId.value.trim();
+  if (!cid) { show("Cole o Client ID do GitHub OAuth primeiro.", true); clientId.focus(); return; }
+  const name = repo.value.trim();
+  if (!name) { show("Informe o repositório primeiro.", true); repo.focus(); return; }
+  show("Iniciando autenticação via navegador…");
+  let start;
+  try { start = await localJson("/api/second-brain/device-start", { client_id: cid }); }
+  catch (e) { show("Não foi possível iniciar a autenticação.", true); return; }
+  if (!start.ok) { show(start.error || "Falha ao iniciar autenticação.", true); return; }
+  const verification = start.verification_uri || "https://github.com/login/device";
+  show("Abra " + verification + " no navegador e digite o código: " + start.user_code);
+  try { window.open(verification, "_blank", "noopener"); } catch {}
+  const interval = Math.max(5, Number(start.interval) || 5);
+  let attempts = 0;
+  const maxAttempts = Math.ceil(300 / interval);
+  const poll = async () => {
+    if (busy) return;
+    attempts++;
+    try {
+      const res = await localJson("/api/second-brain/device-poll", { client_id: cid, device_code: start.device_code, repo: name });
+      if (res.ok && res.status === "authorized") {
+        show("Autenticado com sucesso! Token salvo no cofre. Clique em Vincular repositório.");
+        return;
+      }
+      if (res.status === "expired") { show("Código expirado. Clique em Autenticar novamente.", true); return; }
+      if (res.status === "denied") { show("Autenticação negada. Tente novamente.", true); return; }
+      if (attempts >= maxAttempts) { show("Tempo esgotado. Clique em Autenticar novamente.", true); return; }
+      window.setTimeout(poll, interval * 1000);
+    } catch {
+      window.setTimeout(poll, interval * 1000);
+    }
+  };
+  window.setTimeout(poll, interval * 1000);
+}));
