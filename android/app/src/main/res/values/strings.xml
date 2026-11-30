@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">ULTRON Neural</string>
+    <string name="pairing_title">Vincular ULTRON</string>
+    <string name="pairing_hint">Escaneie o QR Code gerado no Painel de Controle do computador.</string>
+    <string name="pairing_invalid">Link inválido. Gere outro no computador.</string>
+    <string name="pairing_expired">O convite expirou ou já foi usado. Gere outro no computador.</string>
+    <string name="pairing_success">Vinculado com sucesso.</string>
+    <string name="reconnect">Reconectando…</string>
+</resources>

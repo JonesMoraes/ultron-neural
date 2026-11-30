@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Ultron" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@color/ultron_bg</item>
+        <item name="android:navigationBarColor">@color/ultron_bg</item>
+        <item name="android:windowBackground">@color/ultron_bg</item>
+    </style>
+</resources>
