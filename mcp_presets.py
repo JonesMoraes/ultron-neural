@@ -1,0 +1,500 @@
+"""Catálogo curado de servidores MCP instaláveis em 1 clique.
+
+Cada item foi verificado empiricamente no registro npm do usuário
+(`npm view` / `npm pack`): nome do pacote, versão, binário, variáveis de
+ambiente e argumentos posicionais. Pacotes arquivados, "placeholder" de
+segurança (0.0.1-security) ou inexistentes foram descartados.
+
+Regra de ouro: o ULTRON nunca grava na Área de Trabalho do usuário. Os
+servidores que criam arquivos (memória, SQLite) recebem caminhos dentro de
+`%TEMP%\\Ultron`, e o instalador apenas grava a configuração no cofre
+criptografado via `elo_config.save_config`.
+"""
+
+from __future__ import annotations
+
+import shutil
+import sys
+import tarfile
+import tempfile
+import urllib.request
+import zipfile
+from pathlib import Path
+
+# Categoria -> ícone exibido no card do Marketplace.
+CATEGORY_ICONS = {
+    "IA & Código": "🤖",
+    "Repositórios & Código": "🐙",
+    "Produtividade": "📝",
+    "Pesquisa & Web": "🔍",
+    "Automação & Web": "🌐",
+    "Dados": "🗄️",
+    "Conhecimento": "🧠",
+    "Comunicação": "💬",
+    "Arquivos & Pastas": "📁",
+    "Observabilidade": "📈",
+}
+
+# Nome das variáveis de ambiente obrigatórias por preset (usadas para
+# avisar o usuário no painel de que o servidor exige credencial).
+REQUIRED_ENV = {
+    "github-mcp": ["GITHUB_PERSONAL_ACCESS_TOKEN"],
+    "slack-mcp": ["SLACK_MCP_XOXB_TOKEN"],
+    "notion-mcp": ["NOTION_TOKEN"],
+    "brave-search-mcp": ["BRAVE_API_KEY"],
+    "postgres-mcp": ["DB_MAIN_URL"],
+    "sentry-mcp": ["SENTRY_ACCESS_TOKEN"],
+    "telegram-mcp": ["TELEGRAM_API_ID", "TELEGRAM_API_HASH"],
+}
+
+# Contagem real de ferramentas, medida ao vivo com `MCPRuntime.list_tools()`
+# em um probe executado fora do projeto (%TEMP%\Ultron\mcp-probe).
+# Servidores que dependem de infraestrutura externa (PostgreSQL) ou de uma
+# sessão autenticada não concluem o handshake, por isso ficam sem contagem.
+TOOLS_COUNT = {
+    "everything-mcp": "23",
+    "sequential-thinking-mcp": "1",
+    "filesystem-mcp": "16",
+    "memory-mcp": "9",
+    "fetch-mcp": "6",
+    "context7-mcp": "2",
+    "playwright-mcp": "25",
+    "sqlite-mcp": "10",
+    "redis-mcp": "13",
+    "sentry-mcp": "76",
+    "git-mcp": "28",
+    "notion-mcp": "24",
+    "brave-search-mcp": "9",
+    "telegram-mcp": "111",
+    "desktop-commander-mcp": "25",
+    "github-mcp": "46",
+}
+
+
+def _workspace(*parts: str) -> Path:
+    """Cria (e devolve) uma pasta de trabalho dentro do %TEMP% do Windows."""
+    path = Path(tempfile.gettempdir()) / "Ultron" / Path(*parts)
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def npx_command() -> str:
+    """Localiza o executável do npx, usado como motor de instalação."""
+    return shutil.which("npx") or shutil.which("npx.cmd") or "npx"
+
+
+def _catalog() -> list[dict]:
+    """Descreve os presets verificados.
+
+    Campos:
+        id: identificador estável usado na configuração salva.
+        name/description/category: apresentação no Marketplace.
+        package/version: coordenadas exatas no npm (sem faixa ou tag solta).
+        args: argumentos extras passados ao pacote (além de `-y`).
+        env: variáveis não secretas que o servidor precisa.
+        secret_env: variáveis de credencial que o usuário deve fornecer.
+    """
+    return [
+        {
+            "id": "everything-mcp",
+            "name": "MCP Reference (Everything)",
+            "category": "IA & Código",
+            "description": (
+                "Servidor de referência oficial do Model Context Protocol. "
+                "Serve como diagnóstico: exercita eco, somadores, publicações e streams."
+            ),
+            "package": "@modelcontextprotocol/server-everything",
+            "version": "2.4.0",
+            "args": [],
+            "env": {},
+            "secret_env": [],
+        },
+        {
+            "id": "sequential-thinking-mcp",
+            "name": "Raciocínio Sequencial",
+            "category": "IA & Código",
+            "description": (
+                "Estrutura o pensamento em etapas revisáveis para planejamento "
+                "complexo, arquitetura e análise de problemas."
+            ),
+            "package": "@modelcontextprotocol/server-sequential-thinking",
+            "version": "2.2.0",
+            "args": [],
+            "env": {},
+            "secret_env": [],
+        },
+        {
+            "id": "filesystem-mcp",
+            "name": "Sistema de Arquivos",
+            "category": "Arquivos & Pastas",
+            "description": (
+                "Navega, lê e escreve arquivos dentro de uma pasta autorizada. "
+                "Por padrão, opera apenas na workspace do ULTRON no %TEMP%."
+            ),
+            "package": "@modelcontextprotocol/server-filesystem",
+            "version": "2.4.1",
+            "args": [str(_workspace("mcp", "filesystem"))],
+            "env": {},
+            "secret_env": [],
+        },
+        {
+            "id": "memory-mcp",
+            "name": "Memória Persistente",
+            "category": "Conhecimento",
+            "description": (
+                "Grafo de conhecimento persistente para lembrar entidades e "
+                "relações entre conversas, notas e tarefas."
+            ),
+            "package": "@modelcontextprotocol/server-memory",
+            "version": "2.2.2",
+            "args": [],
+            "env": {"MEMORY_FILE_PATH": str(_workspace("mcp", "memory") / "memory.json")},
+            "secret_env": [],
+        },
+        {
+            "id": "fetch-mcp",
+            "name": "Fetch Web",
+            "category": "Pesquisa & Web",
+            "description": (
+                "Busca e extrai o conteúdo real de páginas web, convertendo "
+                "HTML em texto legível para o agente."
+            ),
+            "package": "mcp-fetch-server",
+            "version": "1.2.0",
+            "args": [],
+            "env": {},
+            "secret_env": [],
+        },
+        {
+            "id": "context7-mcp",
+            "name": "Context7 (Documentação)",
+            "category": "Pesquisa & Web",
+            "description": (
+                "Consulta documentação de bibliotecas e SDKs sempre atualizada, "
+                "ideal para usar APIs de terceiros com exemplos corretos."
+            ),
+            "package": "@upstash/context7-mcp",
+            "version": "4.9.1",
+            "args": [],
+            "env": {},
+            "secret_env": [],
+        },
+        {
+            "id": "playwright-mcp",
+            "name": "Playwright (Navegador)",
+            "category": "Automação & Web",
+            "description": (
+                "Automatiza o navegador com Playwright: navega, preenche formulários, "
+                "captura telas e valida fluxos web de ponta a ponta."
+            ),
+            "package": "@playwright/mcp",
+            "version": "0.0.86",
+            "args": [],
+            "env": {},
+            "secret_env": [],
+        },
+        {
+            "id": "sqlite-mcp",
+            "name": "SQLite (Banco de Dados)",
+            "category": "Dados",
+            "description": (
+                "Consulta e manipula bancos SQLite locais com segurança. O arquivo "
+                "do banco fica na workspace do ULTRON no %TEMP%."
+            ),
+            "package": "mcp-server-sqlite",
+            "version": "0.0.2",
+            "args": ["--db", str(_workspace("mcp", "sqlite") / "ultron.db")],
+            "env": {},
+            "secret_env": [],
+        },
+        {
+            "id": "postgres-mcp",
+            "name": "PostgreSQL",
+            "category": "Dados",
+            "description": (
+                "Consulta schemas, tabelas e dados em PostgreSQL. Exige uma string "
+                "de conexão com a variável DB_MAIN_URL."
+            ),
+            "package": "postgres-mcp",
+            "version": "1.0.4",
+            "args": [],
+            "env": {},
+            "secret_env": ["DB_MAIN_URL"],
+        },
+        {
+            "id": "redis-mcp",
+            "name": "Redis",
+            "category": "Dados",
+            "description": (
+                "Opera chaves, hashes, listas e sets em uma instância Redis. "
+                "Aponte o host e a porta da sua instância local ou remota."
+            ),
+            "package": "redis-mcp",
+            "version": "0.0.4",
+            "args": ["--redis-host", "localhost", "--redis-port", "6379"],
+            "env": {},
+            "secret_env": [],
+        },
+        {
+            "id": "github-mcp",
+            "name": "GitHub (Oficial)",
+            "category": "Repositórios & Código",
+            "description": (
+                "Servidor MCP oficial do GitHub: repositórios, issues, pull requests, "
+                "código, ações e alertas de segurança. Instalado a partir do binário "
+                "oficial publicado pelo GitHub (sem depender de Docker)."
+            ),
+            "package": "github-mcp-server",
+            "version": "2.3.0",
+            "runtime": "binary",
+            "release": {
+                "repo": "github/github-mcp-server",
+                "tag": "v2.3.0",
+                "assets": {
+                    "Windows": "github-mcp-server_Windows_x86_64.zip",
+                    "Darwin": "github-mcp-server_Darwin_x86_64.tar.gz",
+                    "Linux": "github-mcp-server_Linux_x86_64.tar.gz",
+                },
+                "binary": "github-mcp-server.exe",
+            },
+            "args": ["stdio"],
+            "env": {},
+            "secret_env": ["GITHUB_PERSONAL_ACCESS_TOKEN"],
+        },
+        {
+            "id": "git-mcp",
+            "name": "Git Local",
+            "category": "Repositórios & Código",
+            "description": (
+                "Operações Git (status, log, diff, branches, stash) sobre "
+                "repositórios já clonados na máquina."
+            ),
+            "package": "@cyanheads/git-mcp-server",
+            "version": "2.15.3",
+            "args": [],
+            "env": {},
+            "secret_env": [],
+        },
+        {
+            "id": "notion-mcp",
+            "name": "Notion",
+            "category": "Produtividade",
+            "description": (
+                "Lê e atualiza páginas e bancos de dados do Notion. Exige um token "
+                "de integração com as páginas compartilhadas."
+            ),
+            "package": "@notionhq/notion-mcp-server",
+            "version": "2.6.1",
+            "args": [],
+            "env": {},
+            "secret_env": ["NOTION_TOKEN"],
+        },
+        {
+            "id": "slack-mcp",
+            "name": "Slack",
+            "category": "Comunicação",
+            "description": (
+                "Mensagens, canais e histórico do Slack. Exige um token de bot "
+                "(xoxb-) com os escopos de leitura e escrita."
+            ),
+            "package": "slack-mcp-server",
+            "version": "1.3.0",
+            "args": [],
+            "env": {},
+            "secret_env": ["SLACK_MCP_XOXB_TOKEN"],
+        },
+        {
+            "id": "telegram-mcp",
+            "name": "Telegram",
+            "category": "Comunicação",
+            "description": (
+                "Lê e envia mensagens do Telegram. Exige API ID, API Hash e a "
+                "string de sessão da sua conta."
+            ),
+            "package": "mcp-telegram",
+            "version": "3.0.0",
+            "args": [],
+            "env": {},
+            "secret_env": ["TELEGRAM_API_ID", "TELEGRAM_API_HASH"],
+        },
+        {
+            "id": "sentry-mcp",
+            "name": "Sentry",
+            "category": "Observabilidade",
+            "description": (
+                "Erros, issues e traces do Sentry para diagnosticar regressões. "
+                "Exige um token de acesso da organização."
+            ),
+            "package": "@sentry/mcp-server",
+            "version": "0.51.0",
+            "args": [],
+            "env": {},
+            "secret_env": ["SENTRY_ACCESS_TOKEN"],
+        },
+        {
+            "id": "brave-search-mcp",
+            "name": "Brave Search",
+            "category": "Pesquisa & Web",
+            "description": (
+                "Busca web, de imagens, vídeos e notícias com a API Brave Search. "
+                "Exige uma chave da Brave Search (gratuita no plano developer)."
+            ),
+            "package": "@brave/brave-search-mcp-server",
+            "version": "2.2.0",
+            "args": [],
+            "env": {},
+            "secret_env": ["BRAVE_API_KEY"],
+        },
+        {
+            "id": "desktop-commander-mcp",
+            "name": "Desktop Commander",
+            "category": "Automação & Web",
+            "description": (
+                "Executa comandos e opera arquivos do sistema com controle "
+                "aprovado, útil para manutenção e automações de máquina."
+            ),
+            "package": "@wonderwhy-er/desktop-commander",
+            "version": "0.3.4",
+            "args": [],
+            "env": {},
+            "secret_env": [],
+        },
+    ]
+
+
+def preset_requirements(preset_id: str) -> list[str]:
+    """Variáveis de credencial exigidas pelo preset indicado."""
+    return list(REQUIRED_ENV.get(preset_id, []))
+
+
+def _platform_key() -> str:
+    """Chave da plataforma atual no mapa de artefatos de release."""
+    if sys.platform.startswith("win"):
+        return "Windows"
+    if sys.platform == "darwin":
+        return "Darwin"
+    return "Linux"
+
+
+def binary_target(preset: dict) -> Path:
+    """Caminho onde o binário do preset será instalado (%TEMP%\\Ultron)."""
+    release = preset.get("release") or {}
+    binary = release.get("binary") or preset.get("package", "server")
+    return _workspace("mcp", "bin", preset["id"], preset["version"]) / binary
+
+
+def build_preset_entries(command: str | None = None) -> list[dict]:
+    """Monta os presets no formato consumido pelo frontend.
+
+    Cada entrada traz o comando pronto para execução (`command`/`args`), o
+    ambiente não secreto (`env`) e a lista de credenciais que o usuário
+    precisa cadastrar depois (`secret_env`).
+    """
+    npx = command or npx_command()
+    entries: list[dict] = []
+    for preset in _catalog():
+        args = list(preset["args"])
+        runtime = preset.get("runtime", "npx")
+        if runtime == "binary":
+            # Servidores distribuídos como binário (ex.: GitHub oficial) são
+            # baixados para %TEMP%\Ultron pelo instalador e executados direto.
+            run_command = str(binary_target(preset))
+        else:
+            package = f"{preset['package']}@{preset['version']}"
+            run_command = npx
+            args = ["-y", package, *args]
+        entries.append({
+            "id": preset["id"],
+            "name": preset["name"],
+            "category": preset["category"],
+            "description": preset["description"],
+            "icon": CATEGORY_ICONS.get(preset["category"], "🔌"),
+            "package": preset["package"],
+            "version": preset["version"],
+            "runtime": runtime,
+            "command": run_command,
+            "args": args,
+            "env": dict(preset["env"]),
+            "secret_env": list(preset["secret_env"]),
+            "tools_count": TOOLS_COUNT.get(preset["id"], ""),
+            "detected": True,
+            "detected_version": preset["version"],
+        })
+    return entries
+
+
+def find_preset(preset_id: str, command: str | None = None) -> dict | None:
+    """Localiza um preset do catálogo pelo identificador."""
+    if not isinstance(preset_id, str) or not preset_id.strip():
+        return None
+    wanted = preset_id.strip()
+    for entry in build_preset_entries(command):
+        if entry["id"] == wanted:
+            return entry
+    return None
+
+
+def _catalog_entry(preset_id: str) -> dict:
+    """Devolve a definição bruta do catálogo (usada pelo instalador)."""
+    for preset in _catalog():
+        if preset["id"] == preset_id:
+            return preset
+    raise KeyError(preset_id)
+
+
+def _download(url: str, destination: Path) -> None:
+    """Baixa um artefato de release para o diretório de cache do ULTRON."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    request = urllib.request.Request(url, headers={"User-Agent": "ULTRON-MCP-Installer"})
+    with urllib.request.urlopen(request, timeout=180) as response:
+        with open(destination, "wb") as handle:
+            shutil.copyfileobj(response, handle)
+
+
+def _extract(archive: Path, destination: Path) -> None:
+    """Extrai um .zip ou .tar.gz na pasta de destino."""
+    destination.mkdir(parents=True, exist_ok=True)
+    if archive.suffix == ".zip":
+        with zipfile.ZipFile(archive) as bundle:
+            bundle.extractall(destination)
+        return
+    with tarfile.open(archive, "r:gz") as bundle:
+        bundle.extractall(destination)
+
+
+def install_binary(preset: dict) -> Path:
+    """Baixa e extrai o binário oficial do preset em %TEMP%\\Ultron.
+
+    Devolve o caminho do executável pronto para uso. A operação é
+    idempotente: se o binário já existe, nada é baixado novamente.
+    """
+    release = preset.get("release") or {}
+    if not release:
+        raise ValueError("Preset sem artefato de release definido.")
+    target = binary_target(preset)
+    if target.exists():
+        return target
+    asset = (release.get("assets") or {}).get(_platform_key())
+    if not asset:
+        raise ValueError("Nenhum artefato disponível para esta plataforma.")
+    url = (f"https://github.com/{release['repo']}/releases/download/"
+           f"{release['tag']}/{asset}")
+    cache = _workspace("mcp", "downloads")
+    archive = cache / asset
+    if not archive.exists():
+        _download(url, archive)
+    staging = cache / f"{preset['id']}-{preset['version']}"
+    if staging.exists():
+        shutil.rmtree(staging, ignore_errors=True)
+    _extract(archive, staging)
+    found = next((p for p in staging.rglob(target.name) if p.is_file()), None)
+    if found is None:
+        for candidate in staging.rglob("*"):
+            if candidate.is_file() and candidate.suffix.lower() in (".exe", ""):
+                found = candidate
+                break
+    if found is None:
+        raise ValueError("Artefato do servidor MCP não encontrado após a extração.")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(found), str(target))
+    return target

@@ -1,0 +1,261 @@
+"""Testes do Marketplace MCP: catálogo curado, instalação e cofre de segredos.
+
+Regras cobertas:
+- o catálogo usa versões exatas do npm e argumentos específicos do pacote;
+- as credenciais ficam declaradas em `secret_env` e nunca em `env` (público);
+- a instalação persiste via `elo_config.save_config` e é idempotente;
+- reinstalar preserva as credenciais já cadastradas;
+- a resposta pública nunca devolve o valor real do segredo (mask do cofre);
+- nada é gravado fora de `%TEMP%\\Ultron`.
+"""
+import http.server
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import mcp_presets  # noqa: E402
+
+
+class McpMarketplaceCatalogTests(unittest.TestCase):
+    def test_catalog_uses_exact_versions_and_package_specific_arguments(self):
+        entries = {e["id"]: e for e in mcp_presets.build_preset_entries(command="npx")}
+        self.assertGreaterEqual(len(entries), 15)
+
+        filesystem = entries["filesystem-mcp"]
+        self.assertEqual(filesystem["args"][0], "-y")
+        self.assertEqual(filesystem["args"][1], "@modelcontextprotocol/server-filesystem@2.4.1")
+        # O diretório liberado fica dentro de %TEMP%\Ultron.
+        allowed = Path(filesystem["args"][2])
+        self.assertIn("Ultron", allowed.parts)
+        self.assertNotIn("Desktop", allowed.parts)
+
+        sqlite = entries["sqlite-mcp"]
+        self.assertEqual(sqlite["args"][1], "mcp-server-sqlite@0.0.2")
+        self.assertIn("--db", sqlite["args"])
+        self.assertNotIn("Desktop", str(sqlite["args"][-1]))
+
+        memory = entries["memory-mcp"]
+        self.assertTrue(memory["env"]["MEMORY_FILE_PATH"].endswith("memory.json"))
+        self.assertNotIn("Desktop", memory["env"]["MEMORY_FILE_PATH"])
+
+    def test_catalog_never_exposes_credentials_in_the_public_environment(self):
+        for entry in mcp_presets.build_preset_entries(command="npx"):
+            secret_names = set(entry.get("secret_env") or [])
+            self.assertFalse(secret_names & set(entry.get("env") or {}),
+                             f"{entry['id']} mistura segredo no env público")
+            for name, value in (entry.get("env") or {}).items():
+                self.assertIsInstance(value, str)
+                self.assertNotIn("Desktop", value)
+
+    def test_github_preset_uses_the_official_binary_not_a_third_party_npm_package(self):
+        github = mcp_presets.find_preset("github-mcp", command="npx")
+        self.assertIsNotNone(github)
+        self.assertEqual(github["runtime"], "binary")
+        self.assertEqual(github["args"], ["stdio"])
+        self.assertIn("GITHUB_PERSONAL_ACCESS_TOKEN", github["secret_env"])
+        # O pacote npm "github-mcp-server" é um servidor de operações Git de
+        # terceiros: o catálogo do ULTRON não deve oferecê-lo como o GitHub.
+        self.assertNotIn("github-mcp-server@1.8.7", json.dumps(github))
+        self.assertIn("Ultron", github["command"])
+
+    def test_preset_ids_are_unique_and_lookup_rejects_unknown_ids(self):
+        ids = [e["id"] for e in mcp_presets.build_preset_entries(command="npx")]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertIsNone(mcp_presets.find_preset("nao-existe-mcp", command="npx"))
+        self.assertIsNone(mcp_presets.find_preset("", command="npx"))
+        self.assertIsNone(mcp_presets.find_preset(None, command="npx"))
+
+
+class McpMarketplaceApiTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        env = patch.dict(os.environ, {"ELO_DATA_DIR": self.temp.name}, clear=False)
+        env.start()
+        self.addCleanup(env.stop)
+
+        import elo_config
+        self.elo_config = elo_config
+
+        import ws_server
+        self.ws_server = ws_server
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ws_server._APIOnlyHandler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.port = self.server.server_address[1]
+
+    def _url(self, path):
+        return f"http://127.0.0.1:{self.port}{path}"
+
+    def _get(self, path):
+        with urllib.request.urlopen(self._url(path), timeout=10) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+
+    def _post(self, path, payload):
+        # O servidor exige origem local em toda requisição POST.
+        request = urllib.request.Request(
+            self._url(path),
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Origin": f"http://127.0.0.1:{self.port}",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as resp:
+                return resp.status, json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read().decode("utf-8"))
+
+    def test_presets_endpoint_exposes_curated_catalog_with_installed_flag(self):
+        status, payload = self._get("/api/mcp/presets")
+        self.assertEqual(status, 200)
+        presets = payload["presets"]
+        ids = {p["id"] for p in presets}
+        self.assertIn("openai-codex", ids)
+        self.assertIn("github-mcp", ids)
+        self.assertIn("filesystem-mcp", ids)
+        for preset in presets:
+            self.assertIn("installed", preset)
+            self.assertIn("secret_env", preset)
+            self.assertFalse(set(preset.get("secret_env") or []) & set(preset.get("env") or {}))
+        github = next(p for p in presets if p["id"] == "github-mcp")
+        self.assertFalse(github["installed"])
+
+    def test_install_unknown_preset_returns_404(self):
+        status, payload = self._post("/api/mcp/presets/install", {"id": "servidor-inexistente-xyz"})
+        self.assertEqual(status, 404)
+        self.assertFalse(payload["ok"])
+
+    def test_install_requires_a_preset_id(self):
+        status, payload = self._post("/api/mcp/presets/install", {})
+        self.assertEqual(status, 400)
+        self.assertFalse(payload["ok"])
+
+    def test_install_persists_server_and_masks_credentials_in_response(self):
+        secret = "ghp_preset_de_teste_1234567890"
+        status, payload = self._post("/api/mcp/presets/install", {
+            "id": "github-mcp",
+            "env": {"GITHUB_PERSONAL_ACCESS_TOKEN": secret},
+        })
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["requires_env"], ["GITHUB_PERSONAL_ACCESS_TOKEN"])
+
+        servers = payload["config"]["mcp_servers"]
+        installed = next(s for s in servers if s["id"] == "github-mcp")
+        self.assertTrue(installed["enabled"])
+        # A resposta pública só pode exibir o mask do cofre.
+        self.assertNotIn(secret, json.dumps(payload))
+        self.assertNotEqual(installed["env"].get("GITHUB_PERSONAL_ACCESS_TOKEN"), secret)
+
+        # O valor real fica no cofre criptografado e é recuperado em runtime.
+        runtime = self.elo_config.get_runtime_mcp_servers()
+        runtime_server = next(s for s in runtime if s["id"] == "github-mcp")
+        self.assertEqual(runtime_server["env"]["GITHUB_PERSONAL_ACCESS_TOKEN"], secret)
+
+    def test_install_is_idempotent_and_preserves_previous_credentials(self):
+        first = "token_original_aaa"
+        self._post("/api/mcp/presets/install", {
+            "id": "notion-mcp",
+            "env": {"NOTION_TOKEN": first},
+        })
+        status, payload = self._post("/api/mcp/presets/install", {
+            "id": "notion-mcp",
+            "env": {},
+        })
+        self.assertEqual(status, 200)
+        servers = payload["config"]["mcp_servers"]
+        matches = [s for s in servers if s["id"] == "notion-mcp"]
+        self.assertEqual(len(matches), 1, "a reinstalação não pode duplicar o servidor")
+
+        runtime = self.elo_config.get_runtime_mcp_servers()
+        runtime_server = next(s for s in runtime if s["id"] == "notion-mcp")
+        self.assertEqual(runtime_server["env"]["NOTION_TOKEN"], first)
+
+    def test_install_requires_the_credential_before_registering_the_server(self):
+        """Um preset que exige segredo não pode ser instalado sem ele."""
+        status, payload = self._post("/api/mcp/presets/install", {"id": "github-mcp", "env": {}})
+        self.assertEqual(status, 400)
+        self.assertFalse(payload["ok"])
+        self.assertEqual(payload["requires_env"], ["GITHUB_PERSONAL_ACCESS_TOKEN"])
+        self.assertEqual(payload["missing_env"], ["GITHUB_PERSONAL_ACCESS_TOKEN"])
+
+        # Nada pode ter sido gravado: o servidor recusado não entra na config.
+        servers = self.elo_config.get_config().get("mcp_servers") or []
+        self.assertFalse(any(s.get("id") == "github-mcp" for s in servers))
+        _, listing = self._get("/api/mcp/presets")
+        github = next(p for p in listing["presets"] if p["id"] == "github-mcp")
+        self.assertFalse(github["installed"])
+
+    def test_install_reuses_the_stored_credential_when_none_is_supplied(self):
+        """Reinstalar sem digitar o segredo reaproveita o valor do cofre."""
+        secret = "notion_token_reaproveitado"
+        self._post("/api/mcp/presets/install", {
+            "id": "notion-mcp",
+            "env": {"NOTION_TOKEN": secret},
+        })
+        status, payload = self._post("/api/mcp/presets/install", {"id": "notion-mcp"})
+        self.assertEqual(status, 200)
+        runtime = self.elo_config.get_runtime_mcp_servers()
+        runtime_server = next(s for s in runtime if s["id"] == "notion-mcp")
+        self.assertEqual(runtime_server["env"]["NOTION_TOKEN"], secret)
+
+    def test_install_updates_installed_flag_on_the_presets_listing(self):
+        self._post("/api/mcp/presets/install", {"id": "filesystem-mcp"})
+        _, payload = self._get("/api/mcp/presets")
+        filesystem = next(p for p in payload["presets"] if p["id"] == "filesystem-mcp")
+        self.assertTrue(filesystem["installed"])
+
+    def test_install_never_writes_outside_the_temp_ultron_workspace(self):
+        desktop = Path.home() / "Desktop"
+        before = set(desktop.rglob("*")) if desktop.exists() else set()
+        self._post("/api/mcp/presets/install", {"id": "filesystem-mcp"})
+        after = set(desktop.rglob("*")) if desktop.exists() else set()
+        self.assertEqual(before, after, "a instalação não pode criar arquivos na Área de Trabalho")
+
+    def test_binary_preset_installs_into_the_temp_workspace_only(self):
+        """O GitHub oficial é um binário: deve cair em %TEMP%\\Ultron."""
+        import mcp_presets
+
+        preset = mcp_presets._catalog_entry("github-mcp")
+        target = mcp_presets.binary_target(preset)
+        self.assertIn("Ultron", target.parts)
+        self.assertNotIn("Desktop", target.parts)
+        self.assertEqual(target.name, "github-mcp-server.exe")
+        # A URL de release aponta para o repositório oficial do GitHub.
+        self.assertEqual(preset["release"]["repo"], "github/github-mcp-server")
+        self.assertEqual(preset["release"]["tag"], "v2.3.0")
+        self.assertIn("Windows_x86_64", preset["release"]["assets"]["Windows"])
+
+    def test_install_binary_is_idempotent_and_keeps_the_executable(self):
+        import mcp_presets
+
+        preset = mcp_presets._catalog_entry("github-mcp")
+        target = mcp_presets.binary_target(preset)
+        if target.exists():
+            self.addCleanup(target.unlink, missing_ok=True)
+        else:
+            self.skipTest("binário oficial ainda não baixado neste ambiente")
+
+        # Uma segunda chamada não pode reinstalar nem duplicar o executável.
+        again = mcp_presets.install_binary(preset)
+        self.assertEqual(again, target)
+        self.assertTrue(target.is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

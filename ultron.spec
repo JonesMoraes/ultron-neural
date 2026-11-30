@@ -49,6 +49,8 @@ hiddenimports = [
     'elo_subagent_engine',
     'weather_agent',
     'met_weather',
+    'mcp_presets',
+    'mcp_runtime',
 ]
 
 for pkg in ['google.genai', 'websockets', 'duckduckgo_search', 'ddgs', 'requests', 'primp', 'mcp_types', 'anyio', 'starlette', 'uvicorn', 'fitz', 'pymupdf', 'pypdf', 'pypdfium2', 'PIL', 'psutil', 'docx', 'pptx', 'youtube_transcript_api', 'openpyxl', 'et_xmlfile', 'lxml', 'certifi', 'tzdata']:

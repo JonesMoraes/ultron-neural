@@ -1061,14 +1061,30 @@
                           <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
                           <line x1="12" y1="22.08" x2="12" y2="12"></line>
                         </svg>
-                        Plugins MCP Oficiais (Ativação em 1 Clique)
+                        Marketplace MCP (Ativação em 1 Clique)
                       </span>
-                      <span class="mcp-repo-subtitle" style="display:block; font-size:0.75rem; color:rgba(255,255,255,0.55); margin-top:2px;">Ative a chave abaixo para conectar integrações prontas como ChatGPT / OpenAI Codex sem editar JSON</span>
+                      <span class="mcp-repo-subtitle" style="display:block; font-size:0.75rem; color:rgba(255,255,255,0.55); margin-top:2px;">Catálogo curado e verificado do ULTRON. Instale em 1 clique sem editar JSON.</span>
                     </div>
                   </div>
+                  <div class="mcp-marketplace-toolbar">
+                    <input id="mcp-marketplace-search" class="settings-input" type="search" placeholder="Buscar servidores MCP..." autocomplete="off" aria-label="Buscar servidores MCP" />
+                    <select id="mcp-marketplace-category" class="settings-input" aria-label="Filtrar por categoria">
+                      <option value="">Todas as categorias</option>
+                    </select>
+                    <button id="mcp-marketplace-refresh" class="settings-btn-inline" type="button" title="Atualizar o catálogo do Marketplace">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <polyline points="1 20 1 14 7 14"></polyline>
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                      </svg>
+                      <span>Atualizar</span>
+                    </button>
+                  </div>
+                  <p id="mcp-marketplace-status" class="mcp-marketplace-status" aria-live="polite"></p>
                   <div id="mcp-repo-grid" class="mcp-repo-grid">
                     <!-- Repository cards injected via settings.ts -->
                   </div>
+                  <p id="mcp-marketplace-empty" class="settings-desc" style="text-align:center; padding:20px 0;" hidden>Nenhum servidor MCP corresponde à sua busca.</p>
                 </div>
               </div>
 
@@ -1213,6 +1229,29 @@
               <div style="display:flex; gap:10px;">
                 <button id="mcp-dialog-cancel" class="settings-btn-cancel" type="button">Cancelar</button>
                 <button id="mcp-form-save-btn" class="settings-btn-save" type="button">Salvar MCP</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal de credenciais para instalação via Marketplace MCP -->
+        <div id="mcp-install-dialog" class="mcp-dialog-backdrop is-closed">
+          <div class="mcp-dialog-card">
+            <div class="mcp-dialog-header">
+              <div>
+                <h4 id="mcp-install-title" style="margin:0; font-size:1.1rem; font-weight:700;">Instalar servidor MCP</h4>
+                <p id="mcp-install-subtitle" style="margin:4px 0 0 0; font-size:0.75rem; color:rgba(255,255,255,0.45);">Informe as credenciais exigidas. Elas ficam no cofre criptografado do ULTRON.</p>
+              </div>
+              <button id="mcp-install-close" class="settings-close-btn" type="button" title="Fechar">&times;</button>
+            </div>
+            <div class="mcp-dialog-body">
+              <div id="mcp-install-fields" class="settings-form-group"></div>
+              <p class="settings-desc" style="margin-top:12px;">As credenciais são gravadas com DPAPI no cofre local. O ULTRON nunca exibe o valor em texto puro e nunca grava arquivos na Área de Trabalho.</p>
+            </div>
+            <div class="mcp-dialog-footer">
+              <div style="display:flex; gap:10px;">
+                <button id="mcp-install-cancel" class="settings-btn-cancel" type="button">Cancelar</button>
+                <button id="mcp-install-confirm" class="settings-btn-save" type="button">Instalar</button>
               </div>
             </div>
           </div>

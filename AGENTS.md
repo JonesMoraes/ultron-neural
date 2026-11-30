@@ -13,6 +13,7 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 2. **Fluxo de Trabalho (Código-Fonte Primeiro):**
    - Sempre edite os arquivos do código-fonte primeiro (`*.py` na raiz e `frontend/src/*.ts` / `frontend/src/*.css`).
    - Sempre que alterar qualquer arquivo dentro de `frontend/src/` ou `frontend/index.html`, execute `cd frontend && npm run build` para atualizar `frontend/dist/`, pois o servidor Python (`ws_server.py`) e o executável (`ultron.spec`) servem os arquivos compilados de `frontend/dist/`.
+- Sempre que alterar arquivos em `android/`, compile com `cd android && gradlew.bat assembleDebug` (ou `assembleRelease` / `bundleRelease`) e atualize `docs/ANDROID-APK.md`.
 3. **Leveza Gráfica e Zero Vazamento de Memória / Processos:**
    - Mantenha os efeitos de transparência (`backdrop-filter: blur(...)`) leves (`<= 6px` em painéis principais e `3px–4px` em cartões) para não sobrecarregar a GPU integrada do usuário.
    - Preserve o ciclo de encerramento limpo em `elo_desktop_app.py` (`terminate_profile_browser_processes`, `--disable-background-mode`), `ws_server.py` (`/api/app/client-closed`, `should_auto_shutdown`) e `frontend/src/main.ts` (`teardownEloClient` em `pagehide`/`beforeunload`, desconexão de nós WebAudio em `onended`).
@@ -45,6 +46,7 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 | `met_weather.py` & `weather_agent.py` | Integração meteorológica multi-dias (hoje, amanhã, fim de semana, próximos 7 dias e probabilidade horária de chuva) combinando MET Norway, Open-Meteo e Google Weather Grounding. |
 | `espn_scores.py` | Busca de placares e jogos esportivos em tempo real na API da ESPN. |
 | `mcp_runtime.py` | Cliente Model Context Protocol para listar e invocar ferramentas de servidores MCP externos configurados pelo usuário. |
+| `mcp_presets.py` | Catálogo curado e verificado do Marketplace MCP (20 presets: npm `npx`, binário oficial e presets próprios do ULTRON), com downloads idempotentes para `%TEMP%\Ultron\mcp\bin` e contagem de ferramentas medida ao vivo. |
 | `personas.py` | Definição das personas (`elo` e `jinx`), vozes padrão e roteamento por caminho/comando. |
 | `secret_store.py` | Cofre criptografado nativo (Windows DPAPI / Linux & macOS Keyring). |
 | `commercial_paths.py` | Resolve o diretório de dados do usuário (`%LOCALAPPDATA%\EloCommercial` ou `ELO_DATA_DIR`). |

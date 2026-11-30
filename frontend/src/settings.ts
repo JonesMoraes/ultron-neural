@@ -79,6 +79,12 @@ interface McpPresetItem {
   detected?: boolean;
   detected_version?: string;
   desktop_db?: boolean;
+  icon?: string;
+  package?: string;
+  version?: string;
+  runtime?: "npx" | "binary";
+  secret_env?: string[];
+  installed?: boolean;
 }
 
 let OFFICIAL_MCP_PRESETS: McpPresetItem[] = [];
@@ -332,6 +338,20 @@ export function initSettings() {
   const mcpConnectedCount = document.getElementById("mcp-connected-count") as HTMLSpanElement | null;
   const mcpConnectedList = document.getElementById("mcp-connected-list") as HTMLDivElement | null;
   const mcpRepoGrid = document.getElementById("mcp-repo-grid") as HTMLDivElement | null;
+
+  // Marketplace MCP (catálogo curado + instalação em 1 clique)
+  const mcpMarketplaceSearch = document.getElementById("mcp-marketplace-search") as HTMLInputElement | null;
+  const mcpMarketplaceCategory = document.getElementById("mcp-marketplace-category") as HTMLSelectElement | null;
+  const mcpMarketplaceRefresh = document.getElementById("mcp-marketplace-refresh") as HTMLButtonElement | null;
+  const mcpMarketplaceStatus = document.getElementById("mcp-marketplace-status") as HTMLParagraphElement | null;
+  const mcpMarketplaceEmpty = document.getElementById("mcp-marketplace-empty") as HTMLParagraphElement | null;
+  const mcpInstallDialog = document.getElementById("mcp-install-dialog") as HTMLDivElement | null;
+  const mcpInstallTitle = document.getElementById("mcp-install-title") as HTMLHeadingElement | null;
+  const mcpInstallSubtitle = document.getElementById("mcp-install-subtitle") as HTMLParagraphElement | null;
+  const mcpInstallFields = document.getElementById("mcp-install-fields") as HTMLDivElement | null;
+  const mcpInstallClose = document.getElementById("mcp-install-close") as HTMLButtonElement | null;
+  const mcpInstallCancel = document.getElementById("mcp-install-cancel") as HTMLButtonElement | null;
+  const mcpInstallConfirm = document.getElementById("mcp-install-confirm") as HTMLButtonElement | null;
 
   // MCP Dialog Elements
   const mcpEditDialog = document.getElementById("mcp-edit-dialog") as HTMLDivElement | null;
@@ -1373,19 +1393,41 @@ export function initSettings() {
   function renderRepoGrid() {
     if (!mcpRepoGrid) return;
     mcpRepoGrid.innerHTML = "";
+    syncMarketplaceCategories();
 
-    OFFICIAL_MCP_PRESETS.forEach((repo) => {
+    const query = (mcpMarketplaceSearch?.value || "").trim().toLowerCase();
+    const category = mcpMarketplaceCategory?.value || "";
+    const visible = OFFICIAL_MCP_PRESETS.filter((repo) => {
+      if (category && repo.category !== category) return false;
+      if (!query) return true;
+      const haystack = [repo.name, repo.description, repo.category, repo.package, repo.id]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(query);
+    });
+
+    if (mcpMarketplaceEmpty) mcpMarketplaceEmpty.hidden = visible.length > 0;
+
+    visible.forEach((repo) => {
       const existing = mcpList.find(
         (s) => s.id === repo.id || s.name.toLowerCase() === repo.name.toLowerCase()
       );
       const isEnabled = Boolean(existing && existing.enabled);
-      const isDetected = Boolean(repo.detected);
-      const shortVersion = String(repo.detected_version || "")
+      const isInstalled = Boolean(existing);
+      const shortVersion = String(repo.version || repo.detected_version || "")
         .replace(/^codex-cli\s+/i, "v")
         .trim();
-      const detectBadge = isDetected
-        ? `<span class="mcp-detect-pill is-ready" title="${escapeConatusHtml(repo.detected_version || "Codex CLI")}">● Detectado no PC${shortVersion ? ` · ${escapeConatusHtml(shortVersion)}` : ""}</span>`
-        : `<span class="mcp-detect-pill is-missing">○ App Codex CLI não detectado</span>`;
+      const versionBadge = shortVersion
+        ? `<span class="mcp-detect-pill is-ready" title="Versão verificada do pacote">v${escapeConatusHtml(shortVersion)}</span>`
+        : "";
+      const secretNames = Array.isArray(repo.secret_env) ? repo.secret_env : [];
+      const secretBadge = secretNames.length
+        ? `<span class="mcp-detect-pill is-secret" title="Exige credencial: ${escapeConatusHtml(secretNames.join(", "))}">🔑 ${secretNames.length} credencial${secretNames.length > 1 ? "is" : ""}</span>`
+        : "";
+      const toolsLabel = repo.tools_count
+        ? `${escapeConatusHtml(repo.tools_count)} ferramentas`
+        : "contagem de ferramentas não verificada";
 
       const card = document.createElement("div");
       card.className = `mcp-repo-card ${isEnabled ? "is-plugin-active" : ""}`;
@@ -1393,13 +1435,14 @@ export function initSettings() {
       card.innerHTML = `
         <div class="mcp-repo-header">
           <div>
+            <span class="mcp-repo-icon" aria-hidden="true">${escapeConatusHtml(repo.icon || "🔌")}</span>
             <span class="mcp-repo-name">${escapeConatusHtml(repo.name)}</span>
-            <div style="margin-top:4px;">${detectBadge}</div>
+            <div class="mcp-repo-badges">${versionBadge}${secretBadge}</div>
           </div>
           <div class="mcp-repo-header-right">
             <span class="mcp-repo-badge">${escapeConatusHtml(repo.category)}</span>
             <label class="mcp-toggle-switch" title="${isEnabled ? "Desativar" : "Ativar"} plugin ${escapeConatusHtml(repo.name)}">
-              <input type="checkbox" class="mcp-preset-toggle" ${isEnabled ? "checked" : ""} />
+              <input type="checkbox" class="mcp-preset-toggle" ${isEnabled ? "checked" : ""} ${isInstalled ? "" : "disabled"} />
               <span class="mcp-toggle-slider"></span>
             </label>
           </div>
@@ -1410,11 +1453,11 @@ export function initSettings() {
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;">
               <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
             </svg>
-            ${escapeConatusHtml(repo.tools_count)} ferramentas
+            ${toolsLabel}
           </span>
-          <span class="mcp-preset-status-label ${isEnabled ? "is-active" : ""}">
-            ${isEnabled ? "✓ Ativo e conectado" : "Clique na chave para ativar"}
-          </span>
+          <button class="mcp-btn-install" type="button" data-install-preset="${escapeConatusHtml(repo.id)}" ${isInstalled ? "disabled" : ""}>
+            ${isInstalled ? "✓ Instalado" : "Instalar"}
+          </button>
         </div>
       `;
 
@@ -1447,8 +1490,134 @@ export function initSettings() {
         await persistMcpListNow();
       });
 
+      const installBtn = card.querySelector<HTMLButtonElement>("[data-install-preset]");
+      installBtn?.addEventListener("click", () => {
+        void requestPresetInstall(repo);
+      });
+
       mcpRepoGrid.appendChild(card);
     });
+  }
+
+  function syncMarketplaceCategories(): void {
+    if (!mcpMarketplaceCategory) return;
+    const current = mcpMarketplaceCategory.value;
+    const categories = Array.from(new Set(OFFICIAL_MCP_PRESETS.map((p) => p.category)))
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, "pt-BR"));
+    const signature = categories.join("|");
+    if (mcpMarketplaceCategory.dataset.signature === signature) return;
+    mcpMarketplaceCategory.dataset.signature = signature;
+    mcpMarketplaceCategory.innerHTML = "";
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = "Todas as categorias";
+    mcpMarketplaceCategory.appendChild(all);
+    categories.forEach((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      mcpMarketplaceCategory.appendChild(option);
+    });
+    mcpMarketplaceCategory.value = categories.includes(current) ? current : "";
+  }
+
+  function setMarketplaceStatus(message: string, tone: "info" | "error" | "success" = "info"): void {
+    if (!mcpMarketplaceStatus) return;
+    mcpMarketplaceStatus.textContent = message;
+    mcpMarketplaceStatus.dataset.tone = tone;
+  }
+
+  let pendingPreset: McpPresetItem | null = null;
+
+  function openInstallDialog(preset: McpPresetItem): void {
+    if (!mcpInstallDialog || !mcpInstallFields) return;
+    pendingPreset = preset;
+    const secrets = Array.isArray(preset.secret_env) ? preset.secret_env : [];
+    if (mcpInstallTitle) mcpInstallTitle.textContent = `Instalar ${preset.name}`;
+    if (mcpInstallSubtitle) {
+      mcpInstallSubtitle.textContent = secrets.length
+        ? "Informe as credenciais exigidas. Elas ficam no cofre criptografado do ULTRON."
+        : "Este servidor não exige credenciais. A instalação é feita em 1 clique.";
+    }
+    mcpInstallFields.innerHTML = "";
+    secrets.forEach((name) => {
+      const group = document.createElement("div");
+      group.className = "settings-form-group";
+      const label = document.createElement("label");
+      label.className = "settings-label";
+      label.setAttribute("for", `mcp-install-env-${name}`);
+      label.textContent = name;
+      const input = document.createElement("input");
+      input.className = "settings-input";
+      input.id = `mcp-install-env-${name}`;
+      input.type = "password";
+      input.autocomplete = "off";
+      input.placeholder = name;
+      input.dataset.envName = name;
+      group.appendChild(label);
+      group.appendChild(input);
+      mcpInstallFields.appendChild(group);
+    });
+    mcpInstallDialog.classList.remove("is-closed");
+    const firstField = mcpInstallFields.querySelector<HTMLInputElement>("input");
+    (firstField || mcpInstallConfirm)?.focus();
+  }
+
+  function closeInstallDialog(): void {
+    pendingPreset = null;
+    mcpInstallDialog?.classList.add("is-closed");
+    if (mcpInstallFields) mcpInstallFields.innerHTML = "";
+  }
+
+  async function requestPresetInstall(preset: McpPresetItem): Promise<void> {
+    const secrets = Array.isArray(preset.secret_env) ? preset.secret_env : [];
+    if (secrets.length) {
+      openInstallDialog(preset);
+      return;
+    }
+    await installPreset(preset, {});
+  }
+
+  async function installPreset(preset: McpPresetItem, env: Record<string, string>): Promise<void> {
+    setMarketplaceStatus(`Instalando ${preset.name}…`);
+    try {
+      const resp = await fetch("/api/mcp/presets/install", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: preset.id, env }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data?.ok) {
+        const reason = data?.error || "Não foi possível instalar este servidor MCP.";
+        setMarketplaceStatus(reason, "error");
+        return;
+      }
+      // A resposta pública do cofre já vem mascarada: recarregamos a lista
+      // oficial para que o card mostre o estado real sem expor segredos.
+      if (Array.isArray(data?.config?.mcp_servers)) {
+        mcpList = data.config.mcp_servers.map((srv: any) => ({
+          id: String(srv.id || ""),
+          name: String(srv.name || srv.id || ""),
+          enabled: srv.enabled === true,
+          command: String(srv.command || ""),
+          args: Array.isArray(srv.args) ? srv.args.map((a: unknown) => String(a)) : [],
+          env: srv.env && typeof srv.env === "object" ? { ...srv.env } : {},
+          tools_count: srv.tools_count || preset.tools_count,
+        }));
+      }
+      renderMcpList();
+      await loadOfficialMcpPresets();
+      const hasSecrets = Array.isArray(data?.requires_env) && data.requires_env.length > 0;
+      setMarketplaceStatus(
+        hasSecrets
+          ? `${preset.name} instalado. Credenciais guardadas no cofre do ULTRON.`
+          : `${preset.name} instalado com sucesso.`,
+        "success"
+      );
+    } catch {
+      setMarketplaceStatus("Falha ao comunicar com o ULTRON.", "error");
+    }
   }
 
   function openMcpDialog(server?: McpServerItem) {
@@ -1485,6 +1654,36 @@ export function initSettings() {
   if (mcpDialogClose) mcpDialogClose.addEventListener("click", closeMcpDialog);
   if (mcpDialogCancel) mcpDialogCancel.addEventListener("click", closeMcpDialog);
   if (mcpBtnAdd) mcpBtnAdd.addEventListener("click", () => openMcpDialog());
+
+  // Marketplace MCP: busca, filtro por categoria, atualização e instalação.
+  mcpMarketplaceSearch?.addEventListener("input", () => renderRepoGrid());
+  mcpMarketplaceCategory?.addEventListener("change", () => renderRepoGrid());
+  mcpMarketplaceRefresh?.addEventListener("click", () => {
+    setMarketplaceStatus("Atualizando o catálogo…");
+    void loadOfficialMcpPresets().then(() => {
+      setMarketplaceStatus("Catálogo atualizado.", "success");
+    });
+  });
+  if (mcpInstallClose) mcpInstallClose.addEventListener("click", closeInstallDialog);
+  if (mcpInstallCancel) mcpInstallCancel.addEventListener("click", closeInstallDialog);
+  if (mcpInstallConfirm) {
+    mcpInstallConfirm.addEventListener("click", async () => {
+      const preset = pendingPreset;
+      if (!preset) return;
+      const env: Record<string, string> = {};
+      mcpInstallFields?.querySelectorAll<HTMLInputElement>("input[data-env-name]").forEach((input) => {
+        const name = input.dataset.envName;
+        if (name && input.value.trim()) env[name] = input.value.trim();
+      });
+      mcpInstallConfirm.disabled = true;
+      try {
+        await installPreset(preset, env);
+        closeInstallDialog();
+      } finally {
+        mcpInstallConfirm.disabled = false;
+      }
+    });
+  }
 
   if (mcpFormSaveBtn) {
     mcpFormSaveBtn.addEventListener("click", () => {
