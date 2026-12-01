@@ -156,25 +156,158 @@ def dispatch_subagent_task(
     return dict(task_record)
 
 
-def _default_codex_worker(task_id: str, plan: Dict[str, Any]) -> None:
-    """Worker padrão que interage com o Codex MCP ou CLI."""
+# Constantes do worker real do Codex (delegado por MCP).
+_CODEX_RUN_SUFFIX = "::codex_run_task"
+_CODEX_CHECK_SUFFIX = "::codex_check_task"
+_CODEX_POLL_ATTEMPTS = 20
+_CODEX_POLL_INTERVAL = 3.0
+
+
+def _render_plan_markdown(task: Dict[str, Any]) -> str:
+    """Renderiza a especificação Markdown a partir do registro da tarefa."""
+    total = task.get("total_tasks", len(task.get("tasks", [])))
+    completed = task.get("completed_tasks", 0)
+    if total and completed >= total:
+        status_label = "Concluído"
+    elif task.get("status") == "failed":
+        status_label = "Falhou"
+    elif task.get("status") == "cancelled":
+        status_label = "Cancelado"
+    else:
+        status_label = "Em execução"
+    lines = [
+        f"# Especificação Técnica: {task['prompt']}",
+        f"**ID do Plano:** {task['task_id']}  ",
+        f"**Status:** {status_label}  \n",
+        "## Fases de Execução",
+    ]
+    for item in task["tasks"]:
+        check = "[x]" if item["completed"] else "[ ]"
+        lines.append(f"- {check} **Fase {item['id']}: {item['phase']}** — {item['desc']}")
+    return "\n".join(lines) + "\n"
+
+
+def _write_plan_file(task: Dict[str, Any]) -> None:
+    """Reescreve o arquivo de especificação com os checkboxes atuais (silencioso em falha)."""
     try:
-        import mcp_client
-        # Se o cliente MCP estiver ativo com ferramenta codex
-        mcp_client.call_tool("codex", {"prompt": plan["goal"]})
+        p_path = Path(task["plan_path"])
+        if p_path.exists():
+            p_path.write_text(_render_plan_markdown(task), encoding="utf-8")
     except Exception:
         pass
 
-    # Atualiza checkboxes simulando avanço seguro
-    for i in range(len(plan["tasks"])):
-        time.sleep(0.5)
-        advance_task_progress(task_id, i)
 
+def _finalize_task(task_id: str, ok: bool, output: str) -> None:
+    """Fecha a tarefa com status real (completed/failed), grava o plano e emite HUD."""
     with _tasks_lock:
-        if task_id in _subagent_tasks:
-            _subagent_tasks[task_id]["status"] = "completed"
-            _subagent_tasks[task_id]["end_time"] = time.time()
-            _notify_hud(_subagent_tasks[task_id])
+        task = _subagent_tasks.get(task_id)
+        if not task:
+            return
+        task["output_tail"] = str(output or "")[:2000]
+        task["end_time"] = time.time()
+        if ok:
+            for item in task["tasks"]:
+                item["completed"] = True
+            task["completed_tasks"] = task["total_tasks"]
+            task["status"] = "completed"
+        else:
+            task["status"] = "failed"
+        _write_plan_file(task)
+        _notify_hud(task)
+
+
+def _default_codex_worker(task_id: str, plan: Dict[str, Any]) -> None:
+    """Worker real: delega a tarefa ao Codex pela ponte MCP e reporta o status real.
+
+    Nunca simula sucesso. Se o Codex/MCP não estiver configurado, marca a tarefa
+    como failed com uma mensagem clara (sem inventar conclusão).
+    """
+    with _tasks_lock:
+        task = _subagent_tasks.get(task_id)
+        project_dir = str((task or {}).get("project_dir", "") or "")
+
+    goal = str(plan.get("goal", "") or "")
+    output = ""
+    ok = False
+    runtime = None
+    try:
+        from mcp_runtime import MCPRuntime
+
+        runtime = MCPRuntime()
+        tools = runtime.list_tools()
+        run_tool = next(
+            (t.get("name") for t in tools if str(t.get("name", "")).endswith(_CODEX_RUN_SUFFIX)),
+            None,
+        )
+        if not run_tool:
+            _finalize_task(
+                task_id,
+                False,
+                "Nenhuma ponte Codex MCP ativa foi encontrada. Instale o Codex e "
+                "registre a ponte (tools/codex-bridge) para delegar tarefas reais.",
+            )
+            return
+
+        prefix = run_tool.rsplit("::", 1)[0]
+        check_candidate = f"{prefix}{_CODEX_CHECK_SUFFIX}"
+        check_tool = check_candidate if any(
+            str(t.get("name", "")) == check_candidate for t in tools
+        ) else None
+
+        result = runtime.call_tool(
+            run_tool,
+            {"task_prompt": goal, "chat_target": "new", "working_dir": project_dir},
+        )
+        payload = result if isinstance(result, dict) else {}
+        if not payload.get("ok"):
+            _finalize_task(
+                task_id, False,
+                str(payload.get("error") or "O Codex recusou ou não concluiu a tarefa."),
+            )
+            return
+
+        status = str(payload.get("status") or "completed")
+        output = str(payload.get("output") or "")
+        codex_task_id = payload.get("task_id")
+
+        attempts = 0
+        while (
+            status == "in_progress"
+            and check_tool
+            and codex_task_id
+            and attempts < _CODEX_POLL_ATTEMPTS
+        ):
+            time.sleep(_CODEX_POLL_INTERVAL)
+            attempts += 1
+            poll = runtime.call_tool(check_tool, {"task_id": codex_task_id})
+            poll = poll if isinstance(poll, dict) else {}
+            status = str(poll.get("status") or status)
+            if poll.get("output"):
+                output = str(poll.get("output"))
+            if status in ("completed", "failed", "error"):
+                break
+
+        if status == "completed":
+            ok = True
+        elif status in ("failed", "error"):
+            ok = False
+        else:
+            ok = False
+            output = (
+                output
+                + "\n\n[Tempo limite de acompanhamento excedido; "
+                + f"verifique o Codex pelo task_id {codex_task_id}.]"
+            ).strip()
+    except Exception as exc:
+        output = f"Falha ao iniciar o subagente Codex: {type(exc).__name__}."
+    finally:
+        if runtime is not None:
+            try:
+                runtime.close()
+            except Exception:
+                pass
+
+    _finalize_task(task_id, ok, output)
 
 
 def advance_task_progress(task_id: str, step_index: int) -> None:
@@ -187,23 +320,7 @@ def advance_task_progress(task_id: str, step_index: int) -> None:
         if 0 <= step_index < len(task["tasks"]):
             task["tasks"][step_index]["completed"] = True
             task["completed_tasks"] = sum(1 for t in task["tasks"] if t["completed"])
-
-            # Reescreve o arquivo com os checkboxes marcados
-            try:
-                p_path = Path(task["plan_path"])
-                if p_path.exists():
-                    lines = [
-                        f"# Especificação Técnica: {task['prompt']}",
-                        f"**ID do Plano:** {task_id}  ",
-                        f"**Status:** {'Concluído' if task['completed_tasks'] == task['total_tasks'] else 'Em execução'}  \n",
-                        "## Fases de Execução",
-                    ]
-                    for t in task["tasks"]:
-                        check = "[x]" if t["completed"] else "[ ]"
-                        lines.append(f"- {check} **Fase {t['id']}: {t['phase']}** — {t['desc']}")
-                    p_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            except Exception:
-                pass
+            _write_plan_file(task)
             _notify_hud(task)
 
 
