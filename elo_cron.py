@@ -132,6 +132,47 @@ def parse_schedule(
     tz = _tz_for(timezone_name)
     low = clean.lower()
 
+    # 0. Expressão cron bruta (5 campos): '0 7 * * 1' (segunda-feira às 7h)
+    # Formato: minuto hora dia_mês dia_semana [ano]
+    m = re.fullmatch(
+        r"\s*(\d{1,2})\s+(\d{1,2})\s+([*0-9,\-\\/]+)\s+([*0-9,\-\\/]+)\s+([*0-9,\-\\/]+)\s*",
+        low,
+    )
+    if m:
+        minute_s, hour_s, dom_s, month_s, dow_s = m.groups()
+        try:
+            minute_i = int(minute_s)
+            hour_i = int(hour_s)
+        except ValueError:
+            raise ValueError("Expressão cron inválida.")
+        if not (0 <= minute_i <= 59 and 0 <= hour_i <= 23):
+            raise ValueError("Expressão cron inválida. Minuto 0-59, hora 0-23.")
+        # Normalizar day_of_week para valores APScheduler
+        dow_map = {
+            "0": "mon", "1": "tue", "2": "wed", "3": "thu", "4": "fri",
+            "5": "sat", "6": "sun",
+            "mon": "mon", "tue": "tue", "wed": "wed", "thu": "thu",
+            "fri": "fri", "sat": "sat", "sun": "sun",
+        }
+        dow_normalized = dow_map.get(dow_s.lower(), dow_s.lower())
+        if CronTrigger is not None:
+            try:
+                CronTrigger.from_crontab(low, timezone=tz)
+            except Exception as exc:
+                raise ValueError(f"Expressão cron inválida: {low}") from exc
+        return {
+            "trigger_type": "cron",
+            "trigger_args": {
+                "minute": minute_i,
+                "hour": hour_i,
+                "day_of_month": dom_s,
+                "month": month_s,
+                "day_of_week": dow_normalized,
+            },
+            "description": f"cron: {low}",
+            "next_run": datetime.now(tz or timezone.utc).isoformat(),
+        }
+
     # 1. Intervalo: 'a cada X minutos/horas/dias'
     m = re.search(r"a cada\s+(\d+)\s+(minuto|minutos|min|hora|horas|h|dia|dias|d)\b", low)
     if m:
@@ -239,13 +280,18 @@ def add_job(
     schedule: dict[str, Any],
     delivery: str,
     payload: dict[str, Any],
+    cron_expression: str | None = None,
+    tz_name: str | None = None,
 ) -> str:
     """Cadastra um job agendado e o agenda no APScheduler se disponível.
 
     Args:
         schedule: dict retornado por parse_schedule().
-        delivery: 'telegram' ou 'hud'.
+        delivery: 'telegram', 'hud' ou nome de gateway registrado em elo_gateway.
         payload: dados não-secretos a serem entregues.
+        cron_expression: expressão cron bruta (5 campos), opcional. Quando fornecida,
+            substitui schedule para fins de disparo no APScheduler.
+        tz_name: fuso horário deste job (ex: 'America/Sao_Paulo', 'UTC').
     Returns:
         ID do job criado.
     """
@@ -254,8 +300,9 @@ def add_job(
     if delivery not in ("telegram", "hud"):
         raise ValueError("delivery deve ser 'telegram' ou 'hud'.")
 
+    tz = tz_name or _TZ_BRASILIA
     trigger_type = schedule.get("trigger_type")
-    trigger_args = schedule.get("trigger_args", {}) or {}
+    trigger_args = dict(schedule.get("trigger_args", {}) or {})
 
     sched = _scheduler()
     job_id = f"cron-{uuid.uuid4().hex[:8]}"
@@ -267,7 +314,16 @@ def add_job(
         "payload": payload,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "enabled": True,
+        "timezone": tz,
     }
+    if cron_expression:
+        job_record["cron_expression"] = cron_expression
+
+    if cron_expression and CronTrigger is not None:
+        try:
+            CronTrigger.from_crontab(cron_expression, timezone=_tz_for(tz))
+        except Exception as exc:
+            raise ValueError(f"Expressão cron inválida: {cron_expression}") from exc
 
     jobs = _get_jobs()
     if len(jobs) >= _MAX_JOBS:
@@ -277,14 +333,15 @@ def add_job(
 
     if sched is not None:
         try:
-            if trigger_type == "cron" and CronTrigger is not None:
-                trigger = CronTrigger(**trigger_args)
+            trigger = None
+            if cron_expression and CronTrigger is not None:
+                trigger = CronTrigger.from_crontab(cron_expression, timezone=_tz_for(tz))
+            elif trigger_type == "cron" and CronTrigger is not None:
+                trigger = CronTrigger(**trigger_args, timezone=_tz_for(tz))
             elif trigger_type == "interval" and IntervalTrigger is not None:
-                trigger = IntervalTrigger(**trigger_args)
+                trigger = IntervalTrigger(**trigger_args, timezone=_tz_for(tz))
             elif trigger_type == "date" and DateTrigger is not None:
-                trigger = DateTrigger(**trigger_args)
-            else:
-                trigger = None
+                trigger = DateTrigger(**trigger_args, timezone=_tz_for(tz))
             if trigger is not None:
                 sched.add_job(
                     _dispatch_job,
@@ -378,21 +435,50 @@ def _dispatch_job(job_id: str) -> None:
         message = f"Lembrete agendado ({desc}): não foi possível completar a execução."
 
     try:
-        if delivery == "telegram":
-            import elo_telegram_bot
-            token_ok = bool(elo_telegram_bot._credentials()[0])
-            if token_ok:
-                for uid in elo_telegram_bot._credentials()[1]:
-                    try:
-                        import asyncio
-                        asyncio.run(elo_telegram_bot._send_direct_message(uid, message))
-                    except Exception:
-                        pass
+        delivered = False
+        # 1. Tenta entregar via gateway abstrato (Fase 3), se disponível.
+        try:
+            import elo_gateway
+
+            gw = elo_gateway.get_gateway(delivery)
+            if gw is not None and gw.is_configured():
+                gw.send_message(message)
+                delivered = True
+            elif delivery == "telegram":
+                # fallback: tenta qualquer gateway configurado
+                for name in elo_gateway.list_gateways():
+                    g2 = elo_gateway.get_gateway(name)
+                    if g2 is not None and g2.is_configured():
+                        g2.send_message(message)
+                        delivered = True
+                        break
+        except Exception:
+            pass
+
+        # 2. Fallback para entrega direta (telegram/hud) se o gateway não estiver disponível.
+        if not delivered:
+            if delivery == "telegram":
+                import elo_telegram_bot
+
+                token_ok = bool(elo_telegram_bot._credentials()[0])
+                if token_ok:
+                    for uid in elo_telegram_bot._credentials()[1]:
+                        try:
+                            import asyncio
+
+                            asyncio.run(elo_telegram_bot._send_direct_message(uid, message))
+                        except Exception:
+                            pass
+                    delivered = True
+                else:
+                    logger.warning(
+                        "[cron] Telegram não configurado; entregando somente no HUD."
+                    )
+                    _deliver_hud(message)
+                    delivered = True
             else:
-                logger.warning("[cron] Telegram não configurado; entregando somente no HUD.")
                 _deliver_hud(message)
-        else:
-            _deliver_hud(message)
+                delivered = True
     except Exception as exc:
         logger.warning("[cron] Falha na entrega do job %s: %s", job_id, type(exc).__name__)
 
@@ -424,13 +510,18 @@ def start_scheduler() -> bool:
         schedule = job.get("schedule") or {}
         trigger_type = schedule.get("trigger_type")
         trigger_args = schedule.get("trigger_args", {}) or {}
+        job_tz = job.get("timezone") or _TZ_BRASILIA
         try:
-            if trigger_type == "cron" and CronTrigger is not None:
-                trigger = CronTrigger(**trigger_args)
+            trigger = None
+            cron_expr = job.get("cron_expression")
+            if cron_expr and CronTrigger is not None:
+                trigger = CronTrigger.from_crontab(cron_expr, timezone=_tz_for(job_tz))
+            elif trigger_type == "cron" and CronTrigger is not None:
+                trigger = CronTrigger(**trigger_args, timezone=_tz_for(job_tz))
             elif trigger_type == "interval" and IntervalTrigger is not None:
-                trigger = IntervalTrigger(**trigger_args)
+                trigger = IntervalTrigger(**trigger_args, timezone=_tz_for(job_tz))
             elif trigger_type == "date" and DateTrigger is not None:
-                trigger = DateTrigger(**trigger_args)
+                trigger = DateTrigger(**trigger_args, timezone=_tz_for(job_tz))
             else:
                 continue
             sched.add_job(
@@ -458,5 +549,18 @@ def stop_scheduler() -> None:
 
 __all__ = [
     "parse_schedule", "add_job", "remove_job", "list_jobs",
-    "start_scheduler", "stop_scheduler", "_dispatch_job",
+    "start_scheduler", "stop_scheduler", "_dispatch_job", "reset_for_testing",
 ]
+
+
+def reset_for_testing() -> None:
+    """Limpa jobs e scheduler para testes unitários."""
+    global _cron_scheduler
+    with _scheduler_lock:
+        if _cron_scheduler is not None:
+            try:
+                _cron_scheduler.shutdown(wait=False)
+            except Exception:
+                pass
+            _cron_scheduler = None
+    _save_jobs([])

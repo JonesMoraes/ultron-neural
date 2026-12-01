@@ -1,0 +1,18 @@
+[cron] Telegram não configurado; entregando somente no HUD.
+[cron] Telegram não configurado; entregando somente no HUD.
+F....................................................
+======================================================================
+FAIL: test_dispatch_falls_back_to_hud_when_telegram_not_configured (tests.test_cron_avancado.GatewayDeliveryTests.test_dispatch_falls_back_to_hud_when_telegram_not_configured)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Windows 11 MF\Desktop\Ultron\tests\test_cron_avancado.py", line 149, in test_dispatch_falls_back_to_hud_when_telegram_not_configured
+    mock_hud.assert_called_once()
+  File "C:\Users\Windows 11 MF\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 928, in assert_called_once
+    raise AssertionError(msg)
+AssertionError: Expected '_deliver_hud' to have been called once. Called 2 times.
+Calls: [call('Oi via fallback'), call('Oi via fallback')].
+
+----------------------------------------------------------------------
+Ran 53 tests in 0.970s
+
+FAILED (failures=1)
