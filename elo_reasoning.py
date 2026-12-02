@@ -8,6 +8,7 @@ import requests
 
 
 PROVIDERS = {
+    'openai': ('https://api.openai.com/v1/chat/completions', 'gpt-4.1-mini'),
     'anthropic': ('https://api.anthropic.com/v1/messages', 'claude-sonnet-4-6'),
     'deepseek': ('https://api.deepseek.com/chat/completions', 'deepseek-flash'),
     'huggingface': ('https://router.huggingface.co/v1/chat/completions', 'openai/gpt-oss-120b'),
@@ -30,7 +31,7 @@ def update_settings(current, updates):
         raise ValueError('Provedor de raciocínio inválido.')
     saved = {'enabled': updates.get('enabled', current.get('enabled')) is True, 'priority': priority}
     chat_provider = updates.get('chat_provider', current.get('chat_provider', 'gemini'))
-    if chat_provider != 'gemini' and chat_provider not in PROVIDERS:
+    if chat_provider not in ('gemini', 'openai', 'anthropic'):
         raise ValueError('Provedor de chat inválido.')
     saved['chat_provider'] = chat_provider
     for name, (_, default_model) in PROVIDERS.items():
@@ -61,15 +62,15 @@ def _headers(provider, key):
     return {'Authorization': f'Bearer {key}'}
 
 
-def _request_reply(provider, key, model, text, instruction):
+def _request_reply(provider, key, model, text, instruction, history=None):
     url = PROVIDERS[provider][0]
-    messages = [{'role': 'user', 'content': text}]
+    messages = list(history or []) + [{'role': 'user', 'content': text}]
     body = {'model': model, 'messages': messages}
     if provider == 'anthropic':
         body.update(system=instruction, max_tokens=4096)
     else:
         messages.insert(0, {'role': 'system', 'content': instruction})
-        body['max_completion_tokens' if provider in ('groq', 'openrouter') else 'max_tokens'] = 4096
+        body['max_completion_tokens' if provider in ('openai', 'groq', 'openrouter') else 'max_tokens'] = 4096
     return requests.post(url, headers=_headers(provider, key), json=body,
                          timeout=(3, 45), allow_redirects=False)
 
@@ -81,12 +82,24 @@ def _reply_text(provider, response):
     return data['choices'][0]['message']['content']
 
 
-def chat_reply(provider, config, text, persona):
+def chat_reply(provider, config, text, persona, history=None):
     key = config.get('key')
     if not key:
         raise ValueError('Salve uma chave para o provedor selecionado.')
+    instruction = config.get('system_instruction')
+    if not isinstance(instruction, str) or not instruction.strip():
+        instruction = f'Você é {persona}. Responda no idioma do usuário.'
+    instruction = instruction.strip()[:24000]
+    messages = []
+    for turn in (history or [])[-28:]:
+        if not isinstance(turn, dict) or turn.get('role') not in ('user', 'assistant'):
+            continue
+        content = turn.get('content')
+        if isinstance(content, str) and content.strip():
+            messages.append({'role': turn['role'], 'content': content[:12000]})
+    messages.append({'role': 'user', 'content': text})
     response = _request_reply(provider, key, config.get('model') or PROVIDERS[provider][1],
-                              text, f'Você é {persona}. Responda no idioma do usuário.')
+                              text, instruction, messages[:-1])
     if response.status_code != 200:
         raise ValueError(f'{provider} retornou HTTP {response.status_code}. Confira a chave, o modelo e o saldo no painel.')
     reply = _reply_text(provider, response)
@@ -134,6 +147,7 @@ def consult(task, settings):
     return 'Provedores de raciocínio indisponíveis. Prossiga com a análise no Gemini.'
 
 _MODEL_ENDPOINTS = {
+    'openai': (None, 'https://api.openai.com/v1/models'),
     'anthropic': (None, 'https://api.anthropic.com/v1/models'),
     'deepseek': (None, 'https://api.deepseek.com/models'),
     'huggingface': ('https://huggingface.co/api/whoami-v2', 'https://router.huggingface.co/v1/models'),

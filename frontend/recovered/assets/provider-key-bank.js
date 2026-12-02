@@ -79,7 +79,6 @@ function element(tag, className, text) {
 
 // Reuse the same bank controls and event handlers for every external provider.
 const additionalProviders = [
-  ["anthropic", "Anthropic", "https://platform.claude.com/settings/keys"],
   ["deepseek", "DeepSeek", "https://platform.deepseek.com/api_keys"],
   ["huggingface", "Hugging Face", "https://huggingface.co/settings/tokens"],
   ["nvidia", "NVIDIA", "https://build.nvidia.com/"],
@@ -107,6 +106,7 @@ if (template && priority && chat) {
 
 for (const section of document.querySelectorAll("[data-provider-keys]")) {
   const provider = section.dataset.providerKeys;
+  if (provider === "openai" || provider === "anthropic") continue;
   const field = name => document.getElementById("setting-" + provider + "-" + name);
   const [key, label, save, test, status, list, summary, model, models] =
     ["key", "label", "save-key", "test-key", "test-status", "bank-list", "bank-summary", "model", "models"].map(field);

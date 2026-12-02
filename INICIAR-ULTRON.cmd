@@ -27,48 +27,41 @@ echo ========================================================================
 echo.
 
 REM ------------------------------------------------------------
+REM 0. Cria/atualiza atalho na Area de Trabalho com o icone do projeto
+REM ------------------------------------------------------------
+set "ULTRON_SHORTCUT_TARGET=%~f0"
+set "ULTRON_SHORTCUT_ICON=%~dp0ultron.ico"
+set "ULTRON_SHORTCUT_DIR=%~dp0"
+powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$shortcutPath = Join-Path ([Environment]::GetFolderPath('Desktop')) 'ULTRON Neural.lnk'; $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath); $shortcut.TargetPath = $env:ULTRON_SHORTCUT_TARGET; $shortcut.WorkingDirectory = $env:ULTRON_SHORTCUT_DIR; $shortcut.IconLocation = $env:ULTRON_SHORTCUT_ICON + ',0'; $shortcut.Description = 'Iniciar ULTRON Neural'; $shortcut.Save()" >nul 2>&1
+if not errorlevel 1 (
+    echo [OK] Atalho ULTRON Neural criado/atualizado na Area de Trabalho.
+) else (
+    echo [AVISO] Nao foi possivel criar o atalho na Area de Trabalho.
+)
+
+REM ------------------------------------------------------------
 REM 1. Detecta Python disponivel no sistema
 REM ------------------------------------------------------------
 set "PYTHON_RUN="
 
-python --version >nul 2>&1
-if %errorlevel% equ 0 (
+python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 12) and sys.maxsize > 2**32 else 1)" >nul 2>&1
+if not errorlevel 1 (
     set "PYTHON_RUN=python"
     goto :PYTHON_OK
 )
 
-py -3.12 --version >nul 2>&1
-if %errorlevel% equ 0 (
+py -3.12 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 12) and sys.maxsize > 2**32 else 1)" >nul 2>&1
+if not errorlevel 1 (
     set "PYTHON_RUN=py -3.12"
     goto :PYTHON_OK
 )
 
-py -3.11 --version >nul 2>&1
-if %errorlevel% equ 0 (
-    set "PYTHON_RUN=py -3.11"
-    goto :PYTHON_OK
-)
-
-py -3 --version >nul 2>&1
-if %errorlevel% equ 0 (
-    set "PYTHON_RUN=py -3"
-    goto :PYTHON_OK
-)
-
 if exist "%LocalAppData%\Programs\Python\Python312\python.exe" (
-    set "PYTHON_RUN=%LocalAppData%\Programs\Python\Python312\python.exe"
-    goto :PYTHON_OK
-)
-if exist "%LocalAppData%\Programs\Python\Python311\python.exe" (
-    set "PYTHON_RUN=%LocalAppData%\Programs\Python\Python311\python.exe"
+    set "PYTHON_RUN="%LocalAppData%\Programs\Python\Python312\python.exe""
     goto :PYTHON_OK
 )
 if exist "C:\Program Files\Python312\python.exe" (
-    set "PYTHON_RUN=C:\Program Files\Python312\python.exe"
-    goto :PYTHON_OK
-)
-if exist "C:\Program Files\Python311\python.exe" (
-    set "PYTHON_RUN=C:\Program Files\Python311\python.exe"
+    set "PYTHON_RUN="C:\Program Files\Python312\python.exe""
     goto :PYTHON_OK
 )
 
@@ -76,11 +69,14 @@ if not defined PYTHON_RUN (
     echo.
     echo [INFO] Python nao encontrado. Tentando instalar Python 3.12 automaticamente via winget...
     echo [INFO] Isso pode demorar alguns minutos. Aguarde a instalacao terminar.
-    winget install --id Python.Python.312 --source winget --accept-package-agreements --accept-source-agreements
-    if %errorlevel% equ 0 (
-        if exist "%LocalAppData%\Programs\Python\Python312\python.exe" (
-            set "PYTHON_RUN=%LocalAppData%\Programs\Python\Python312\python.exe"
-        )
+    winget install --exact --id Python.Python.3.12 --source winget --accept-package-agreements --accept-source-agreements
+    if exist "%LocalAppData%\Programs\Python\Python312\python.exe" (
+        set "PYTHON_RUN="%LocalAppData%\Programs\Python\Python312\python.exe""
+    ) else if exist "C:\Program Files\Python312\python.exe" (
+        set "PYTHON_RUN="C:\Program Files\Python312\python.exe""
+    ) else (
+        py -3.12 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 12) and sys.maxsize > 2**32 else 1)" >nul 2>&1
+        if !errorlevel! equ 0 set "PYTHON_RUN=py -3.12"
     )
 )
 
@@ -124,10 +120,22 @@ echo ========================================================================
 echo   Instalando dependencias Python...
 echo ========================================================================
 "!VENV_PY!" -m pip install --upgrade pip >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo [ERRO] Falha ao atualizar o pip do ambiente virtual.
+    exit /b 2
+)
 if exist "%~dp0requirements.txt" (
     "!VENV_PY!" -m pip install -r "%~dp0requirements.txt"
+    if !errorlevel! neq 0 (
+        echo.
+        echo [ERRO] Falha ao instalar dependencias Python de requirements.txt.
+        exit /b 2
+    )
 ) else (
-    echo [AVISO] requirements.txt nao encontrado, pulando instalacao de pacotes.
+    echo.
+    echo [ERRO] requirements.txt nao encontrado.
+    exit /b 2
 )
 echo [OK] Dependencias Python instaladas.
 
@@ -138,40 +146,58 @@ echo.
 echo ========================================================================
 echo   Verificando Node.js para compilar a interface...
 echo ========================================================================
-where npm >nul 2>&1
-if %errorlevel% neq 0 (
+REM Um shim quebrado pode aparecer no PATH; valide os dois executaveis.
+call node --version >nul 2>&1
+set "NODE_OK=!errorlevel!"
+if !NODE_OK! equ 0 (
+    call npm --version >nul 2>&1
+    set "NODE_OK=!errorlevel!"
+)
+if !NODE_OK! neq 0 (
     echo.
     echo [INFO] Node.js nao encontrado. Tentando instalar automaticamente via winget...
     echo [INFO] Isso pode demorar alguns minutos. Aguarde a instalacao terminar.
-    winget install --id OpenJS.NodeJS --source winget --accept-package-agreements --accept-source-agreements
-    if %errorlevel% equ 0 (
-        echo [OK] Node.js instalado via winget.
+    winget install --exact --id OpenJS.NodeJS.LTS --source winget --accept-package-agreements --accept-source-agreements
+    REM O winget pode nao atualizar o PATH deste processo; priorize instalacoes padrao.
+    if exist "%ProgramFiles%\nodejs\node.exe" set "PATH=%ProgramFiles%\nodejs;%PATH%"
+    if exist "%LocalAppData%\Programs\nodejs\node.exe" set "PATH=%LocalAppData%\Programs\nodejs;%PATH%"
+    call node --version >nul 2>&1
+    set "NODE_OK=!errorlevel!"
+    if !NODE_OK! equ 0 (
+        call npm --version >nul 2>&1
+        set "NODE_OK=!errorlevel!"
     )
 )
 
-where npm >nul 2>&1
-if %errorlevel% neq 0 (
+if !NODE_OK! neq 0 (
     echo.
-    echo [ERRO] Node.js ainda nao encontrado. Instale em https://nodejs.org
+    echo [ERRO] Node.js/npm nao funcionou apos a instalacao automatica.
+    echo   Instale ou repare Node.js LTS em https://nodejs.org e tente novamente.
     rem O iniciador informa o erro.
     exit /b 3
 )
 
-if exist "%~dp0frontend\dist\index.html" goto :FRONTEND_OK
+echo.
+echo ========================================================================
+echo   Instalando dependencias da interface (frontend)...
+echo ========================================================================
+cd /d "%~dp0frontend"
+call npm install --no-audit --no-fund
+if errorlevel 1 (
+    echo.
+    echo [ERRO] Falha ao instalar/verificar dependencias Node.js.
+    exit /b 4
+)
+echo [OK] Dependencias do frontend instaladas.
 
 echo.
 echo ========================================================================
 echo   Compilando interface (frontend) - isso pode demorar alguns minutos...
 echo ========================================================================
-cd /d "%~dp0frontend"
-call npm install >nul 2>&1
-if %errorlevel% neq 0 (
-    echo [AVISO] npm install encontrou avisos (continuando...)
-)
 call npm run build
-if %errorlevel% neq 0 (
+if errorlevel 1 (
     echo.
-    echo [ERRO] Falha ao compilar o frontend (npm run build).
+    echo [ERRO] Falha ao compilar o frontend com npm run build.
     rem O iniciador informa o erro.
     exit /b 4
 )
@@ -202,7 +228,7 @@ if not defined BROWSER_FOUND (
     echo [INFO] Nenhum navegador Chromium encontrado. Tentando instalar Microsoft Edge automaticamente via winget...
     echo [INFO] Isso pode demorar alguns minutos. Aguarde a instalacao terminar.
     winget install --id Microsoft.Edge --source winget --accept-package-agreements --accept-source-agreements
-    if %errorlevel% equ 0 (
+    if not errorlevel 1 (
         if exist "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" (
             set "BROWSER_FOUND=Microsoft Edge"
         )
@@ -232,4 +258,4 @@ echo ========================================================================
 echo.
 
 "%VENV_PY%" "%~dp0elo_desktop_app.py" %*
-exit /b %errorlevel%
+exit /b !errorlevel!

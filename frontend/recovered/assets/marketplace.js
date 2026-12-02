@@ -103,6 +103,27 @@ export function renderMarketplace(presets) {
         }
         grid.appendChild(card);
     }
+  window.dispatchEvent(new CustomEvent("elo:marketplace-updated"));
+}
+
+export function marketplaceSearchEntries() {
+    return mktPresets.filter(preset => preset.installed !== true).map(preset => ({
+        id: mktText(preset.id),
+        name: mktText(preset.name),
+        detail: mktText(preset.description || ""),
+    }));
+}
+
+export function focusMarketplacePreset(id) {
+    const preset = mktPresets.find(item => item.id === id);
+    if (!preset) return null;
+    mktFilter = "all";
+    mktQuery = mktText(preset.name);
+    const search = document.getElementById("marketplace-search");
+    if (search) search.value = mktQuery;
+    renderMarketplace(mktPresets);
+    return [...document.querySelectorAll("#marketplace-grid [data-preset-id]")]
+        .find(card => card.dataset.presetId === id) || null;
 }
 
 function openCredentialDialog(preset) {

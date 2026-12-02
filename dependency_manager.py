@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import threading
+from urllib.parse import urlsplit
 
 from commercial_paths import get_data_dir
 
@@ -25,6 +26,8 @@ from pip._vendor.packaging.requirements import Requirement
 modules = {
     'google-genai': 'google.genai', 'pillow': 'PIL', 'python-docx': 'docx',
     'python-pptx': 'pptx', 'pywin32': 'win32api', 'imageio-ffmpeg': 'imageio_ffmpeg',
+    'APScheduler': 'apscheduler', 'python-telegram-bot': 'telegram',
+    'pymupdf': 'fitz', 'duckduckgo-search': 'duckduckgo_search',
 }
 missing = []
 broken = []
@@ -184,10 +187,33 @@ class DependencyManager:
         try:
             servers = json.loads(profile.read_text(encoding="utf-8-sig")).get("mcp_servers", []) if profile.is_file() else []
             enabled = [server for server in servers if server.get("enabled")]
-            missing = [server.get("name", server["id"]) for server in enabled
-                       if not (Path(server["command"]).is_file() or shutil.which(server["command"]))]
-            detail = (f"{len(enabled)} executável(is) de conectores habilitados encontrados." if not missing else
-                      "Executáveis ausentes: " + ", ".join(missing) + ". Revise os caminhos em Integrações.")
+            import mcp_presets
+            remote_catalog = {entry["id"]: entry for entry in mcp_presets._catalog()
+                              if entry.get("runtime") == "http"}
+            missing = []
+            checked = 0
+            for server in enabled:
+                name = str(server.get("name") or server.get("id") or "MCP")
+                url = str(server.get("url") or "").strip()
+                preset = remote_catalog.get(server.get("id"))
+                if not url and preset:
+                    url = str(preset.get("url") or "").strip()
+                if url:
+                    parsed = urlsplit(url)
+                    if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
+                        checked += 1
+                    else:
+                        missing.append(f"{name} (URL remota inválida)")
+                    continue
+                command = str(server.get("command") or "").strip()
+                if not command:
+                    missing.append(name)
+                    continue
+                checked += 1
+                if not (Path(command).is_file() or shutil.which(command)):
+                    missing.append(name)
+            detail = (f"{checked} conector(es) habilitado(s) com destino configurado." if not missing else
+                      "Executáveis ou destinos inválidos: " + ", ".join(missing) + ". Revise Integrações.")
             checks.append(item("Conectores MCP", not missing, detail))
         except (OSError, ValueError, KeyError):
             checks.append(item("Conectores MCP", False, "Não foi possível ler os conectores configurados."))
@@ -237,6 +263,39 @@ class DependencyManager:
                          "Não foi possível gerar os arquivos da interface.")
             else:
                 errors.append("Node.js é necessário para gerar os arquivos da interface.")
+        if action == "repair" and by_name.get("Conectores MCP", {}).get("ok") is False:
+            errors.extend(self.repair_mcp_binaries())
+        return errors
+
+    def repair_mcp_binaries(self):
+        """Reinstala binários oficiais conhecidos; deixa comandos externos para configuração manual."""
+        try:
+            profile = get_data_dir() / "config.json"
+            servers = json.loads(profile.read_text(encoding="utf-8-sig")).get("mcp_servers", []) if profile.is_file() else []
+            import mcp_presets
+            catalog = {entry["id"]: entry for entry in mcp_presets._catalog()}
+        except (OSError, ValueError, TypeError):
+            return ["Não foi possível ler a lista de servidores MCP para reparo."]
+
+        errors = []
+        for server in servers:
+            if not isinstance(server, dict) or server.get("enabled") is not True:
+                continue
+            if server.get("url"):
+                continue
+            preset = catalog.get(str(server.get("id") or ""))
+            if preset and preset.get("runtime") == "http":
+                continue
+            command = str(server.get("command") or "").strip()
+            if not command or Path(command).is_file() or shutil.which(command):
+                continue
+            if not preset or preset.get("runtime") != "binary":
+                errors.append(f"{server.get('name') or server.get('id')}: confira o comando e o PATH em Integrações.")
+                continue
+            try:
+                mcp_presets.install_binary(preset)
+            except Exception:
+                errors.append(f"{server.get('name') or server.get('id')}: não foi possível baixar o binário oficial.")
         return errors
 
 

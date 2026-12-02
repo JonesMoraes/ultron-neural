@@ -207,6 +207,7 @@ test('sendChatMessage in main.ts avoids duplicate text reply during active Live 
     attachFileInputEl,
     chatAttachmentPreviewEl,
     activePersona: 'elo',
+    activeChatProvider: 'gemini',
     personaName: (p) => (p === 'jinx' ? 'Jinx' : 'Elo'),
     liveActive: true,
     liveWs: { readyState: 1 },

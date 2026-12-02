@@ -30,7 +30,7 @@ import mcp_presets  # noqa: E402
 class McpMarketplaceCatalogTests(unittest.TestCase):
     def test_catalog_uses_exact_versions_and_package_specific_arguments(self):
         entries = {e["id"]: e for e in mcp_presets.build_preset_entries(command="npx")}
-        self.assertGreaterEqual(len(entries), 15)
+        self.assertGreaterEqual(len(entries), 20)
 
         filesystem = entries["filesystem-mcp"]
         self.assertEqual(filesystem["args"][0], "-y")
@@ -48,6 +48,14 @@ class McpMarketplaceCatalogTests(unittest.TestCase):
         memory = entries["memory-mcp"]
         self.assertTrue(memory["env"]["MEMORY_FILE_PATH"].endswith("memory.json"))
         self.assertNotIn("Desktop", memory["env"]["MEMORY_FILE_PATH"])
+
+        remote = entries["microsoft-learn-mcp"]
+        self.assertEqual(remote["runtime"], "http")
+        self.assertEqual(remote["url"], "https://learn.microsoft.com/api/mcp")
+        self.assertEqual(remote["command"], "")
+        github_remote = entries["github-remote-mcp"]
+        self.assertEqual(github_remote["auth_header_env"], "GITHUB_REMOTE_PAT")
+        self.assertIn("GITHUB_REMOTE_PAT", github_remote["secret_env"])
 
     def test_catalog_never_exposes_credentials_in_the_public_environment(self):
         for entry in mcp_presets.build_preset_entries(command="npx"):
@@ -128,6 +136,11 @@ class McpMarketplaceApiTests(unittest.TestCase):
         self.assertIn("openai-codex", ids)
         self.assertIn("github-mcp", ids)
         self.assertIn("filesystem-mcp", ids)
+        self.assertIn("microsoft-learn-mcp", ids)
+        self.assertIn("deepwiki-mcp", ids)
+        self.assertIn("cloudflare-docs-mcp", ids)
+        self.assertIn("github-remote-mcp", ids)
+        self.assertIn("cloudflare-api-mcp", ids)
         for preset in presets:
             self.assertIn("installed", preset)
             self.assertIn("secret_env", preset)
@@ -219,6 +232,21 @@ class McpMarketplaceApiTests(unittest.TestCase):
         _, payload = self._get("/api/mcp/presets")
         filesystem = next(p for p in payload["presets"] if p["id"] == "filesystem-mcp")
         self.assertTrue(filesystem["installed"])
+
+    def test_install_remote_preset_persists_endpoint_and_masks_bearer_token(self):
+        secret = "ghp_remote_preset_secret_123456"
+        status, payload = self._post("/api/mcp/presets/install", {
+            "id": "github-remote-mcp", "env": {"GITHUB_REMOTE_PAT": secret},
+        })
+        self.assertEqual(status, 200)
+        self.assertNotIn(secret, json.dumps(payload))
+        server = next(s for s in payload["config"]["mcp_servers"]
+                      if s["id"] == "github-remote-mcp")
+        self.assertEqual(server["url"], "https://api.githubcopilot.com/mcp/")
+        self.assertEqual(server["auth_header_env"], "GITHUB_REMOTE_PAT")
+        runtime_server = next(s for s in self.elo_config.get_runtime_mcp_servers()
+                              if s["id"] == "github-remote-mcp")
+        self.assertEqual(runtime_server["env"]["GITHUB_REMOTE_PAT"], secret)
 
     def test_install_never_writes_outside_the_temp_ultron_workspace(self):
         desktop = Path.home() / "Desktop"

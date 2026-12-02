@@ -192,6 +192,23 @@
       .settings-fold[open] > summary { margin-bottom: 12px; }
       .settings-fold[open] > summary::after { transform: rotate(45deg); }
       .settings-fold > summary.settings-section-title:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+      .provider-key-bank { display:grid; gap:8px; margin:10px 0; padding:10px; border:1px solid rgba(255,255,255,.12); border-radius:10px; background:rgba(255,255,255,.035); }
+      .provider-key-bank h4 { font-size:.86rem; font-weight:650; color:inherit; }
+      .provider-key-row { display:flex; align-items:center; gap:7px; flex-wrap:wrap; padding:8px 0; border-top:1px solid rgba(255,255,255,.09); }
+      .provider-key-row > span { flex:1 1 220px; font-size:.78rem; overflow-wrap:anywhere; }
+      .provider-key-row .api-key-action-btn { border:1px solid rgba(255,255,255,.18); border-radius:7px; padding:5px 9px; color:inherit; background:rgba(255,255,255,.06); cursor:pointer; }
+      .provider-key-row .api-key-action-btn:disabled { opacity:.55; cursor:wait; }
+      .integration-overview { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:8px 0 12px; }
+      .integration-summary-chip { display:inline-flex; align-items:center; gap:7px; padding:4px 9px; border:1px solid rgba(255,255,255,.14); border-radius:999px; color:rgba(255,255,255,.78); background:rgba(255,255,255,.035); font-size:.7rem; line-height:1.35; }
+      .integration-summary-chip strong { color:#fff; font-size:.72rem; }
+      .integration-summary-chip[data-state="error"], .integration-summary-chip[data-state="stale"], .integration-summary-chip[data-state="access"] { border-color:rgba(251,113,133,.38); background:rgba(251,113,133,.09); }
+      .integration-summary-chip[data-state="pending"] { border-color:rgba(251,191,36,.34); background:rgba(251,191,36,.08); }
+      .integration-summary-chip[data-state="ready"] { border-color:rgba(52,211,153,.32); background:rgba(52,211,153,.08); }
+      .integration-skill-group { display:grid; gap:8px; margin-top:12px; }
+      .integration-skill-group > .mcp-section-label { margin:4px 0 0; }
+      .mcp-form-section { padding:8px 0 12px; border-bottom:1px solid rgba(255,255,255,.09); }
+      .mcp-form-section-title { margin:0 0 4px; color:rgba(255,255,255,.9); font-size:.84rem; font-weight:650; }
+      .mcp-form-section > .settings-desc { margin:0 0 10px; font-size:.72rem; }
       .settings-fold > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
       @media (prefers-reduced-motion: reduce) {
         .settings-fold > summary.settings-section-title, .settings-fold > summary::after { transition: none; }
@@ -814,9 +831,35 @@
               </details>
               <div class="settings-form-group">
                 <label class="settings-label" for="setting-chat-provider">Provedor do chat de texto</label>
-                <select class="settings-input" id="setting-chat-provider"><option value="gemini">Google Gemini</option></select>
+                <select class="settings-input" id="setting-chat-provider">
+                  <option value="gemini">Google Gemini</option>
+                </select>
                 <p class="settings-desc">Salve esta aba para aplicar. Provedores externos recebem a mensagem digitada e exigem permissão de internet. Voz, ferramentas e anexos usam Gemini.</p>
               </div>
+              <details class="settings-fold" data-provider-keys="openai">
+                <summary class="settings-section-title">OpenAI • Chat de texto</summary>
+                <p class="settings-desc">Modelo usado nas novas mensagens de texto. Cadastre várias chaves no importador JSON abaixo e escolha qual fica ativa no banco.</p>
+                <label class="settings-label" for="setting-openai-model">Modelo OpenAI</label>
+                <input id="setting-openai-model" class="settings-input" type="text" maxlength="200" value="gpt-4.1-mini" />
+                <div class="provider-key-bank" id="provider-key-bank-openai"></div>
+              </details>
+              <details class="settings-fold" data-provider-keys="anthropic">
+                <summary class="settings-section-title">Anthropic • Chat de texto</summary>
+                <p class="settings-desc">Modelo usado nas novas mensagens de texto. Cadastre várias chaves no importador JSON abaixo e escolha qual fica ativa no banco.</p>
+                <label class="settings-label" for="setting-anthropic-model">Modelo Anthropic</label>
+                <input id="setting-anthropic-model" class="settings-input" type="text" maxlength="200" value="claude-sonnet-4-6" />
+                <div class="provider-key-bank" id="provider-key-bank-anthropic"></div>
+              </details>
+              <details class="settings-fold" id="provider-json-import">
+                <summary class="settings-section-title">Importar chaves de API por JSON</summary>
+                <p class="settings-desc">Importe em lote chaves Gemini, OpenAI e Anthropic para o cofre criptografado local do ULTRON.</p>
+                <div class="settings-input-row">
+                  <input class="settings-input" id="provider-keys-json" type="file" accept="application/json,.json" aria-label="Arquivo JSON com chaves de API" />
+                  <button class="settings-btn-inline settings-btn-primary-soft" id="provider-keys-import-btn" type="button">Importar chaves</button>
+                </div>
+                <p class="settings-desc">Formato: <code>{"providers":{"gemini":["chave"],"openai":["chave"],"anthropic":["chave"]}}</code></p>
+                <p class="settings-desc" id="provider-keys-status" role="status" aria-live="polite"></p>
+              </details>
               <details class="settings-fold" data-provider-keys="openrouter">
                 <summary class="settings-section-title">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -948,6 +991,8 @@
                 <select id="setting-reasoning-priority" class="settings-input">
                   <option value="openrouter">OpenRouter</option>
                   <option value="groq">Groq</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="anthropic">Anthropic</option>
                 </select>
               </details>
 
@@ -1109,6 +1154,15 @@
             </div>
 
             <div id="tab-panel-system" class="settings-tab-panel">
+              <details class="settings-fold" id="ultron-updates-section" open>
+                <summary class="settings-section-title">Atualizações do ULTRON</summary>
+                <p class="settings-desc">Consulte o repositório oficial e atualize o projeto quando a cópia local estiver pronta para receber as alterações.</p>
+                <div class="settings-input-row">
+                  <button class="settings-btn-inline" id="ultron-update-check" type="button">Verificar atualizações</button>
+                  <button class="settings-btn-inline settings-btn-primary-soft" id="ultron-update-apply" type="button" disabled>Baixar e instalar</button>
+                </div>
+                <p class="settings-desc" id="ultron-update-status" role="status" aria-live="polite">Ainda não verificado.</p>
+              </details>
               <details class="settings-fold">
                 <summary class="settings-section-title">Permissões das ferramentas</summary>
               <p class="settings-desc">Ative somente o que deseja permitir. Terminal e servidores MCP externos podem executar código: não são uma sandbox.</p>
@@ -1502,14 +1556,6 @@
                   </span>
                   <span>MCPs</span>
                 </button>
-                <button id="integration-tab-skills" class="settings-tab-btn" type="button"
-                  role="tab" data-integration-tab="skills" aria-controls="integration-panel-skills"
-                  aria-selected="false" tabindex="-1">
-                  <span class="tab-icon" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2zM20 14v6m-3-3h6"/></svg>
-                  </span>
-                  <span>Habilidades</span>
-                </button>
                 <button id="integration-tab-connectors" class="settings-tab-btn" type="button"
                   role="tab" data-integration-tab="connectors" aria-controls="integration-panel-connectors"
                   aria-selected="false" tabindex="-1">
@@ -1526,6 +1572,14 @@
                   </span>
                   <span>Plugins</span>
                 </button>
+                <button id="integration-tab-skills" class="settings-tab-btn" type="button"
+                  role="tab" data-integration-tab="skills" aria-controls="integration-panel-skills"
+                  aria-selected="false" tabindex="-1">
+                  <span class="tab-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2zM20 14v6m-3-3h6"/></svg>
+                  </span>
+                  <span>Habilidades</span>
+                </button>
               </div>
 
               <section id="integration-panel-skills" role="tabpanel" aria-labelledby="integration-tab-skills" hidden>
@@ -1537,6 +1591,7 @@
                   </select>
                 </div>
                 <p class="settings-desc">As habilidades orientam como o agente responde e executa tarefas.</p>
+                <div id="integration-skills-summary" class="integration-overview" role="status" aria-live="polite"></div>
                 <div id="integration-skills-list" class="mcp-list-container"></div>
               </section>
 
@@ -1555,7 +1610,7 @@
                   </h3>
                   <p id="integration-service-description" class="settings-desc" style="margin:4px 0 0 0;"></p>
                 </div>
-                <div class="mcp-header-actions">
+                <div id="integration-manual-actions" class="mcp-header-actions">
                   <button id="mcp-btn-add" class="settings-btn-inline" type="button">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
                       <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -1577,7 +1632,23 @@
 
               <!-- Visual Cards View -->
               <div id="mcp-cards-view" class="mcp-cards-view">
-                <!-- ═══ MARKETPLACE DE INTEGRAÇÕES ═══ -->
+                <div class="mcp-section-subheader">
+                  <span id="integration-installed-label" class="mcp-section-label">Minhas integrações</span>
+                  <span id="mcp-connected-count" class="mcp-count-badge">0</span>
+                </div>
+
+                <label class="settings-desc"><input type="checkbox" id="mcp-attention-only"> Precisa de atenção</label>
+                <p class="settings-desc">Pendentes, falhas e vínculos incompletos aparecem primeiro.</p>
+                <p id="mcp-overview" class="settings-desc" aria-live="polite"></p>
+                <div id="mcp-connected-list" class="mcp-list-container">
+                  <!-- Dynamic cards injected via settings.ts -->
+                </div>
+
+                <p id="integration-service-empty" class="settings-desc" hidden></p>
+
+                <!-- Catálogo recolhível para dar prioridade às integrações configuradas -->
+                <details id="integration-add-section" class="settings-fold">
+                  <summary class="settings-section-title">Adicionar integração</summary>
                 <div id="mcp-marketplace" class="mcp-marketplace">
                   <div class="marketplace-header">
                     <div class="marketplace-title-row">
@@ -1586,11 +1657,11 @@
                           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                           <polyline points="9 22 9 12 15 12 15 22"></polyline>
                         </svg>
-                        Marketplace de Integrações
+                        Catálogo de integrações
                       </span>
                       <span id="marketplace-count" class="marketplace-count-badge">0</span>
                     </div>
-                    <p class="marketplace-subtitle">Instale MCPs, conectores e skills com 1 clique — igual ao Hermes e Manus.</p>
+                    <p class="marketplace-subtitle">Explore e instale novas integrações do catálogo oficial.</p>
                     <div class="marketplace-toolbar">
                       <input id="marketplace-search" class="settings-input" type="search" placeholder="Buscar servidores MCP..." autocomplete="off" aria-label="Buscar servidores MCP" />
                       <button id="marketplace-refresh" class="marketplace-chip" type="button" title="Atualizar o catálogo do Marketplace">
@@ -1618,19 +1689,7 @@
                   </div>
                   <p id="marketplace-empty" class="marketplace-status" style="text-align:center;padding:16px 0;" hidden>Nenhum servidor MCP corresponde à sua busca.</p>
                 </div>
-
-                <div class="mcp-section-subheader">
-                  <span id="integration-installed-label" class="mcp-section-label">Cadastrados</span>
-                  <span id="mcp-connected-count" class="mcp-count-badge">0</span>
-                </div>
-
-                <label class="settings-desc"><input type="checkbox" id="mcp-attention-only"> Precisa de atenção</label>
-                <p id="mcp-overview" class="settings-desc" aria-live="polite"></p>
-                <div id="mcp-connected-list" class="mcp-list-container">
-                  <!-- Dynamic cards injected via settings.ts -->
-                </div>
-
-                <p id="integration-service-empty" class="settings-desc" hidden></p>
+                </details>
 
                 <!-- Repositório de extensões disponíveis -->
                 <details id="integration-plugin-catalog" class="settings-fold mcp-repo-wrapper" hidden><summary class="settings-section-title">Catálogo de plugins</summary>
@@ -1842,22 +1901,35 @@
             </div>
             <div class="mcp-dialog-body">
               <input type="hidden" id="mcp-form-id" />
+              <section class="mcp-form-section" aria-labelledby="mcp-form-identity-title">
+                <h5 id="mcp-form-identity-title" class="mcp-form-section-title">Identificação</h5>
+                <p class="settings-desc">Escolha um nome fácil de reconhecer na lista de integrações.</p>
+                <div class="settings-form-group">
+                  <label class="settings-label" for="mcp-form-name">Nome do servidor</label>
+                  <input id="mcp-form-name" class="settings-input" type="text" placeholder="Ex.: GitHub da empresa" />
+                </div>
+              </section>
+              <section class="mcp-form-section" aria-labelledby="mcp-form-launch-title">
+                <h5 id="mcp-form-launch-title" class="mcp-form-section-title">Inicialização</h5>
+                <p class="settings-desc">Informe o programa e os argumentos necessários para iniciar este servidor MCP.</p>
               <div class="settings-form-group">
-                <label class="settings-label" for="mcp-form-name">Nome Amigável do Servidor</label>
-                <input id="mcp-form-name" class="settings-input" type="text" placeholder="Ex: ULTRON Browser Agent (Chrome)" />
-              </div>
-              <div class="settings-form-group">
-                <label class="settings-label" for="mcp-form-command">Comando (Binário / Interpretador)</label>
+                <label class="settings-label" for="mcp-form-command">Comando</label>
                 <input id="mcp-form-command" class="settings-input" type="text" placeholder="Ex: node, python, py, npx..." />
               </div>
               <div class="settings-form-group">
-                <label class="settings-label" for="mcp-form-args">Argumentos (um por linha ou caminho do script)</label>
-                <textarea id="mcp-form-args" class="settings-textarea" style="height:80px; min-height:80px;" placeholder="Ex: "></textarea>
+                <label class="settings-label" for="mcp-form-args">Argumentos</label>
+                <textarea id="mcp-form-args" class="settings-textarea" style="height:80px; min-height:80px;" placeholder="Um argumento por linha&#10;Ex.: -y&#10;Ex.: pacote-do-servidor"></textarea>
+                <p class="settings-desc">Cada linha é enviada como um argumento separado. Deixe em branco se o comando não precisar de argumentos.</p>
               </div>
+              </section>
+              <section class="mcp-form-section" aria-labelledby="mcp-form-env-title">
+                <h5 id="mcp-form-env-title" class="mcp-form-section-title">Credenciais e ambiente (opcional)</h5>
+                <p class="settings-desc">Use JSON com pares nome e valor. Segredos informados aqui ficam no cofre local do ULTRON.</p>
               <div class="settings-form-group">
-                <label class="settings-label" for="mcp-form-env">Variáveis de Ambiente (JSON opcional)</label>
+                <label class="settings-label" for="mcp-form-env">Variáveis de ambiente em JSON</label>
                 <input id="mcp-form-env" class="settings-input" type="text" placeholder='Ex: {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}' />
               </div>
+              </section>
               <div class="mcp-form-switch-row">
                 <label class="mcp-toggle-switch">
                   <input id="mcp-form-enabled" type="checkbox" checked />
@@ -1900,6 +1972,7 @@
     <!-- Marketplace MCP (catálogo curado + instalação em 1 clique) -->
     <script type="module">
       import { initMarketplace } from "./assets/marketplace.js";
+      import "./provider-settings.js";
       initMarketplace();
       window.addEventListener("elo:open-settings", (ev) => {
         const tab = ev && ev.detail ? ev.detail.tab : "";
@@ -1913,5 +1986,6 @@
 
 
     <script defer src="./assets/persona-toggle.js"></script>
+    <script defer src="./ultron-updates.js"></script>
   </body>
 </html>

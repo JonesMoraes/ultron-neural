@@ -2688,3 +2688,68 @@ option:hover, option:checked, option:focus {
 
 
 
+.provider-chat-settings {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid rgba(86, 196, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(10, 24, 40, 0.38);
+}
+
+.provider-model-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.provider-model-grid .settings-label {
+  display: grid;
+  gap: 6px;
+}
+
+.provider-key-banks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.provider-key-bank {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+}
+
+.provider-key-bank h4 {
+  margin: 0 0 5px;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.provider-key-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 0.76rem;
+}
+
+.provider-key-row > span {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+  color: rgba(255, 255, 255, 0.76);
+}
+
+.provider-keys-status {
+  min-height: 1.2em;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+@media (max-width: 720px) {
+  .provider-model-grid,
+  .provider-key-banks {
+    grid-template-columns: 1fr;
+  }
+}

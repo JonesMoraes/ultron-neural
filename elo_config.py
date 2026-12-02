@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 import threading
 import uuid
+from urllib.parse import urlsplit
 from commercial_paths import get_data_dir
 from secret_store import read_secrets, write_secrets
 from elo_reasoning import public_settings, update_settings
@@ -24,6 +25,11 @@ LOCK = threading.RLock()
 MASK = '********'
 _LAST_TEST_KEY_META = threading.local()
 _KEY_STATUSES = {'untested', 'available', 'rate_limit', 'invalid'}
+_EXTERNAL_KEY_PROVIDERS = ('openai', 'anthropic')
+_EXTERNAL_DEFAULT_MODELS = {
+    'openai': 'gpt-4.1-mini',
+    'anthropic': 'claude-sonnet-4-6',
+}
 from gemini_models import LIVE_MODEL, TEXT_MODELS
 SUPPORTED_TEXT_MODELS = TEXT_MODEL_FALLBACK_CHAIN = TEXT_MODELS
 SUPPORTED_LIVE_MODELS = LIVE_MODEL_FALLBACK_CHAIN = (LIVE_MODEL,)
@@ -313,6 +319,286 @@ def _public_api_key_bank(secret: dict) -> dict:
     }
 
 
+def _sync_external_provider_key_bank_locked(secret: dict, provider: str) -> tuple[list[dict], str | None]:
+    """Normalize one non-Gemini key bank stored inside the encrypted secret vault."""
+    provider_banks = secret.get('provider_api_keys')
+    if not isinstance(provider_banks, dict):
+        provider_banks = {}
+        secret['provider_api_keys'] = provider_banks
+    bank = provider_banks.get(provider)
+    if not isinstance(bank, dict):
+        bank = {}
+        provider_banks[provider] = bank
+
+    entries: list[dict] = []
+    seen_keys: set[str] = set()
+    seen_ids: set[str] = set()
+    raw_entries = bank.get('keys')
+    if isinstance(raw_entries, list):
+        for index, item in enumerate(raw_entries):
+            if not isinstance(item, dict):
+                continue
+            key = item.get('key')
+            if not isinstance(key, str):
+                continue
+            key = key.strip()
+            if (not _is_usable_raw_key(key) or len(key) > 1000
+                    or any(ord(char) <= 32 or ord(char) > 126 for char in key)
+                    or key in seen_keys):
+                continue
+            seen_keys.add(key)
+            key_id = str(item.get('id') or '').strip() or f'{provider}-{index + 1}'
+            while key_id in seen_ids:
+                key_id = f'{provider}-{uuid.uuid4().hex[:8]}'
+            seen_ids.add(key_id)
+            label = item.get('label')
+            if not isinstance(label, str) or any(ord(char) < 32 for char in label):
+                label = ''
+            label = label.strip()[:80] or f'{provider.title()} {len(entries) + 1}'
+            status = item.get('status')
+            if status not in _KEY_STATUSES:
+                status = 'untested'
+            checked_at = item.get('last_checked_at')
+            if not isinstance(checked_at, str):
+                checked_at = ''
+            entries.append({
+                'id': key_id,
+                'label': label,
+                'key': key,
+                'status': status,
+                'last_checked_at': checked_at.strip()[:64],
+            })
+
+    active_id = str(bank.get('active_id') or '').strip() or None
+    if not any(entry['id'] == active_id for entry in entries):
+        active_id = entries[0]['id'] if entries else None
+    bank['keys'] = entries
+    if active_id:
+        bank['active_id'] = active_id
+    else:
+        bank.pop('active_id', None)
+    return entries, active_id
+
+
+def _public_provider_key_bank(entries: list[dict], active_id: str | None) -> dict:
+    public_entries = [{
+        'id': entry['id'],
+        'label': entry['label'],
+        'masked': mask_api_key(entry['key']),
+        'active': entry['id'] == active_id,
+        'status': entry['status'],
+        'last_checked_at': entry.get('last_checked_at', ''),
+    } for entry in entries]
+    return {
+        'total': len(public_entries),
+        'available': sum(1 for entry in entries if entry['status'] in ('available', 'untested')),
+        'active_id': active_id,
+        'keys': public_entries,
+    }
+
+
+def _migrate_legacy_provider_keys_locked(secret: dict) -> bool:
+    """Move legacy per-provider `reasoning.<provider>.key` values into key banks."""
+    reasoning = secret.get('reasoning')
+    if not isinstance(reasoning, dict):
+        return False
+    changed = False
+    for provider in _EXTERNAL_KEY_PROVIDERS:
+        settings = reasoning.get(provider)
+        if not isinstance(settings, dict) or 'key' not in settings:
+            continue
+        legacy_key = settings.pop('key')
+        if isinstance(legacy_key, str) and _is_usable_raw_key(legacy_key.strip()):
+            legacy_key = legacy_key.strip()
+            entries, active_id = _sync_external_provider_key_bank_locked(secret, provider)
+            if not any(entry['key'] == legacy_key for entry in entries):
+                new_id = f'{provider}-{uuid.uuid4().hex[:8]}'
+                entries.append({
+                    'id': new_id,
+                    'label': f'{provider.title()} Principal',
+                    'key': legacy_key,
+                    'status': 'untested',
+                    'last_checked_at': '',
+                })
+                bank = secret['provider_api_keys'][provider]
+                bank['keys'] = entries
+                if not active_id:
+                    bank['active_id'] = new_id
+            elif not active_id:
+                secret['provider_api_keys'][provider]['active_id'] = next(
+                    entry['id'] for entry in entries if entry['key'] == legacy_key
+                )
+        changed = True
+    return changed
+
+
+def import_provider_api_keys(payload: dict) -> dict:
+    """Validate and atomically import Gemini, OpenAI and Anthropic keys into the vault."""
+    if not isinstance(payload, dict) or not isinstance(payload.get('providers'), dict):
+        raise ValueError('O JSON precisa conter um objeto "providers".')
+    raw_providers = payload['providers']
+    unknown = set(raw_providers) - {'gemini', *_EXTERNAL_KEY_PROVIDERS}
+    if unknown:
+        raise ValueError('O JSON contém um provedor não suportado.')
+
+    prepared: dict[str, list[dict[str, str]]] = {}
+    for provider, raw_entries in raw_providers.items():
+        if not isinstance(raw_entries, list):
+            raise ValueError('Cada provedor deve conter uma lista de chaves.')
+        parsed: list[dict[str, str]] = []
+        for item in raw_entries:
+            if isinstance(item, str):
+                key, label = item, ''
+            elif isinstance(item, dict):
+                key_value = item.get('key') if 'key' in item else item.get('api_key')
+                label_value = item.get('label', '')
+                if not isinstance(key_value, str) or not isinstance(label_value, str):
+                    raise ValueError('Uma chave ou rótulo do JSON tem formato inválido.')
+                key, label = key_value, label_value
+            else:
+                raise ValueError('Cada chave deve ser texto ou um objeto com key e label.')
+            key = key.strip()
+            label = label.strip()
+            if (not _is_usable_raw_key(key) or len(key) > 1000
+                    or any(ord(char) <= 32 or ord(char) > 126 for char in key)):
+                raise ValueError('Uma chave do JSON tem formato inválido.')
+            if len(label) > 80 or any(ord(char) < 32 for char in label):
+                raise ValueError('Um rótulo do JSON tem formato inválido.')
+            parsed.append({'key': key, 'label': label})
+        prepared[provider] = parsed
+
+    if not any(prepared.values()):
+        raise ValueError('O JSON não contém chaves para importar.')
+
+    with LOCK:
+        try:
+            secret = copy.deepcopy(read_secrets())
+        except RuntimeError:
+            raise ValueError('Não foi possível abrir o cofre local; nenhuma chave foi importada.') from None
+        if not isinstance(secret, dict):
+            raise ValueError('O cofre local tem formato inválido; nenhuma chave foi importada.')
+        _migrate_legacy_provider_keys_locked(secret)
+
+        current: dict[str, tuple[list[dict], str | None]] = {}
+        for provider in prepared:
+            if provider == 'gemini':
+                entries, active_id = _sync_key_bank_locked(secret)
+            else:
+                entries, active_id = _sync_external_provider_key_bank_locked(secret, provider)
+            current[provider] = (entries, active_id)
+
+        additions: dict[str, list[dict[str, str]]] = {}
+        duplicates = 0
+        for provider, incoming in prepared.items():
+            existing_entries = current[provider][0]
+            existing_keys = {entry['key'] for entry in existing_entries}
+            additions[provider] = []
+            for item in incoming:
+                if item['key'] in existing_keys:
+                    duplicates += 1
+                    continue
+                existing_keys.add(item['key'])
+                additions[provider].append(item)
+            if len(existing_entries) + len(additions[provider]) > 50:
+                raise ValueError(f'O banco de chaves {provider.title()} não pode ultrapassar 50 itens.')
+
+        added = 0
+        for provider, incoming in additions.items():
+            entries, active_id = current[provider]
+            for item in incoming:
+                new_id = f'{provider}-{uuid.uuid4().hex[:8]}'
+                entry = {
+                    'id': new_id,
+                    'label': item['label'] or f'{provider.title()} {len(entries) + 1}',
+                    'key': item['key'],
+                    'status': 'untested',
+                    'last_checked_at': '',
+                }
+                entries.append(entry)
+                if not active_id:
+                    active_id = new_id
+                added += 1
+            if provider == 'gemini':
+                secret['api_keys'] = entries
+                if active_id:
+                    secret['active_key_id'] = active_id
+                    secret['google_key'] = next(entry['key'] for entry in entries if entry['id'] == active_id)
+                else:
+                    secret.pop('active_key_id', None)
+                    secret.pop('google_key', None)
+            else:
+                secret.setdefault('provider_api_keys', {})[provider] = {
+                    'keys': entries,
+                    **({'active_id': active_id} if active_id else {}),
+                }
+
+        write_secrets(secret)
+        _refresh_env_api_keys(secret.get('google_key', ''))
+        return {'added': added, 'duplicates': duplicates, 'config': get_config()}
+
+
+def activate_provider_api_key(provider: str, key_id: str) -> dict:
+    if provider not in _EXTERNAL_KEY_PROVIDERS:
+        raise ValueError('Provedor inválido.')
+    with LOCK:
+        secret = read_secrets()
+        entries, _ = _sync_external_provider_key_bank_locked(secret, provider)
+        if not any(entry['id'] == key_id for entry in entries):
+            raise ValueError('Chave não encontrada no banco.')
+        secret['provider_api_keys'][provider]['active_id'] = key_id
+        write_secrets(secret)
+        return get_config()
+
+
+def remove_provider_api_key(provider: str, key_id: str) -> dict:
+    if provider not in _EXTERNAL_KEY_PROVIDERS:
+        raise ValueError('Provedor inválido.')
+    with LOCK:
+        secret = read_secrets()
+        entries, active_id = _sync_external_provider_key_bank_locked(secret, provider)
+        kept = [entry for entry in entries if entry['id'] != key_id]
+        if len(kept) == len(entries):
+            raise ValueError('Chave não encontrada no banco.')
+        bank = secret['provider_api_keys'][provider]
+        bank['keys'] = kept
+        if active_id == key_id:
+            if kept:
+                bank['active_id'] = kept[0]['id']
+            else:
+                bank.pop('active_id', None)
+        write_secrets(secret)
+        return get_config()
+
+
+def get_provider_api_key(provider: str, key_id: str | None = None) -> str:
+    if provider not in _EXTERNAL_KEY_PROVIDERS:
+        return ''
+    with LOCK:
+        try:
+            secret = read_secrets()
+        except RuntimeError:
+            return ''
+        entries, active_id = _sync_external_provider_key_bank_locked(secret, provider)
+        target = key_id or active_id
+        entry = next((item for item in entries if item['id'] == target), None)
+        return entry['key'] if entry else ''
+
+
+def set_provider_api_key_status(provider: str, key_id: str, status: str) -> dict:
+    if provider not in _EXTERNAL_KEY_PROVIDERS or status not in _KEY_STATUSES:
+        raise ValueError('Provedor ou estado da chave inválido.')
+    with LOCK:
+        secret = read_secrets()
+        entries, _ = _sync_external_provider_key_bank_locked(secret, provider)
+        entry = next((item for item in entries if item['id'] == key_id), None)
+        if not entry:
+            raise ValueError('Chave não encontrada no banco.')
+        entry['status'] = status
+        entry['last_checked_at'] = datetime.now(timezone.utc).isoformat()
+        write_secrets(secret)
+        return get_config()
+
+
 def _read_env_local():
     try:
         secret = read_secrets()
@@ -327,10 +613,30 @@ def _read_env_local():
             'ELO_GEMINI_MODEL':meta['live_model'], 'ELO_GEMINI_TEXT_MODEL':meta['text_model'],
             'ELO_THINKING_LEVEL':meta.get('thinking_level', 'MEDIUM')}
 
+def _hydrate_remote_mcp_servers(servers):
+    """Restore catalog endpoint metadata for remote MCPs saved by older ULTRON builds."""
+    if not isinstance(servers, list):
+        return servers
+    try:
+        import mcp_presets
+        remote = {entry['id']: entry for entry in mcp_presets._catalog()
+                  if entry.get('runtime') == 'http'}
+    except Exception:
+        return servers
+    for server in servers:
+        if not isinstance(server, dict):
+            continue
+        preset = remote.get(server.get('id'))
+        if preset and not str(server.get('url') or '').strip():
+            server['url'] = preset.get('url', '')
+            server['auth_header_env'] = preset.get('auth_header_env', '')
+    return servers
+
 def get_runtime_mcp_servers():
     with LOCK:
         cfg = _read_config_json()
         servers = copy.deepcopy(cfg.get('mcp_servers', []))
+        _hydrate_remote_mcp_servers(servers)
         try:
             values = read_secrets().get('mcp_env', {})
         except RuntimeError:
@@ -347,15 +653,27 @@ def get_config(mask_secrets=True):
             secret = read_secrets()
         except RuntimeError:
             secret = {}
+        if _migrate_legacy_provider_keys_locked(secret):
+            write_secrets(secret)
         bank = _public_api_key_bank(secret)
         has_key = bool(secret.get('google_key'))
+        reasoning = public_settings(secret.get('reasoning', {}))
+        for provider in _EXTERNAL_KEY_PROVIDERS:
+            entries, active_id = _sync_external_provider_key_bank_locked(secret, provider)
+            provider_settings = reasoning.setdefault(provider, {
+                'model': _EXTERNAL_DEFAULT_MODELS[provider],
+                'has_key': False,
+            })
+            provider_settings['has_key'] = bool(entries)
+            provider_settings['key_bank'] = _public_provider_key_bank(entries, active_id)
         servers = copy.deepcopy(cfg.get('mcp_servers', []))
+        _hydrate_remote_mcp_servers(servers)
         for server in servers:
             server['env'] = {name:MASK for name in secret.get('mcp_env', {}).get(server['id'], {})}
         return {**meta, 'app_settings': copy.deepcopy(meta), 'has_api_key':has_key,
                 'api_key_masked':MASK if has_key else '',
                 'api_key_bank': bank,
-                'reasoning': public_settings(secret.get('reasoning', {})),
+                'reasoning': reasoning,
                 'available_voices':OFFICIAL_VOICES,
                 'location':_location_update(DEFAULTS['location'], cfg.get('location', {})),
                 'weather_user_agent':cfg.get('weather_user_agent', ''),
@@ -460,13 +778,26 @@ def save_config(updates):
                     if value == MASK:
                         value = secret.get('mcp_env', {}).get(ident, {}).get(name, '')
                     values[name] = value
+                remote_url = str(item.get('url','')).strip()
+                if remote_url:
+                    parsed_remote = urlsplit(remote_url)
+                    if (parsed_remote.scheme != 'https' or not parsed_remote.hostname
+                            or parsed_remote.username or parsed_remote.password or parsed_remote.fragment
+                            or len(remote_url) > 512):
+                        raise ValueError('URL MCP remoto inválida; use um endereço HTTPS válido.')
+                auth_header_env = str(item.get('auth_header_env','')).strip()
+                if auth_header_env and not re.fullmatch(r'[A-Z_][A-Z0-9_]{0,79}', auth_header_env):
+                    raise ValueError('Nome de variável de autenticação MCP inválido.')
                 envs[ident] = values
                 cleaned.append({'id':ident, 'name':str(item.get('name',ident)),
                                 'enabled':item.get('enabled') is True,
-                                'command':str(item.get('command','')), 'args':args})
+                                'command':str(item.get('command','')), 'args':args,
+                                'url':remote_url,
+                                'auth_header_env':auth_header_env})
             cfg['mcp_servers'] = cleaned
             secret['mcp_env'] = envs
         if 'reasoning' in updates:
+            _migrate_legacy_provider_keys_locked(secret)
             secret['reasoning'] = update_settings(secret.get('reasoning', {}), updates['reasoning'])
         # Gravar só depois de validar toda a entrada.
         write_secrets(secret)

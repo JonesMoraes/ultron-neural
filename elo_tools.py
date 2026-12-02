@@ -1046,6 +1046,7 @@ _TOOL_EFFECT_ACTION_MAP: dict[str, tuple[str, bool]] = {
     "computer_crop": ("computer_action", True),
     "computer_focus_window": ("computer_action", True),
     "computer_list_windows": ("computer_action", True),
+    "control_windows_brightness": ("computer_action", True),
     "browser_open_url": ("open_app", True),
     "browser_search": ("open_app", True),
     "open_chrome_chatgpt_extension": ("open_app", True),
@@ -11374,6 +11375,175 @@ def _get_computer_engine():
         return None
 
 
+def _windows_brightness_wmi(action: str, amount: int) -> dict[str, int]:
+    """Controls internal laptop panels through the Windows monitor WMI provider."""
+    if action not in {"status", "set", "increase", "decrease"} or type(amount) is not int or not 0 <= amount <= 100:
+        raise ValueError("Invalid brightness request")
+    script = r"""
+$ErrorActionPreference = 'Stop'
+try {
+  $action = '__ACTION__'
+  $amount = __AMOUNT__
+  $monitors = @(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness)
+  $methods = @(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods)
+  if ($monitors.Count -eq 0 -or $methods.Count -eq 0) { throw 'No WMI brightness monitors.' }
+  $changed = 0
+  foreach ($monitor in $monitors) {
+    $current = [int]$monitor.CurrentBrightness
+    if ($action -eq 'set') { $target = $amount }
+    elseif ($action -eq 'increase') { $target = [Math]::Min(100, $current + $amount) }
+    elseif ($action -eq 'decrease') { $target = [Math]::Max(0, $current - $amount) }
+    else { $target = $current }
+    if ($action -ne 'status') {
+      $methodIndex = [Math]::Min($changed, $methods.Count - 1)
+      $result = Invoke-CimMethod -InputObject $methods[$methodIndex] -MethodName WmiSetBrightness -Arguments @{ Timeout = [uint32]0; Brightness = [byte]$target }
+      if ($result.ReturnValue -ne 0) { throw 'Monitor rejected the brightness change.' }
+    }
+    $changed++
+  }
+  if ($action -ne 'status') { Start-Sleep -Milliseconds 150 }
+  $after = @(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness)
+  $levels = @($after | ForEach-Object { [int]$_.CurrentBrightness })
+  $average = [int][Math]::Round(($levels | Measure-Object -Average).Average)
+  @{ average = $average; displays = $after.Count } | ConvertTo-Json -Compress
+} catch { [Console]::Error.WriteLine('Windows brightness provider unavailable.'); exit 2 }
+""".replace("__ACTION__", action).replace("__AMOUNT__", str(amount))
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    if not powershell:
+        raise RuntimeError("O PowerShell do Windows não foi encontrado.")
+    completed = subprocess.run(
+        [powershell, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=12,
+        **_subprocess_no_window_kwargs(),
+    )
+    if completed.returncode != 0:
+        raise RuntimeError("O painel não oferece controle de brilho WMI.")
+    payload = json.loads(completed.stdout.strip().splitlines()[-1])
+    return {"average": int(payload["average"]), "displays": int(payload["displays"])}
+
+
+def _windows_brightness_ddc(action: str, amount: int) -> dict[str, int]:
+    """Controls external DDC/CI monitors through the native dxva2 API."""
+    if sys.platform != "win32":
+        raise RuntimeError("Controle de brilho disponível apenas no Windows.")
+    class PhysicalMonitor(ctypes.Structure):
+        _fields_ = [("handle", ctypes.c_void_p), ("description", wintypes.WCHAR * 128)]
+
+    dxva2 = ctypes.WinDLL("dxva2", use_last_error=True)
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    physical_handles = []
+    supported = []
+    get_count = dxva2.GetNumberOfPhysicalMonitorsFromHMONITOR
+    get_count.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD)]
+    get_count.restype = wintypes.BOOL
+    get_physical = dxva2.GetPhysicalMonitorsFromHMONITOR
+    get_physical.argtypes = [ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(PhysicalMonitor)]
+    get_physical.restype = wintypes.BOOL
+    get_brightness = dxva2.GetMonitorBrightness
+    get_brightness.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD),
+                               ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD)]
+    get_brightness.restype = wintypes.BOOL
+    set_brightness = dxva2.SetMonitorBrightness
+    set_brightness.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+    set_brightness.restype = wintypes.BOOL
+
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, ctypes.c_void_p, ctypes.c_void_p,
+                                       ctypes.POINTER(wintypes.RECT), ctypes.c_ssize_t)
+
+    def enumerate_monitor(handle, _hdc, _rect, _data):
+        count = wintypes.DWORD()
+        if not get_count(handle, ctypes.byref(count)) or count.value == 0:
+            return True
+        monitors = (PhysicalMonitor * count.value)()
+        if not get_physical(handle, count, monitors):
+            return True
+        for physical in monitors:
+            physical_handles.append(physical)
+            minimum, current, maximum = wintypes.DWORD(), wintypes.DWORD(), wintypes.DWORD()
+            if get_brightness(physical.handle, ctypes.byref(minimum), ctypes.byref(current), ctypes.byref(maximum)):
+                if maximum.value > minimum.value:
+                    supported.append((physical, minimum.value, current.value, maximum.value))
+        return True
+
+    callback = callback_type(enumerate_monitor)
+    user32.EnumDisplayMonitors.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.RECT), callback_type, ctypes.c_ssize_t]
+    user32.EnumDisplayMonitors.restype = wintypes.BOOL
+    try:
+        if not user32.EnumDisplayMonitors(None, None, callback, 0) or not supported:
+            raise RuntimeError("Nenhum monitor DDC/CI com brilho ajustável foi encontrado.")
+        for physical, minimum, current, maximum in supported:
+            current_percent = round((current - minimum) * 100 / (maximum - minimum))
+            if action == "set":
+                target_percent = amount
+            elif action == "increase":
+                target_percent = min(100, current_percent + amount)
+            elif action == "decrease":
+                target_percent = max(0, current_percent - amount)
+            else:
+                target_percent = current_percent
+            if action != "status":
+                target = minimum + round((maximum - minimum) * target_percent / 100)
+                if not set_brightness(physical.handle, target):
+                    raise RuntimeError("Um dos monitores recusou o ajuste de brilho.")
+        if action != "status":
+            time.sleep(0.15)
+        after = []
+        for physical, minimum, _current, maximum in supported:
+            low, current, high = wintypes.DWORD(), wintypes.DWORD(), wintypes.DWORD()
+            if get_brightness(physical.handle, ctypes.byref(low), ctypes.byref(current), ctypes.byref(high)):
+                after.append(round((current.value - low.value) * 100 / max(1, high.value - low.value)))
+        return {"average": round(sum(after) / len(after)) if after else 0, "displays": len(supported)}
+    finally:
+        if physical_handles:
+            handles = (PhysicalMonitor * len(physical_handles))(*physical_handles)
+            destroy = dxva2.DestroyPhysicalMonitors
+            destroy.argtypes = [wintypes.DWORD, ctypes.POINTER(PhysicalMonitor)]
+            destroy.restype = wintypes.BOOL
+            destroy(len(physical_handles), handles)
+
+
+@_tool_hook
+def control_windows_brightness(action: str = "status", brightness_percent: int = -1) -> str:
+    """Consulta ou ajusta o brilho de telas do Windows, em notebooks (WMI) e monitores DDC/CI.
+
+    Args:
+        action: 'status', 'set', 'increase' ou 'decrease'.
+        brightness_percent: Para 'set', nível de 0 a 100. Para aumentar/reduzir, variação em pontos percentuais (padrão 10).
+    """
+    action = str(action or "status").strip().lower()
+    aliases = {"consultar": "status", "ver": "status", "definir": "set", "ajustar": "set",
+               "aumentar": "increase", "subir": "increase", "diminuir": "decrease", "reduzir": "decrease"}
+    action = aliases.get(action, action)
+    if action not in {"status", "set", "increase", "decrease"}:
+        return "Ação inválida. Use status, set, increase ou decrease."
+    if action == "set":
+        if type(brightness_percent) is not int or not 0 <= brightness_percent <= 100:
+            return "Informe um nível de brilho inteiro entre 0 e 100."
+        amount = brightness_percent
+    elif action in {"increase", "decrease"}:
+        if brightness_percent == -1:
+            amount = 10
+        elif type(brightness_percent) is int and 1 <= brightness_percent <= 100:
+            amount = brightness_percent
+        else:
+            return "Informe um ajuste inteiro entre 1 e 100 pontos percentuais."
+    else:
+        amount = 0
+    if sys.platform != "win32":
+        return "O controle de brilho está disponível apenas no Windows."
+    result = None
+    try:
+        result = _windows_brightness_wmi(action, amount)
+    except Exception:
+        try:
+            result = _windows_brightness_ddc(action, amount)
+        except Exception:
+            logger.info("[control_windows_brightness] WMI e DDC/CI indisponíveis para o monitor atual.")
+            return "Não encontrei uma tela com controle de brilho disponível. Em monitores externos, habilite DDC/CI no menu do próprio monitor."
+    label = "Brilho atual" if action == "status" else "Brilho ajustado"
+    return f"{label}: {result['average']}% em {result['displays']} tela(s)."
+
+
 @_tool_hook
 def computer_list_windows(only_visible: bool = True) -> str:
     """Lista todas as janelas abertas no Windows (título, HWND, coordenadas e processo).
@@ -11978,6 +12148,7 @@ TOOL_REGISTRY: dict[str, Callable[..., Any]] = {
     "list_available_songs": list_available_songs,
     "load_music_folder": load_music_folder,
     "control_media_playback": control_media_playback,
+    "control_windows_brightness": control_windows_brightness,
     "send_chat_message": send_chat_message,
     "get_current_time": get_current_time,
     "get_sports_scoreboard": get_sports_scoreboard,

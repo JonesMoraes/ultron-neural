@@ -1,3 +1,5 @@
+import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,6 +57,42 @@ class DependencyManagerTests(unittest.TestCase):
         self.assertEqual(Path(calls[0][0][-1]).name, "requirements.txt")
         self.assertIn("ci", calls[1][0])
         self.assertIn("--ignore-scripts", calls[1][0])
+
+    def test_remote_mcp_urls_are_not_misreported_as_missing_executables(self):
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as data:
+            frontend = Path(root) / "frontend" / "dist"
+            frontend.mkdir(parents=True)
+            (frontend / "index.html").write_text("ok", encoding="utf-8")
+            (Path(data) / "config.json").write_text(json.dumps({"mcp_servers": [
+                # Older profiles may have the remote preset saved without URL metadata.
+                {"id": "microsoft-learn-mcp", "name": "Microsoft Learn", "enabled": True,
+                 "command": ""},
+                {"id": "cloudflare-docs-mcp", "name": "Cloudflare Docs", "enabled": True,
+                 "command": ""},
+            ]}), encoding="utf-8")
+            manager = DependencyManager(Path(root), bundled=False)
+            manager.check_python = Mock(return_value={"name": "Python", "ok": True, "detail": "OK"})
+            manager.npm = Mock(return_value=[])
+            with patch.dict(os.environ, {"ELO_DATA_DIR": data}):
+                checks = manager.check()
+            mcp = next(check for check in checks if check["name"] == "Conectores MCP")
+            self.assertTrue(mcp["ok"])
+            self.assertIn("2 conector(es)", mcp["detail"])
+
+    def test_mcp_repair_reinstalls_missing_known_binary_and_skips_remote_servers(self):
+        with tempfile.TemporaryDirectory() as data:
+            missing_binary = str(Path(data) / "github-mcp-server.exe")
+            (Path(data) / "config.json").write_text(json.dumps({"mcp_servers": [
+                {"id": "github-mcp", "name": "GitHub local", "enabled": True,
+                 "command": missing_binary, "args": []},
+                {"id": "microsoft-learn-mcp", "name": "Microsoft Learn", "enabled": True,
+                 "command": ""},
+            ]}), encoding="utf-8")
+            with patch.dict(os.environ, {"ELO_DATA_DIR": data}), patch(
+                "mcp_presets.install_binary", return_value=Path(missing_binary)
+            ) as install_binary:
+                self.assertEqual(self.manager.repair_mcp_binaries(), [])
+            install_binary.assert_called_once()
 
 
 if __name__ == "__main__":

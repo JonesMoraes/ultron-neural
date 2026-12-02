@@ -81,6 +81,7 @@ _live_clients_count: int = 0
 # Limite padrão de corpo JSON; somente /api/chat aceita anexos de até 20 MB em base64.
 _MAX_JSON_BODY = 256 * 1024
 _MAX_CHAT_BODY = 28 * 1024 * 1024
+_MAX_PROVIDER_IMPORT_BODY = 1024 * 1024
 
 # Máximo de tentativas de reconexão quando o Google Gemini retorna service_unavailable.
 # O intervalo aumenta 3 segundos a cada retry, com limite de 30 segundos.
@@ -89,7 +90,11 @@ MAX_UNAVAILABLE_RETRIES = 6
 
 def _max_body_for_path(path: str | None) -> int:
     clean = (path or '').split('?', 1)[0]
-    return _MAX_CHAT_BODY if clean == '/api/chat' else _MAX_JSON_BODY
+    if clean == '/api/chat':
+        return _MAX_CHAT_BODY
+    if clean == '/api/config/provider-keys/import':
+        return _MAX_PROVIDER_IMPORT_BODY
+    return _MAX_JSON_BODY
 
 
 def reset_client_lifecycle_state() -> None:
@@ -2683,6 +2688,31 @@ def _local_chat_reply(text: str) -> str | None:
     return control_media_playback(action, volume_percent=percent)
 
 
+def _external_provider_chat_reply(provider: str, reasoning: dict, text: str, persona: str) -> str:
+    """Use a provider key bank and the selected persona's recent session, recording only success."""
+    import elo_config
+    import elo_memory
+    from elo_reasoning import chat_reply
+
+    provider_config = {
+        'key': elo_config.get_provider_api_key(provider),
+        'model': reasoning.get(provider, {}).get('model', ''),
+        'system_instruction': f"{elo_config.get_soul(persona)}\n\nResponda no idioma do usuário. A persona atual é {persona}.",
+    }
+    with elo_memory.persona_scope(persona):
+        previous_turns = elo_memory.get_current_session_turns()[-28:]
+    history = [
+        {'role': turn.get('role'), 'content': str(turn.get('content') or '')}
+        for turn in previous_turns
+        if isinstance(turn, dict) and turn.get('role') in ('user', 'assistant')
+    ]
+    reply = chat_reply(provider, provider_config, text, persona, history=history)
+    with elo_memory.persona_scope(persona):
+        elo_memory.record_turn('user', text)
+        elo_memory.record_turn('assistant', reply)
+    return reply
+
+
 def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
     try:
         handler.connection.settimeout(60)
@@ -2694,7 +2724,13 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
             return
 
         persona = 'jinx' if payload.get('persona') == 'jinx' else 'elo'
-        local_reply = _local_chat_reply(text) if not attachment else None
+        from secret_store import read_secrets
+        try:
+            reasoning = read_secrets().get('reasoning', {})
+        except RuntimeError:
+            reasoning = {}
+        provider = reasoning.get('chat_provider', 'gemini')
+        local_reply = _local_chat_reply(text) if not attachment and provider == 'gemini' else None
         if local_reply is not None:
             _json_response(handler, 200, {"reply": local_reply, "routed": "text"})
             return
@@ -2734,14 +2770,7 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
 
         if _live_clients_count <= 0:
             set_state("thinking")
-        from secret_store import read_secrets
-        from elo_reasoning import chat_reply
         from tool_policy import check_tool
-        try:
-            reasoning = read_secrets().get('reasoning', {})
-        except RuntimeError:
-            reasoning = {}
-        provider = reasoning.get('chat_provider', 'gemini')
         if provider == 'gemini':
             reply = _get_gemini_chat(persona).ask(text, attachment=attachment)
         else:
@@ -2751,7 +2780,7 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
                     raise ValueError(denied)
                 if attachment:
                     raise ValueError('Selecione Gemini para conversar com anexos.')
-                reply = chat_reply(provider, reasoning.get(provider, {}), text, persona)
+                reply = _external_provider_chat_reply(provider, reasoning, text, persona)
             except Exception as exc:
                 if _live_clients_count <= 0:
                     set_state("idle")
@@ -3587,7 +3616,7 @@ def _handle_api_mcp_preset_install(handler: http.server.BaseHTTPRequestHandler) 
             })
             return
 
-        command = preset['command']
+        command = preset.get('command', '')
         if preset.get('runtime') == 'binary':
             # Binários oficiais (ex.: GitHub MCP) são baixados para
             # %TEMP%\Ultron\mcp\bin — nunca para a Área de Trabalho.
@@ -3596,7 +3625,9 @@ def _handle_api_mcp_preset_install(handler: http.server.BaseHTTPRequestHandler) 
 
         entry = {'id': preset['id'], 'name': preset['name'], 'enabled': True,
                  'command': command, 'args': list(preset['args']),
-                 'env': merged_env, 'tools_count': preset.get('tools_count', '')}
+                 'env': merged_env, 'url': preset.get('url', ''),
+                 'auth_header_env': preset.get('auth_header_env', ''),
+                 'tools_count': preset.get('tools_count', '')}
         if existing is None:
             servers.append(entry)
         else:
@@ -4300,13 +4331,65 @@ def _handle_api_reasoning_test_key(handler: http.server.BaseHTTPRequestHandler) 
         _json_response(handler, 400, {"ok": False, "error": "Formato de chave inválido."})
         return
     if not key.strip():
-        try:
-            key = read_secrets().get("reasoning", {}).get(provider, {}).get("key", "")
-        except RuntimeError:
-            _json_response(handler, 500, {"ok": False, "error": "Não foi possível abrir o cofre local."})
-            return
+        if provider in ('openai', 'anthropic'):
+            try:
+                import elo_config
+                key = elo_config.get_provider_api_key(provider)
+            except RuntimeError:
+                _json_response(handler, 500, {"ok": False, "error": "Não foi possível abrir o cofre local."})
+                return
+        else:
+            try:
+                key = read_secrets().get("reasoning", {}).get(provider, {}).get("key", "")
+            except RuntimeError:
+                _json_response(handler, 500, {"ok": False, "error": "Não foi possível abrir o cofre local."})
+                return
     status, result = test_provider_key(provider, key.strip())
     _json_response(handler, status, result)
+
+
+def _handle_api_provider_key_import(handler: http.server.BaseHTTPRequestHandler) -> None:
+    try:
+        import elo_config
+        result = elo_config.import_provider_api_keys(_read_json_body(handler))
+        _json_response(handler, 200, {'ok': True, **result})
+    except ValueError as exc:
+        # Importer errors are deliberately generic and never include the uploaded body.
+        _json_response(handler, 400, {'ok': False, 'error': str(exc)})
+    except Exception as exc:
+        _api_failure(handler, 'api/config/provider-keys/import', exc)
+
+
+def _handle_api_provider_key_action(handler: http.server.BaseHTTPRequestHandler, action: str) -> None:
+    try:
+        import elo_config
+        body = _read_json_body(handler) or {}
+        provider = body.get('provider')
+        key_id = body.get('id') or body.get('key_id')
+        if not isinstance(provider, str) or provider not in ('openai', 'anthropic'):
+            raise ValueError('Provedor inválido.')
+        if not isinstance(key_id, str) or not key_id.strip():
+            raise ValueError('Informe uma chave do banco.')
+        if action == 'activate':
+            config = elo_config.activate_provider_api_key(provider, key_id.strip())
+            result = {'ok': True, 'config': config}
+        elif action == 'remove':
+            config = elo_config.remove_provider_api_key(provider, key_id.strip())
+            result = {'ok': True, 'config': config}
+        else:
+            key = elo_config.get_provider_api_key(provider, key_id.strip())
+            status, tested = __import__('elo_reasoning').test_provider_key(provider, key)
+            key_status = 'available' if status == 200 else ('invalid' if status in (401, 403) else ('rate_limit' if status == 429 else 'untested'))
+            config = elo_config.set_provider_api_key_status(provider, key_id.strip(), key_status)
+            if status == 200:
+                result = {'ok': True, **tested, 'config': config}
+            else:
+                result = {'ok': False, **tested, 'config': config}
+        _json_response(handler, 200 if result.get('ok') else status, result)
+    except ValueError as exc:
+        _json_response(handler, 400, {'ok': False, 'error': str(exc)})
+    except Exception as exc:
+        _api_failure(handler, f'api/config/provider-keys/{action}', exc)
 
 
 def _handle_api_mcp_test(handler: http.server.BaseHTTPRequestHandler) -> None:
@@ -4349,6 +4432,27 @@ def _handle_api_config_save(handler: http.server.BaseHTTPRequestHandler) -> None
         _json_response(handler, 200, {"ok": True, "config": saved})
     except Exception as exc:
         _api_failure(handler, 'api/config/save', exc)
+
+
+def _handle_api_update_check(handler: http.server.BaseHTTPRequestHandler) -> None:
+    import elo_updater
+    try:
+        _json_response(handler, 200, elo_updater.check_for_updates())
+    except elo_updater.UpdateError as exc:
+        _json_response(handler, 503, {"ok": False, "error": str(exc)})
+    except Exception as exc:
+        _api_failure(handler, "api/update/check", exc)
+
+
+def _handle_api_update_apply(handler: http.server.BaseHTTPRequestHandler) -> None:
+    import elo_updater
+    try:
+        result = elo_updater.apply_updates()
+        _json_response(handler, 200, result)
+    except elo_updater.UpdateError as exc:
+        _json_response(handler, 409, {"ok": False, "error": str(exc)})
+    except Exception as exc:
+        _api_failure(handler, "api/update/apply", exc)
 
 
 def _handle_api_config_geocode(handler: http.server.BaseHTTPRequestHandler) -> None:
@@ -4727,6 +4831,9 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] == "/api/update/check":
+            _handle_api_update_check(self)
+            return
         if self.path.split('?', 1)[0] in ('/api/holographic/telemetry', '/api/holographic/family', '/api/holographic/catalog'):
             _handle_holographic(self)
             return
@@ -4811,6 +4918,16 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path.split("?", 1)[0] == "/api/update/apply":
+            _handle_api_update_apply(self)
+            return
+        if self.path.split("?", 1)[0] == "/api/config/provider-keys/import":
+            _handle_api_provider_key_import(self)
+            return
+        for action in ("activate", "remove", "test"):
+            if self.path.split("?", 1)[0] == f"/api/config/provider-keys/{action}":
+                _handle_api_provider_key_action(self, action)
+                return
         if self.path.split("?", 1)[0] == "/api/config":
             _handle_api_config_save(self)
             return
@@ -4987,6 +5104,9 @@ def _serve_http() -> None:
             return super().send_head()
 
         def do_GET(self):
+            if self.path.split("?", 1)[0] == "/api/update/check":
+                _handle_api_update_check(self)
+                return
             if self.path.split('?', 1)[0] in ('/api/holographic/telemetry', '/api/holographic/family', '/api/holographic/catalog'):
                 _handle_holographic(self)
                 return
@@ -5053,6 +5173,16 @@ def _serve_http() -> None:
             super().do_HEAD()
 
         def do_POST(self):
+            if self.path.split("?", 1)[0] == "/api/update/apply":
+                _handle_api_update_apply(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/config/provider-keys/import":
+                _handle_api_provider_key_import(self)
+                return
+            for action in ("activate", "remove", "test"):
+                if self.path.split("?", 1)[0] == f"/api/config/provider-keys/{action}":
+                    _handle_api_provider_key_action(self, action)
+                    return
             if self.path.split("?", 1)[0] == "/api/config":
                 _handle_api_config_save(self)
                 return

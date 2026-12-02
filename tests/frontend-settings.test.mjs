@@ -48,6 +48,97 @@ test('settings loads independent Jinx identity and permissions into real control
   assert.equal(doc.getElementById('setting-allowed-paths')?.value, 'C:\\Pasta permitida');
 });
 
+test('settings loads and saves the selected chat provider and model without key values', async t => {
+  const { doc, writes } = await setup(t, { reasoning: {
+    chat_provider: 'openai',
+    openai: { model: 'gpt-4.1-mini', key_bank: { total: 0, keys: [] } },
+    anthropic: { model: 'claude-sonnet-4-6', key_bank: { total: 0, keys: [] } },
+  } });
+  assert.equal(doc.getElementById('setting-chat-provider').value, 'openai');
+  assert.equal(doc.getElementById('setting-openai-model').value, 'gpt-4.1-mini');
+  doc.getElementById('setting-chat-provider').value = 'anthropic';
+  doc.getElementById('setting-anthropic-model').value = 'claude-sonnet-4-6';
+  doc.getElementById('settings-save-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(writes[0].reasoning.chat_provider, 'anthropic');
+  assert.equal(writes[0].reasoning.anthropic.model, 'claude-sonnet-4-6');
+  assert.doesNotMatch(JSON.stringify(writes[0].reasoning), /sk-(?:proj|ant)-/);
+});
+
+test('provider JSON import reports counts and renders only masked keys', async t => {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const calls = [];
+  const imported = {
+    ...cfg,
+    reasoning: {
+      chat_provider: 'gemini',
+      openai: { model: 'gpt-4.1-mini', key_bank: { total: 2, keys: [
+        { id: 'openai-1', label: 'OpenAI principal', masked: 'sk-p••••1111', active: true, status: 'untested' },
+        { id: 'openai-2', label: 'Reserva', masked: 'sk-p••••2222', active: false, status: 'untested' },
+      ] } },
+      anthropic: { model: 'claude-sonnet-4-6', key_bank: { total: 1, keys: [{ id: 'anthropic-1', label: '<img src=x>', masked: 'sk-a••••2222', active: true, status: 'untested' }] } },
+    },
+  };
+  dom.window.fetch = async (url, options) => {
+    if (String(url).startsWith('/api/config/provider-keys/') && String(url) !== '/api/config/provider-keys/import') {
+      calls.push({ url: String(url), body: JSON.parse(options.body) });
+    }
+    if (String(url) === '/api/config/provider-keys/import') {
+      calls.push(JSON.parse(options.body));
+      return { ok: true, status: 200, json: async () => ({ ok: true, added: 2, duplicates: 1, config: imported }) };
+    }
+    if (options?.method === 'POST') return { ok: true, json: async () => ({ ok: true, config: imported }) };
+    return { ok: true, json: async () => structuredClone(cfg) };
+  };
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const file = { name: 'chaves.json', size: 128, text: async () => JSON.stringify({ providers: {
+    gemini: [{ key: 'AIzaSyFakeGeminiKey111111', label: 'Gemini' }],
+    openai: [{ api_key: 'sk-proj-FakeOpenAIKey2222', label: 'OpenAI principal' }],
+    anthropic: ['sk-ant-FakeAnthropicKey3333'],
+  } }) };
+  Object.defineProperty(dom.window.document.getElementById('provider-keys-json'), 'files', { configurable: true, value: [file] });
+  dom.window.document.getElementById('provider-keys-import-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].providers.openai[0].key, 'sk-proj-FakeOpenAIKey2222');
+  assert.match(dom.window.document.getElementById('provider-keys-status').textContent, /2 adicionada\(s\), 1 duplicada\(s\)/);
+  const banks = dom.window.document.getElementById('provider-key-banks');
+  assert.match(banks.textContent, /sk-p••••1111/);
+  assert.equal(banks.querySelectorAll('img,script').length, 0);
+  assert.equal(dom.window.document.getElementById('provider-keys-json').value, '');
+  const clickProviderAction = async label => {
+    [...dom.window.document.querySelectorAll('.provider-key-row button')]
+      .find(button => button.textContent === label)?.click();
+    await new Promise(resolve => setTimeout(resolve, 20));
+  };
+  await clickProviderAction('Ativar');
+  await clickProviderAction('Testar');
+  await clickProviderAction('Remover');
+  assert.ok(calls.some(call => call.url?.endsWith('/activate') && call.body.provider === 'openai'));
+  assert.ok(calls.some(call => call.url?.endsWith('/test') && call.body.id === 'openai-1'));
+  assert.ok(calls.some(call => call.url?.endsWith('/remove') && call.body.provider === 'openai'));
+});
+
+test('invalid provider JSON never sends or echoes the credential text', async t => {
+  const { doc, window } = await setup(t);
+  const secret = 'sk-proj-never-echo-this-key';
+  let posts = 0;
+  window.fetch = async (_url, options) => {
+    if (options?.method === 'POST') posts += 1;
+    return { ok: true, status: 200, json: async () => structuredClone(cfg) };
+  };
+  const file = { name: 'invalido.json', size: 80, text: async () => `{"providers":"${secret}"` };
+  Object.defineProperty(doc.getElementById('provider-keys-json'), 'files', { configurable: true, value: [file] });
+  doc.getElementById('provider-keys-import-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.match(doc.getElementById('provider-keys-status').textContent, /JSON válido/i);
+  assert.doesNotMatch(doc.getElementById('provider-keys-status').textContent, new RegExp(secret));
+  assert.equal(doc.getElementById('provider-keys-json').value, '');
+  assert.equal(posts, 0);
+});
+
 test('settings save sends both personas and explicit permissions without exposing stored key', async t => {
   const { doc, writes } = await setup(t);
   assert.ok(doc.getElementById('setting-jinx-name'), 'controle Jinx ausente');
@@ -767,4 +858,30 @@ test('first-time API key save and key testing display live holographic connectio
   const hud = doc.getElementById('api-key-connection-hud');
   assert.equal(hud.classList.contains('is-success'), true, '#api-key-connection-hud should transition to .is-success after key validation');
   assert.equal(hud.querySelectorAll('.api-key-step.is-done').length, 3, 'all 3 handshake steps should mark as done on success');
+});
+
+test('official updater checks for updates and applies a safe fast-forward from settings', async t => {
+  const { window, doc } = await setup(t);
+  const requests = [];
+  window.fetch = async (url, options = {}) => {
+    requests.push({ url: String(url), method: options.method || 'GET' });
+    const payload = options.method === 'POST'
+      ? { ok: true, updated: true, message: 'Atualização aplicada. Feche e reabra o ULTRON.' }
+      : { ok: true, can_apply: true, behind: 2, latest_commit: 'abc1234', message: '2 atualizações oficiais disponíveis.' };
+    return { ok: true, json: async () => payload };
+  };
+
+  doc.getElementById('update-check-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.match(doc.getElementById('update-status').textContent, /2 atualizações oficiais disponíveis.*abc1234/);
+  assert.equal(doc.getElementById('update-apply-btn').hidden, false);
+
+  doc.getElementById('update-apply-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.match(doc.getElementById('update-status').textContent, /Feche e reabra o ULTRON/);
+  assert.equal(doc.getElementById('update-apply-btn').hidden, true);
+  assert.deepEqual(requests.map(({ url, method }) => [url, method]), [
+    ['/api/update/check', 'GET'],
+    ['/api/update/apply', 'POST'],
+  ]);
 });

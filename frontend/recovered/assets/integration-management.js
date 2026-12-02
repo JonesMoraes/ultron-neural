@@ -1,4 +1,5 @@
 import { installedSkills } from "./installed-skills.js";
+import { focusMarketplacePreset, marketplaceSearchEntries } from "./marketplace.js";
 
 const descriptions = {
   mcp: ["Servidores MCP", "Ferramentas de pesquisa, documentação e outros serviços configurados por MCP."],
@@ -22,6 +23,8 @@ const serviceContent = byId("integration-service-content");
 const servicePanels = Object.keys(descriptions).map(name => byId("integration-panel-" + name));
 const skillsPanel = byId("integration-panel-skills");
 const skillsList = byId("integration-skills-list");
+const skillsSummary = byId("integration-skills-summary");
+const manualActions = byId("integration-manual-actions");
 const personaMenu = byId("integration-skill-persona");
 const saveButton = byId("integration-save");
 const status = byId("integration-save-status");
@@ -113,6 +116,7 @@ function selectTab(name) {
     button.tabIndex = selected ? 0 : -1;
   }
   skillsPanel.hidden = name !== "skills";
+  if (manualActions) manualActions.hidden = name !== "mcp";
   for (const panel of servicePanels) panel.hidden = panel.id !== "integration-panel-" + name;
   if (name === "skills") {
     renderSkills();
@@ -211,18 +215,46 @@ export function refreshIntegrationSkills(config) {
 
 function renderSkills() {
   skillsList.replaceChildren();
+  skillsSummary?.replaceChildren();
   if (!profiles) {
     const message = document.createElement("p");
     message.className = "settings-desc";
     message.textContent = "Carregando habilidades…";
-    skillsList.append(message);
+    skillsSummary?.append(message);
     return;
   }
   const persona = personaMenu.value;
   const currentSoul = profiles[soulFields[persona]] || "";
-  for (const skill of installedSkills) {
+  const items = installedSkills.map(skill => {
     const original = hasSkill(currentSoul, skill.id);
     const enabled = pendingSkills[persona].get(skill.id) ?? original;
+    return { skill, original, enabled };
+  });
+  const activeCount = items.filter(item => item.enabled).length;
+  for (const [state, label, value] of [
+    ["ready", "Ativas", activeCount],
+    ["off", "Pausadas", items.length - activeCount],
+  ]) {
+    const chip = document.createElement("span");
+    chip.className = "integration-summary-chip";
+    chip.dataset.state = state;
+    const text = document.createElement("span");
+    text.textContent = label;
+    const number = document.createElement("strong");
+    number.textContent = String(value);
+    chip.append(text, number);
+    skillsSummary?.append(chip);
+  }
+  for (const [isActive, groupName] of [[true, "Ativas"], [false, "Pausadas"]]) {
+    const groupItems = items.filter(item => item.enabled === isActive);
+    if (!groupItems.length) continue;
+    const group = document.createElement("section");
+    group.className = "integration-skill-group";
+    const heading = document.createElement("h3");
+    heading.className = "mcp-section-label";
+    heading.textContent = `${groupName} · ${groupItems.length}`;
+    group.append(heading);
+    for (const { skill, original, enabled } of groupItems) {
     const card = document.createElement("div");
     card.className = "mcp-card integration-skill-card" + (enabled ? "" : " is-paused");
     const info = document.createElement("div");
@@ -248,12 +280,15 @@ function renderSkills() {
       card.classList.toggle("is-paused", !input.checked);
       status.textContent = "";
       updateSave();
+      renderSkills();
     });
     const slider = document.createElement("span");
     slider.className = "mcp-toggle-slider";
     toggle.append(input, slider);
     card.append(info, toggle);
-    skillsList.append(card);
+      group.append(card);
+    }
+    skillsList.append(group);
   }
 }
 
@@ -293,6 +328,15 @@ function searchEntries() {
       detail: skill.description,
     });
   }
+  for (const preset of marketplaceSearchEntries()) {
+    entries.push({
+      id: preset.id,
+      category: integrationCategory(preset.id),
+      name: preset.name,
+      detail: preset.detail,
+      marketplace: true,
+    });
+  }
   return entries;
 }
 
@@ -314,13 +358,19 @@ function showSearchEntry(entry) {
     target = toggle?.closest(".integration-skill-card");
   } else {
     if (jsonView) byId("mcp-btn-toggle-json").click();
-    const filter = byId("mcp-attention-only");
-    if (filter.checked && !entry.preset) filter.click();
-    const list = byId(entry.preset ? "mcp-repo-grid" : "mcp-connected-list");
-    const dataKey = entry.preset ? "presetId" : "id";
-    target = [...list.querySelectorAll(entry.preset ? "[data-preset-id]" : "[data-id]")].find(card => card.dataset[dataKey] === entry.id);
-    const group = target?.closest("details");
-    if (group) group.open = true;
+    if (entry.marketplace) {
+      const catalog = byId("integration-add-section");
+      if (catalog) catalog.open = true;
+      target = focusMarketplacePreset(entry.id);
+    } else {
+      const filter = byId("mcp-attention-only");
+      if (filter.checked && !entry.preset) filter.click();
+      const list = byId(entry.preset ? "mcp-repo-grid" : "mcp-connected-list");
+      const dataKey = entry.preset ? "presetId" : "id";
+      target = [...list.querySelectorAll(entry.preset ? "[data-preset-id]" : "[data-id]")].find(card => card.dataset[dataKey] === entry.id);
+      const group = target?.closest("details");
+      if (group) group.open = true;
+    }
   }
   if (!target) return;
   target.tabIndex = -1;
@@ -341,7 +391,7 @@ export function updateIntegrationSearch() {
     const content = normalizeSearch([entry.name, entry.id, entry.detail, categoryLabels[entry.category]].join(" "));
     return words.every(word => content.includes(word));
   });
-  const key = JSON.stringify(matches.map(({ id, category, name, preset }) => [id, category, name, preset]));
+  const key = JSON.stringify(matches.map(({ id, category, name, preset, marketplace }) => [id, category, name, preset, marketplace]));
   if (key === resultKey) return;
   resultKey = key;
   searchSummary.textContent = matches.length === 1 ? "1 resultado"
@@ -364,6 +414,7 @@ export function updateIntegrationSearch() {
 }
 
 searchInput.addEventListener("input", updateIntegrationSearch);
+window.addEventListener("elo:marketplace-updated", updateIntegrationSearch);
 searchInput.addEventListener("keydown", event => {
   if (event.key === "Escape" && searchInput.value) {
     event.preventDefault();

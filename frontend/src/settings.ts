@@ -55,6 +55,7 @@ export interface EloConfig {
   performance?: {
     mode: 'auto' | 'lite' | 'balanced' | 'high';
   };
+  reasoning?: Record<string, any> & { chat_provider?: 'gemini' | 'openai' | 'anthropic' };
 }
 
 export interface McpServerItem {
@@ -121,6 +122,13 @@ export function initSettings() {
   const addKeyBtn = document.getElementById("settings-add-key-btn") as HTMLButtonElement | null;
   const apiKeyBankSummary = document.getElementById("api-key-bank-summary") as HTMLSpanElement | null;
   const apiKeyBankList = document.getElementById("api-key-bank-list") as HTMLDivElement | null;
+  const chatProviderInput = document.getElementById("setting-chat-provider") as HTMLSelectElement | null;
+  const openAiModelInput = document.getElementById("setting-openai-model") as HTMLInputElement | null;
+  const anthropicModelInput = document.getElementById("setting-anthropic-model") as HTMLInputElement | null;
+  const providerKeysFile = document.getElementById("provider-keys-json") as HTMLInputElement | null;
+  const providerKeysImportBtn = document.getElementById("provider-keys-import-btn") as HTMLButtonElement | null;
+  const providerKeysStatus = document.getElementById("provider-keys-status") as HTMLDivElement | null;
+  const providerKeyBanks = document.getElementById("provider-key-banks") as HTMLDivElement | null;
   const userNameInput = document.getElementById("setting-user-name") as HTMLInputElement | null;
   const agentNameInput = document.getElementById("setting-agent-name") as HTMLInputElement | null;
   const jinxNameInput = document.getElementById("setting-jinx-name") as HTMLInputElement | null;
@@ -909,6 +917,54 @@ export function initSettings() {
     btn.addEventListener("click", () => {
       activateTab(btn.getAttribute("data-tab"));
     });
+  });
+
+  const updateCheckBtn = document.getElementById("update-check-btn") as HTMLButtonElement | null;
+  const updateApplyBtn = document.getElementById("update-apply-btn") as HTMLButtonElement | null;
+  const updateStatus = document.getElementById("update-status") as HTMLDivElement | null;
+
+  updateCheckBtn?.addEventListener("click", async () => {
+    updateCheckBtn.disabled = true;
+    updateCheckBtn.textContent = "Consultando repositório...";
+    if (updateStatus) updateStatus.textContent = "Verificando a versão oficial do ULTRON Neural...";
+    if (updateApplyBtn) updateApplyBtn.hidden = true;
+    try {
+      const response = await fetch("/api/update/check", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || result.ok === false) {
+        throw new Error(result.error || "Não foi possível consultar as atualizações.");
+      }
+      if (updateStatus) {
+        const version = result.latest_commit ? ` Versão consultada: ${result.latest_commit}.` : "";
+        updateStatus.textContent = `${result.message || "Consulta concluída."}${version}`;
+      }
+      if (updateApplyBtn) updateApplyBtn.hidden = !result.can_apply;
+    } catch (error) {
+      if (updateStatus) updateStatus.textContent = error instanceof Error ? error.message : "Falha ao consultar as atualizações.";
+    } finally {
+      updateCheckBtn.disabled = false;
+      updateCheckBtn.textContent = "Buscar atualizações";
+    }
+  });
+
+  updateApplyBtn?.addEventListener("click", async () => {
+    updateApplyBtn.disabled = true;
+    updateApplyBtn.textContent = "Baixando atualizações...";
+    if (updateStatus) updateStatus.textContent = "Baixando e aplicando as atualizações oficiais...";
+    try {
+      const response = await fetch("/api/update/apply", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok || result.ok === false) {
+        throw new Error(result.error || "Não foi possível aplicar as atualizações.");
+      }
+      if (updateStatus) updateStatus.textContent = result.message || "Atualização concluída.";
+      if (result.updated) updateApplyBtn.hidden = true;
+    } catch (error) {
+      if (updateStatus) updateStatus.textContent = error instanceof Error ? error.message : "Falha ao aplicar as atualizações.";
+    } finally {
+      updateApplyBtn.disabled = false;
+      updateApplyBtn.textContent = "Baixar e instalar";
+    }
   });
 
   let closeSettingsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -2216,6 +2272,12 @@ export function initSettings() {
         : "Cole sua chave Google Gemini aqui...";
     }
     renderApiKeyBank(cfg);
+    const reasoning = cfg.reasoning || {};
+    const savedChatProvider = String(reasoning.chat_provider || '');
+    if (chatProviderInput) chatProviderInput.value = ['gemini', 'openai', 'anthropic'].includes(savedChatProvider) ? savedChatProvider : 'gemini';
+    if (openAiModelInput) openAiModelInput.value = reasoning.openai?.model || 'gpt-4.1-mini';
+    if (anthropicModelInput) anthropicModelInput.value = reasoning.anthropic?.model || 'claude-sonnet-4-6';
+    renderProviderKeyBanks(cfg);
 
     if (userNameInput) userNameInput.value = cfg.user_name || "usuário";
     if (agentNameInput) agentNameInput.value = cfg.agent_name || "ULTRON";
@@ -2302,6 +2364,118 @@ export function initSettings() {
       }
     }
   }
+
+  function renderProviderKeyBanks(cfg: EloConfig) {
+    if (!providerKeyBanks) return;
+    providerKeyBanks.replaceChildren();
+    for (const provider of ['openai', 'anthropic']) {
+      const settings = cfg.reasoning?.[provider] || {};
+      const bank = settings.key_bank || { total: 0, keys: [] };
+      const section = document.createElement('section');
+      section.className = 'provider-key-bank';
+      const heading = document.createElement('h4');
+      heading.textContent = provider === 'openai' ? 'OpenAI' : 'Anthropic';
+      const summary = document.createElement('span');
+      summary.className = 'api-key-bank-summary';
+      summary.textContent = `${Number(bank.total) || 0} chave(s) cadastrada(s)`;
+      section.append(heading, summary);
+      for (const entry of Array.isArray(bank.keys) ? bank.keys : []) {
+        const row = document.createElement('div');
+        row.className = 'provider-key-row';
+        const label = document.createElement('span');
+        const keyStatus = entry.status === 'available' ? 'Disponível'
+          : entry.status === 'invalid' ? 'Inválida'
+            : entry.status === 'rate_limit' ? 'Sem cota' : 'Não testada';
+        label.textContent = `${entry.label || provider} · ${entry.masked || '••••'}${entry.active ? ' · Ativa' : ''} · ${keyStatus}`;
+        row.appendChild(label);
+        const action = (title: string, route: string, text: string) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'api-key-action-btn';
+          button.textContent = title;
+          button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+              const response = await fetch(`/api/config/provider-keys/${route}`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ provider, id: entry.id }),
+              });
+              const parsed = await parseJsonSafe(response);
+              if (parsed.data.config) {
+                currentConfig = parsed.data.config;
+                renderConfig(parsed.data.config);
+              }
+              if (!parsed.ok || !parsed.data?.ok) throw new Error(parsed.data?.error || parsed.data?.message || `Falha HTTP ${parsed.status}`);
+              if (providerKeysStatus) providerKeysStatus.textContent = text;
+            } catch (error: any) {
+              if (providerKeysStatus) providerKeysStatus.textContent = error?.message || 'Não foi possível concluir a ação.';
+            } finally { button.disabled = false; }
+          });
+          row.appendChild(button);
+        };
+        if (!entry.active) action('Ativar', 'activate', 'Chave ativada.');
+        action('Testar', 'test', 'Chave validada.');
+        action('Remover', 'remove', 'Chave removida.');
+        section.appendChild(row);
+      }
+      providerKeyBanks.appendChild(section);
+    }
+  }
+
+  providerKeysImportBtn?.addEventListener('click', async () => {
+    const file = providerKeysFile?.files?.[0];
+    if (!file) {
+      if (providerKeysStatus) providerKeysStatus.textContent = 'Escolha um arquivo JSON para importar.';
+      return;
+    }
+    if (file.size > 1024 * 1024 || !file.name.toLowerCase().endsWith('.json')) {
+      if (providerKeysStatus) providerKeysStatus.textContent = 'Selecione um arquivo .json de até 1 MiB.';
+      providerKeysFile.value = '';
+      return;
+    }
+    providerKeysImportBtn.disabled = true;
+    let requestBody = '';
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !parsed.providers || typeof parsed.providers !== 'object' || Array.isArray(parsed.providers)) {
+        throw new Error('O JSON precisa conter um objeto providers.');
+      }
+      const normalized: Record<string, Array<string | { key: string; label?: string }>> = {};
+      for (const provider of ['gemini', 'openai', 'anthropic']) {
+        if (!(provider in parsed.providers)) continue;
+        const entries = parsed.providers[provider];
+        if (!Array.isArray(entries)) throw new Error(`A lista de chaves ${provider} está inválida.`);
+        normalized[provider] = entries.map((entry: any) => {
+          if (typeof entry === 'string') return entry;
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('Uma entrada de chave está inválida.');
+          const key = typeof entry.key === 'string' ? entry.key : entry.api_key;
+          if (typeof key !== 'string' || (entry.label !== undefined && typeof entry.label !== 'string')) throw new Error('Uma chave ou rótulo está inválido.');
+          return { key, ...(entry.label ? { label: entry.label } : {}) };
+        });
+      }
+      if (Object.keys(parsed.providers).some((provider: string) => !['gemini', 'openai', 'anthropic'].includes(provider))) throw new Error('O JSON contém um provedor não suportado.');
+      requestBody = JSON.stringify({ providers: normalized });
+      if (providerKeysStatus) providerKeysStatus.textContent = 'Importando no cofre criptografado...';
+      const response = await fetch('/api/config/provider-keys/import', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: requestBody,
+      });
+      const result = await parseJsonSafe(response);
+      if (!result.ok || !result.data?.ok) throw new Error(result.data?.error || `Falha HTTP ${result.status}.`);
+      currentConfig = result.data.config;
+      renderConfig(result.data.config);
+      window.dispatchEvent(new CustomEvent('elo:config-updated', { detail: result.data.config }));
+      if (providerKeysStatus) providerKeysStatus.textContent = `Importação concluída: ${result.data.added} adicionada(s), ${result.data.duplicates} duplicada(s).`;
+    } catch (error: any) {
+      const safeMessage = error instanceof SyntaxError
+        ? 'O arquivo não contém JSON válido.'
+        : (error?.message || 'Não foi possível importar este JSON.');
+      if (providerKeysStatus) providerKeysStatus.textContent = safeMessage;
+    } finally {
+      requestBody = '';
+      providerKeysFile.value = '';
+      providerKeysImportBtn.disabled = false;
+    }
+  });
 
   function renderVoiceCards(voices: EloConfig["available_voices"], currentVoice: string) {
     if (!voiceGrid) return;
@@ -2609,6 +2783,12 @@ export function initSettings() {
           country, latitude, longitude, confirmed,
         },
         weather_user_agent: weatherIdentityInput?.value.trim() || '',
+        reasoning: {
+          ...(currentConfig?.reasoning || {}),
+          chat_provider: chatProviderInput?.value || 'gemini',
+          openai: { ...(currentConfig?.reasoning?.openai || {}), model: openAiModelInput?.value.trim() || 'gpt-4.1-mini' },
+          anthropic: { ...(currentConfig?.reasoning?.anthropic || {}), model: anthropicModelInput?.value.trim() || 'claude-sonnet-4-6' },
+        },
         soul: soulInput?.value.trim() || undefined,
         mcp_servers: mcpServersPayload,
       };

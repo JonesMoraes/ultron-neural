@@ -8181,6 +8181,7 @@ installParticleProjections();
 const actionEffects = installActionEffectsLayer();
 (window as unknown as { actionEffects: typeof actionEffects }).actionEffects = actionEffects;
 let activePersona:Persona='elo';
+let activeChatProvider: 'gemini' | 'openai' | 'anthropic' = 'gemini';
 let personaSwitching=false;
 function showPersona(persona:Persona) {
   const changed = persona !== activePersona;
@@ -8252,6 +8253,9 @@ function applyPerformanceConfig(cfg: unknown): void {
 }
 window.addEventListener('elo:config-updated', (event) => {
   const detail = (event as CustomEvent).detail;
+  if (['gemini', 'openai', 'anthropic'].includes(detail?.reasoning?.chat_provider)) {
+    activeChatProvider = detail.reasoning.chat_provider;
+  }
   configurePersonaNames(detail);
   applyActionEffectsConfig(detail);
   applyPerformanceConfig(detail);
@@ -8259,6 +8263,9 @@ window.addEventListener('elo:config-updated', (event) => {
 });
 fetch('/api/config').then(response => response.ok ? response.json() : null).then(cfg => {
   if (cfg) {
+    if (['gemini', 'openai', 'anthropic'].includes(cfg?.reasoning?.chat_provider)) {
+      activeChatProvider = cfg.reasoning.chat_provider;
+    }
     configurePersonaNames(cfg);
     applyActionEffectsConfig(cfg);
     applyPerformanceConfig(cfg);
@@ -8637,6 +8644,10 @@ async function sendChatMessage(text: string): Promise<void> {
   const message = text.trim();
   const attachment = currentAttachment;
   if (!message && !attachment) return;
+  if (attachment && activeChatProvider !== 'gemini') {
+    appendMessage('assistant', 'Para enviar anexos, selecione Google Gemini na Central de Configurações.');
+    return;
+  }
 
   if(holoWorkspace.command(message)){appendMessage('user',message, attachment);chatInputEl.value='';clearAttachment();return;}
   const requestedPersona=personaCommand(message);

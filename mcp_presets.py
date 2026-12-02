@@ -33,6 +33,7 @@ CATEGORY_ICONS = {
     "Comunicação": "💬",
     "Arquivos & Pastas": "📁",
     "Observabilidade": "📈",
+    "Desenvolvimento": "🧰",
 }
 
 # Nome das variáveis de ambiente obrigatórias por preset (usadas para
@@ -359,6 +360,49 @@ def _catalog() -> list[dict]:
             "env": {},
             "secret_env": [],
         },
+        # Endpoints remotos oficiais: sem instalação local; tokens vão para DPAPI.
+        {
+            "id": "microsoft-learn-mcp", "name": "Microsoft Learn",
+            "category": "Pesquisa & Web",
+            "description": "Pesquisa documentação e exemplos oficiais da Microsoft Learn (MCP remoto público).",
+            "package": "https://learn.microsoft.com/api/mcp", "version": "remoto",
+            "runtime": "http", "url": "https://learn.microsoft.com/api/mcp",
+            "args": [], "env": {}, "secret_env": [],
+        },
+        {
+            "id": "deepwiki-mcp", "name": "DeepWiki",
+            "category": "Pesquisa & Web",
+            "description": "Consulta documentação técnica de repositórios GitHub por um MCP remoto público.",
+            "package": "https://mcp.deepwiki.com/mcp", "version": "remoto",
+            "runtime": "http", "url": "https://mcp.deepwiki.com/mcp",
+            "args": [], "env": {}, "secret_env": [],
+        },
+        {
+            "id": "cloudflare-docs-mcp", "name": "Cloudflare Docs",
+            "category": "Pesquisa & Web",
+            "description": "Pesquisa a documentação oficial da Cloudflare por MCP remoto, sem credenciais.",
+            "package": "https://docs.mcp.cloudflare.com/mcp", "version": "remoto",
+            "runtime": "http", "url": "https://docs.mcp.cloudflare.com/mcp",
+            "args": [], "env": {}, "secret_env": [],
+        },
+        {
+            "id": "github-remote-mcp", "name": "GitHub (Remoto Oficial)",
+            "category": "Repositórios & Código",
+            "description": "Issues, pull requests, repositórios e código pelo MCP remoto oficial do GitHub. Usa um Personal Access Token.",
+            "package": "https://api.githubcopilot.com/mcp/", "version": "remoto",
+            "runtime": "http", "url": "https://api.githubcopilot.com/mcp/",
+            "auth_header_env": "GITHUB_REMOTE_PAT", "args": [], "env": {},
+            "secret_env": ["GITHUB_REMOTE_PAT"],
+        },
+        {
+            "id": "cloudflare-api-mcp", "name": "Cloudflare API",
+            "category": "Desenvolvimento",
+            "description": "Acessa ferramentas da API Cloudflare pelo MCP oficial. Exige um API Token com permissões limitadas ao necessário.",
+            "package": "https://mcp.cloudflare.com/mcp", "version": "remoto",
+            "runtime": "http", "url": "https://mcp.cloudflare.com/mcp",
+            "auth_header_env": "CLOUDFLARE_API_TOKEN", "args": [], "env": {},
+            "secret_env": ["CLOUDFLARE_API_TOKEN"],
+        },
     ]
 
 
@@ -395,7 +439,10 @@ def build_preset_entries(command: str | None = None) -> list[dict]:
     for preset in _catalog():
         args = list(preset["args"])
         runtime = preset.get("runtime", "npx")
-        if runtime == "binary":
+        if runtime == "http":
+            run_command = ""
+            args = []
+        elif runtime == "binary":
             # Servidores distribuídos como binário (ex.: GitHub oficial) são
             # baixados para %TEMP%\Ultron pelo instalador e executados direto.
             run_command = str(binary_target(preset))
@@ -412,6 +459,8 @@ def build_preset_entries(command: str | None = None) -> list[dict]:
             "package": preset["package"],
             "version": preset["version"],
             "runtime": runtime,
+            "url": preset.get("url", ""),
+            "auth_header_env": preset.get("auth_header_env", ""),
             "command": run_command,
             "args": args,
             "env": dict(preset["env"]),

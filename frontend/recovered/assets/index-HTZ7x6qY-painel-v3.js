@@ -7720,8 +7720,24 @@ function updateUltronIntegrationOverview() {
   const view = document.getElementById('mcp-overview');
   const list = document.getElementById('mcp-connected-list');
   if (!view || !list) return;
-  const ordered = [...list.children].sort((a, b) =>
-    Number(a.dataset.ultronOrder ?? 3) - Number(b.dataset.ultronOrder ?? 3));
+  const attentionRank = node => {
+    const cards = node.matches('[data-ultron-health]')
+      ? [node]
+      : [...node.querySelectorAll('[data-ultron-health]')];
+    if (!cards.length) return 3;
+    return Math.min(...cards.map(card => {
+      const health = card.dataset.ultronHealth;
+      const access = card.dataset.integrationAccess;
+      if (['pending', 'error', 'stale'].includes(health) || ['missing', 'verify'].includes(access)) return 0;
+      if (health === 'ready' || ['verified', 'configured', 'on-demand'].includes(access)) return 1;
+      if (health === 'off') return 2;
+      return 3;
+    }));
+  };
+  const ordered = [...list.children].map((node, index) => ({ node, index })).sort((a, b) =>
+    attentionRank(a.node) - attentionRank(b.node)
+    || Number(a.node.dataset.ultronOrder ?? 3) - Number(b.node.dataset.ultronOrder ?? 3)
+    || a.index - b.index).map(item => item.node);
   if (ordered.some((node, index) => list.children[index] !== node)) {
     list.append(...ordered);
   }
@@ -7755,9 +7771,29 @@ function updateUltronIntegrationOverview() {
   const catalog = document.getElementById('integration-plugin-catalog');
   if (catalog) catalog.hidden = category !== 'plugins' || !document.getElementById('mcp-repo-grid')?.childElementCount;
   const accessCount = categoryCards.filter(needsAccess).length;
-  view.textContent = categoryCards.length
-    ? `${count('ready')} com teste OK · ${count('error')} com falha · ${count('pending')} aguardando teste · ${count('stale')} com teste antigo · ${count('off')} desativadas${accessCount ? ` · ${accessCount} com vínculo a verificar ou configurar` : ''}`
-    : '';
+  view.classList.add('integration-overview');
+  view.replaceChildren();
+  if (categoryCards.length) {
+    const summaries = [
+      ['error', 'Falhas', count('error')],
+      ['pending', 'Aguardando teste', count('pending')],
+      ['stale', 'Teste antigo', count('stale')],
+      ['access', 'Vínculo pendente', accessCount],
+      ['ready', 'Teste OK', count('ready')],
+      ['off', 'Desativadas', count('off')],
+    ];
+    for (const [state, label, value] of summaries) {
+      const chip = document.createElement('span');
+      chip.className = 'integration-summary-chip';
+      chip.dataset.state = state;
+      const text = document.createElement('span');
+      text.textContent = label;
+      const number = document.createElement('strong');
+      number.textContent = String(value);
+      chip.append(text, number);
+      view.append(chip);
+    }
+  }
   updateIntegrationSearch();
 }
 
@@ -7766,11 +7802,11 @@ function mountUltronMcpDiagnostic(card, server) {
   const history = card.querySelector('.mcp-test-history');
   const storageKey = `ultron.mcp.last-test.${server.id}`;
   const failureMessages = {
-    command_missing: 'Executável ausente. Confira o campo Comando ou o PATH.',
-    timeout: 'Tempo limite excedido.',
-    connection_failed: 'Falha na conexão. Confira os argumentos, as dependências e a autenticação.',
-    not_enabled: 'Servidor desativado ou ainda não salvo.',
-    unavailable: 'Falha ao comunicar com o ULTRON.',
+    command_missing: 'O executável não foi encontrado. Confira o comando e se o programa está instalado.',
+    timeout: 'O servidor excedeu o tempo limite. Confira a rede e se o serviço está respondendo.',
+    connection_failed: 'O servidor não concluiu a conexão. Confira comando, argumentos, dependências e credenciais.',
+    not_enabled: 'Este servidor está desativado ou ainda não foi salvo.',
+    unavailable: 'O ULTRON não conseguiu concluir o diagnóstico. Tente novamente e confira se o projeto está aberto.',
   };
   const next = document.createElement('button');
   next.type = 'button';
@@ -7786,12 +7822,15 @@ function mountUltronMcpDiagnostic(card, server) {
   accountNote.append(accountBadge, accountHint);
   history.insertAdjacentElement('afterend', accountNote);
   next.addEventListener('click', () => {
-    if (lastTest?.code === 'connection_failed') {
+    if (!lastTest || lastTest.ok) return;
+    const detail = lastTest.detail || failureMessages[lastTest.code] || failureMessages.unavailable;
+    history.textContent = `Diagnóstico: ${detail}`;
+    history.hidden = false;
+    history.tabIndex = -1;
+    history.focus();
+    history.scrollIntoView({ block: 'nearest' });
+    if (lastTest.code !== 'unavailable' && lastTest.code !== 'not_enabled') {
       card.querySelector('.mcp-btn-gear')?.click();
-    } else {
-      history.tabIndex = -1;
-      history.focus();
-      history.scrollIntoView({ block: 'nearest' });
     }
   });
   let testing = false;
@@ -7808,7 +7847,8 @@ function mountUltronMcpDiagnostic(card, server) {
     const state = !server.enabled ? 'off' : !tested ? 'pending'
       : !lastTest.ok ? 'error' : old ? 'stale' : 'ready';
     next.hidden = state !== 'error';
-    next.textContent = lastTest?.code === 'connection_failed' ? 'Revisar configuração' : 'Ver diagnóstico';
+    next.textContent = 'Diagnosticar';
+    next.title = lastTest?.ok ? 'Ver resultado do último teste' : 'Ver causa provável e abrir a configuração';
     const access = connectorAccess(server, state);
     accountNote.hidden = !access;
     const [accessState, accessLabel, accessHint] = access || ['', '', ''];
@@ -7875,7 +7915,11 @@ function mountUltronMcpDiagnostic(card, server) {
       if (revision === current && card.isConnected) {
         save(response.ok && result.ok && Number.isInteger(result.tool_count)
           ? { ok: true, count: result.tool_count }
-          : { ok: false, code: Object.hasOwn(failureMessages, result.code) ? result.code : 'unavailable' });
+          : {
+            ok: false,
+            code: Object.hasOwn(failureMessages, result.code) ? result.code : 'unavailable',
+            detail: typeof result.error === 'string' ? result.error.slice(0, 240) : '',
+          });
       }
     } catch (error) {
       if (revision === current && card.isConnected) {

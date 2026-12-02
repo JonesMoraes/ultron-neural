@@ -493,6 +493,14 @@
               </span>
               <span>Cotas &amp; Consumo IA</span>
             </button>
+            <button class="settings-tab-btn" data-tab="updates" type="button">
+              <span class="tab-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/>
+                </svg>
+              </span>
+              <span>Atualizações</span>
+            </button>
           </nav>
 
           <main class="settings-content-pane">
@@ -596,6 +604,32 @@
                   <div id="api-key-bank-list" class="api-key-bank-list"></div>
                 </div>
               </div>
+
+              <section class="settings-form-group provider-chat-settings" aria-labelledby="provider-chat-title">
+                <h3 id="provider-chat-title" class="settings-section-title">Provedor do chat de texto</h3>
+                <p class="settings-desc">Gemini mantém voz, anexos e ferramentas. OpenAI e Anthropic usam somente texto e guardam o histórico recente separado por persona.</p>
+                <label class="settings-label" for="setting-chat-provider">Provedor para novas mensagens</label>
+                <select id="setting-chat-provider" class="settings-input">
+                  <option value="gemini">Google Gemini</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="anthropic">Anthropic Claude</option>
+                </select>
+                <div class="provider-model-grid">
+                  <label class="settings-label" for="setting-openai-model">Modelo OpenAI
+                    <input id="setting-openai-model" class="settings-input" maxlength="200" value="gpt-4.1-mini" />
+                  </label>
+                  <label class="settings-label" for="setting-anthropic-model">Modelo Anthropic
+                    <input id="setting-anthropic-model" class="settings-input" maxlength="200" value="claude-sonnet-4-6" />
+                  </label>
+                </div>
+                <label class="settings-label" for="provider-keys-json">Importar chaves de vários provedores (arquivo JSON, até 1 MiB)</label>
+                <div class="settings-input-row">
+                  <input id="provider-keys-json" class="settings-input" type="file" accept=".json,application/json" />
+                  <button id="provider-keys-import-btn" class="settings-btn-inline settings-btn-primary-soft" type="button">Importar chaves</button>
+                </div>
+                <div id="provider-keys-status" role="status" aria-live="polite" class="provider-keys-status"></div>
+                <div id="provider-key-banks" class="provider-key-banks"></div>
+              </section>
 
               <div class="settings-form-group">
                 <label class="settings-label" for="setting-user-name">Seu Nome (Como o ULTRON deve te chamar)</label>
@@ -1181,6 +1215,23 @@
               <div class="conatus-settings-hint" style="margin-top:16px;">
                 💡 <strong>Dica de voz:</strong> pergunte <em>“Como está o consumo de tokens?”</em> ou <em>“Qual o status da cota de IA?”</em> para projetar o card holográfico diretamente na tela a qualquer momento.
               </div>
+            </div>
+
+            <div id="tab-panel-updates" class="settings-tab-panel">
+              <div class="mcp-panel-header">
+                <div>
+                  <h3 class="settings-section-title" style="margin:0;">Atualizações do ULTRON Neural</h3>
+                  <p class="settings-desc" style="margin:6px 0 0 0;">Consulte o repositório oficial e baixe atualizações sem substituir alterações locais.</p>
+                </div>
+                <div class="conatus-settings-actions">
+                  <button type="button" id="update-check-btn" class="conatus-action-btn">Buscar atualizações</button>
+                  <button type="button" id="update-apply-btn" class="settings-btn-save" hidden>Baixar e instalar</button>
+                </div>
+              </div>
+              <div id="update-status" class="conatus-settings-hint" role="status" aria-live="polite" style="margin-top:16px;">
+                Clique em “Buscar atualizações” para consultar a versão oficial.
+              </div>
+              <p class="settings-desc" style="margin-top:14px;">Depois de aplicar uma atualização, feche e reabra o ULTRON pelo atalho para carregar a versão nova.</p>
             </div>
           </main>
         </div>

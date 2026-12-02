@@ -37,6 +37,7 @@ GROUPS = {
     'computer': {'open_system_target', 'open_application', 'close_application',
                  'minimize_application', 'maximize_application', 'restore_application',
                  'computer_minimize_window', 'computer_maximize_window', 'computer_restore_window',
+                 'control_windows_brightness',
                  'get_system_info', 'get_pc_hardware_telemetry',
                  'toggle_camera_vision', 'toggle_screen_vision',
                  'delegate_task'},

@@ -35,43 +35,70 @@ class MCPRuntime:
     async def _operation(self, server, tool=None, arguments=None):
         from mcp import Client
         from mcp.client.stdio import StdioServerParameters, stdio_client
-        # SDK inherits only its documented system allowlist, not API-key env vars.
         args = server.get('args') if isinstance(server.get('args'), list) else []
-        env = server.get('env') if isinstance(server.get('env'), dict) else {}
-        env = dict(env)
+        env = dict(server.get('env') if isinstance(server.get('env'), dict) else {})
         client_options = {'mode': 'legacy'} if env.pop('ELO_MCP_LEGACY_INIT', '') == 'true' else {}
-        params = StdioServerParameters(command=server['command'], args=args, env=env)
-        # Third-party stderr can contain credentials. Do not relay or persist it.
-        with open(os.devnull, 'w', encoding='utf-8') as errlog:
+        url = str(server.get('url') or '').strip()
+        if url:
+            from contextlib import asynccontextmanager
+            import httpx2
+            from mcp.client.streamable_http import streamable_http_client
+            headers = {}
+            auth_env = str(server.get('auth_header_env') or '')
+            token = env.get(auth_env, '') if auth_env else ''
+            if token:
+                headers['Authorization'] = f'Bearer {token}'
+
+            @asynccontextmanager
+            async def remote_transport():
+                async with httpx2.AsyncClient(headers=headers) as http_client:
+                    async with streamable_http_client(url, http_client=http_client) as streams:
+                        yield streams
+
+            transport_context = remote_transport()
+            stderr_context = None
+        else:
+            params = StdioServerParameters(command=server['command'], args=args, env=env)
+            stderr_context = open(os.devnull, 'w', encoding='utf-8')
+            transport_context = None
+
+        if stderr_context is None:
+            async with asyncio.timeout(self.timeout):
+                async with Client(transport_context, **client_options) as client:
+                    return await self._use_client(client, tool, arguments)
+        with stderr_context as errlog:
             async with asyncio.timeout(self.timeout):
                 async with Client(stdio_client(params, errlog=errlog), **client_options) as client:
-                    cursor = None
-                    tools = []
-                    for _ in range(100):
-                        page = await client.list_tools(cursor=cursor)
-                        tools.extend(page.tools)
-                        cursor = page.next_cursor
-                        if not cursor:
-                            break
-                    else:
-                        raise ValueError('Too many tool pages')
-                    if tool is None:
-                        return [t.model_dump(by_alias=True, exclude_none=True) for t in tools]
-                    if not any(t.name == tool for t in tools):
-                        return {'ok': False, 'error': 'Ferramenta MCP não encontrada.'}
-                    result = await client.call_tool(tool, arguments or {})
-                    if result.is_error:
-                        err_parts = [
-                            str(getattr(c, 'text', '') or '').strip()
-                            for c in (getattr(result, 'content', None) or [])
-                            if getattr(c, 'text', None)
-                        ]
-                        detail = ' | '.join(p for p in err_parts if p)[:320]
-                        if detail:
-                            return {'ok': False, 'error': f'Erro na ferramenta MCP: {detail}'}
-                        return {'ok': False, 'error': 'O servidor MCP recusou a ferramenta.'}
-                    return {'ok': True, 'content': [c.model_dump(by_alias=True, exclude_none=True)
-                                                    for c in result.content]}
+                    return await self._use_client(client, tool, arguments)
+
+    async def _use_client(self, client, tool=None, arguments=None):
+        cursor = None
+        tools = []
+        for _ in range(100):
+            page = await client.list_tools(cursor=cursor)
+            tools.extend(page.tools)
+            cursor = page.next_cursor
+            if not cursor:
+                break
+        else:
+            raise ValueError('Too many tool pages')
+        if tool is None:
+            return [t.model_dump(by_alias=True, exclude_none=True) for t in tools]
+        if not any(t.name == tool for t in tools):
+            return {'ok': False, 'error': 'Ferramenta MCP não encontrada.'}
+        result = await client.call_tool(tool, arguments or {})
+        if result.is_error:
+            err_parts = [
+                str(getattr(c, 'text', '') or '').strip()
+                for c in (getattr(result, 'content', None) or [])
+                if getattr(c, 'text', None)
+            ]
+            detail = ' | '.join(p for p in err_parts if p)[:320]
+            if detail:
+                return {'ok': False, 'error': f'Erro na ferramenta MCP: {detail}'}
+            return {'ok': False, 'error': 'O servidor MCP recusou a ferramenta.'}
+        return {'ok': True, 'content': [c.model_dump(by_alias=True, exclude_none=True)
+                                        for c in result.content]}
 
     def _run(self, server, tool=None, arguments=None, servers=None):
         try:
@@ -116,12 +143,13 @@ class MCPRuntime:
             if server is None:
                 return {'ok': False, 'code': 'not_enabled',
                         'error': 'MCP não encontrado ou desativado na configuração salva.'}
+            url = str(server.get('url') or '').strip()
             command = server.get('command', '').strip()
-            if not command:
+            if not url and not command:
                 return {'ok': False, 'code': 'command_missing', 'error': 'Salve um comando para este MCP.'}
             env = server.get('env') or {}
             search_path = next((value for name, value in env.items() if name.upper() == 'PATH'), None)
-            if not os.path.isfile(command) and not shutil.which(command, path=search_path):
+            if not url and not os.path.isfile(command) and not shutil.which(command, path=search_path):
                 return {'ok': False, 'code': 'command_missing',
                         'error': 'Executável não encontrado. Confira o campo Comando ou o PATH.'}
             result = self._run(server, servers=servers)
