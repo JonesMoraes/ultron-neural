@@ -712,9 +712,17 @@ def failover_to_next_api_key(failed_key: str | None, reason_code: str = 'rate_li
             _update_key_status_locked(secret, failed_clean, fail_status)
 
         others = [e for e in entries if e['key'] != failed_clean]
-        candidate = next((e for e in others if e.get('status') == 'available'), None)
-        if candidate is None:
-            candidate = next((e for e in others if e.get('status') == 'untested'), None)
+        # Para service_unavailable, também considerar chaves com status 'rate_limit'
+        # pois rate_limit é transitório e pode ter se recuperado desde então.
+        if reason_code == 'service_unavailable':
+            candidate = next(
+                (e for e in others if e.get('status') in ('available', 'untested', 'rate_limit')),
+                None,
+            )
+        else:
+            candidate = next((e for e in others if e.get('status') == 'available'), None)
+            if candidate is None:
+                candidate = next((e for e in others if e.get('status') == 'untested'), None)
 
         if candidate is None:
             _sync_key_bank_locked(secret)
