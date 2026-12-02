@@ -1279,6 +1279,15 @@ async def _run_live_session_once(
             _register_live_session(bridge)
             _live_loop = bridge.loop
 
+            # Envia confirmação de conexão Live para o frontend sair do estado "thinking"
+            try:
+                asyncio.run_coroutine_threadsafe(
+                    ws.send(json.dumps({"type": "ready"}, ensure_ascii=False)),
+                    _live_loop,
+                )
+            except Exception:
+                pass
+
             # Contexto inicial (histórico, documento e painel) já foi injetado no system_instruction
             # antes da conexão, mantendo o canal realtimeInput 100% limpo e sem travamento de VAD.
             last_reported_ui_sig = None

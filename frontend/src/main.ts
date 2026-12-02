@@ -9313,6 +9313,8 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
     liveWs=socket;
     liveServerReady = false;
     let announcedLiveReady = false;
+    let liveReadyFallback: ReturnType<typeof setTimeout> | null = null;
+
     liveWs.addEventListener("open", () => {
       if(liveWs!==socket) return;
       liveConnecting = false;
@@ -9332,6 +9334,17 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
       orb.setState("thinking");
       statusEl.textContent = "conectando ao vivo...";
       statusEl.className = "state-connecting";
+
+      // Fallback de segurança: se o servidor não enviar "ready" dentro de 10s,
+      // sai do estado "thinking" para não travar a interface.
+      liveReadyFallback = setTimeout(() => {
+        if (!liveServerReady) {
+          liveServerReady = true;
+          orb.setState("listening");
+          statusEl.textContent = "ativo na voz";
+          statusEl.className = "state-listening";
+        }
+      }, 10_000);
       try {
         socket.send(
           JSON.stringify({
@@ -9654,6 +9667,10 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         if (!announcedLiveReady && !isAutoReconnect && !(data as { reconnected?: boolean }).reconnected) {
           announcedLiveReady = true;
           appendMessage("assistant", "Modo Live ligado. Pode falar comigo; clique no microfone para encerrar.");
+        }
+        if (liveReadyFallback) {
+          clearTimeout(liveReadyFallback);
+          liveReadyFallback = null;
         }
         try {
           socket.send(JSON.stringify({ type: "mic_mode_state", protected: isMicProtectedMode }));
