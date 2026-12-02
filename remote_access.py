@@ -48,6 +48,7 @@ class RemoteAccess:
         self.lock = threading.Lock()
         self.tunnel = None
         self.gateway = None
+        self.funnel_started = False
         self.revision = 0
         self.status = {"ok": True, "state": "idle"}
 
@@ -96,7 +97,9 @@ class RemoteAccess:
                 except OSError:
                     pass
         self.tunnel = self.gateway = None
-        self._stop_funnel()
+        if self.funnel_started:
+            self.funnel_started = False
+            self._stop_funnel()
         self.status = {"ok": True, "state": "idle"}
 
     def close(self):
@@ -128,17 +131,21 @@ class RemoteAccess:
         executable = find_tailscale()
         if not executable:
             raise ValueError("Instale o Tailscale para usar o acesso remoto gratuito (https://tailscale.com/download).")
-        try:
-            result = subprocess.run(
-                [executable, "funnel", "--bg", "13028"],
-                capture_output=True, text=True, encoding="utf-8", errors="replace",
-                timeout=30, creationflags=FLAGS,
-            )
-        except subprocess.TimeoutExpired as error:
-            raise ValueError("O Tailscale não respondeu. Tente novamente.") from error
-        if result.returncode != 0:
-            detail = (result.stderr or result.stdout or "").strip()
-            raise ValueError("Não foi possível ativar o Tailscale Funnel. " + detail[:240])
+        with self.lock:
+            if revision != self.revision:
+                return None
+            try:
+                result = subprocess.run(
+                    [executable, "funnel", "--bg", "13028"],
+                    capture_output=True, text=True, encoding="utf-8", errors="replace",
+                    timeout=30, creationflags=FLAGS,
+                )
+            except subprocess.TimeoutExpired as error:
+                raise ValueError("O Tailscale não respondeu. Tente novamente.") from error
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout or "").strip()
+                raise ValueError("Não foi possível ativar o Tailscale Funnel. " + detail[:240])
+            self.funnel_started = True
         status = subprocess.run(
             [executable, "status", "--json"],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -207,6 +214,8 @@ class RemoteAccess:
                     raise ValueError("A Cloudflare não retornou um endereço para o túnel protegido.") from None
             else:
                 origin = self._start_funnel(revision)
+                if origin is None:
+                    return
 
             http, events, live = ports
             env = {**os.environ, "ULTRON_REMOTE_ORIGIN": origin, "ULTRON_REMOTE_HTTP_PORT": str(http),
@@ -239,8 +248,6 @@ class RemoteAccess:
             with self.lock:
                 if revision == self.revision:
                     self._stop()
-                    if provider == "funnel":
-                        self._stop_funnel()
                     message = str(error) if isinstance(error, ValueError) else "Não foi possível iniciar o acesso remoto."
                     self.status = {"ok": True, "state": "error", "error": message}
 

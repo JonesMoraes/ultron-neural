@@ -111,20 +111,37 @@ class TestFallbackAndLiveResilience(unittest.TestCase):
 
                 self.assertEqual(tried_live_models, ["gemini-3.8-live"])
 
-    def test_live_retries_503_twice_before_reporting_it(self):
+    def test_live_retries_503_six_times_before_trying_key_failover(self):
         ws = SimpleNamespace(path="/", send=AsyncMock())
-        with tempfile.TemporaryDirectory() as tmp, \
-             patch.dict(os.environ, {"ELO_DATA_DIR": tmp, "ELO_GOOGLE_API_KEY": "test-key"}), \
-             patch("google.genai.Client"), \
+        with patch.dict(os.environ, {"ELO_GOOGLE_API_KEY": "test-key"}), \
+             patch("google.genai.Client") as client, \
              patch("chatbot_gemini_text.load_env_file"), \
              patch("chatbot_gemini_text.load_system_prompt", return_value="Neutral"), \
+             patch.object(elo_config, "get_config", return_value={}), \
+             patch.object(elo_config, "failover_to_next_api_key", return_value=None) as failover, \
+             patch.object(ws_server, "_build_live_startup_context_block", return_value=""), \
              patch.object(ws_server, "_get_cached_persona_tools", return_value=[]), \
+             patch.object(ws_server, "set_active_persona"), \
+             patch.object(ws_server, "set_state"), \
              patch.object(ws_server, "_run_live_session_once", side_effect=RuntimeError("503 UNAVAILABLE")) as run, \
              patch("asyncio.sleep", new_callable=AsyncMock) as delay:
             with self.assertRaisesRegex(RuntimeError, "503"):
                 asyncio.run(ws_server._live_handler_scoped(ws))
-        self.assertEqual(run.await_count, 3)
-        self.assertEqual([c.args[0] for c in delay.await_args_list], [1, 2])
+        self.assertEqual(run.await_count, 7)
+        self.assertEqual([c.args[2] for c in run.await_args_list], ["gemini-3.8-live"] * 7)
+        self.assertEqual([c.args[0] for c in delay.await_args_list], [3, 6, 9, 12, 15, 18])
+        events = [json.loads(c.args[0]) for c in ws.send.await_args_list]
+        self.assertEqual(events, [
+            {"type": "live_reconnecting", "model": "gemini-3.8-live", "attempt": attempt}
+            for attempt in range(1, 7)
+        ])
+        self.assertEqual(
+            [c.kwargs for c in client.call_args_list],
+            [{"http_options": {"api_version": "v1beta"}, "api_key": "test-key"}] * 7,
+        )
+        failover.assert_called_once_with(
+            "test-key", reason_code="service_unavailable", excluded_keys={"test-key"},
+        )
 
     def test_live_handler_reconnects_silently_when_upstream_gemini_drops(self):
         with tempfile.TemporaryDirectory(prefix="elo-live-reconn-") as tmp:

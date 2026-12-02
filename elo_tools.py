@@ -1393,8 +1393,9 @@ def _resolve_tool_effect(
             return ("media_stop", True, "Mídia parada")
         if sub in ("pause", "pausar", "play_pause"):
             return ("music_pause", True, "Pausar / Retomar")
-        if sub in ("volume_up", "volume_down", "mute", "unmute", "volume"):
+        if sub in ("volume_up", "volume_down", "volume_max", "mute", "unmute", "volume"):
             vol_labels = {
+                "volume_max": "Volume máximo",
                 "volume_up": "Aumentar volume",
                 "volume_down": "Abaixar volume",
                 "mute": "Silenciar áudio",
@@ -10214,8 +10215,37 @@ def _record_media_transport(canonical_action: str, msg: str) -> None:
         _last_media_transport_state["token"] = ctx_tok
 
 
+def _control_windows_volume(action: str, percent: int) -> str:
+    if action not in ("volume_status", "volume_max") and (type(percent) is not int or not 0 <= percent <= 100):
+        return "Informe uma porcentagem inteira entre 0 e 100."
+    try:
+        import pythoncom
+        from pycaw.pycaw import AudioUtilities
+
+        pythoncom.CoInitialize()
+        try:
+            endpoint = AudioUtilities.GetSpeakers().EndpointVolume
+            current = endpoint.GetMasterVolumeLevelScalar()
+            if action != "volume_status":
+                level = percent / 100
+                if action == "volume_max":
+                    level = 1.0
+                elif action == "volume_increase":
+                    level = current + level
+                elif action == "volume_decrease":
+                    level = current - level
+                endpoint.SetMasterVolumeLevelScalar(max(0.0, min(1.0, level)), None)
+                current = endpoint.GetMasterVolumeLevelScalar()
+            mute = " (silenciado)" if endpoint.GetMute() else ""
+            return f"Volume do Windows: {round(current * 100)}%{mute}."
+        finally:
+            pythoncom.CoUninitialize()
+    except Exception:
+        return "Não consegui acessar a saída de áudio padrão do Windows."
+
+
 @_tool_hook
-def control_media_playback(action: str = "play_pause", target: str = "") -> str:
+def control_media_playback(action: str = "play_pause", target: str = "", volume_percent: int = -1) -> str:
     """Controla a reprodução multimídia global do Windows (YouTube Music, Deezer, tocador nativo, etc.) via teclas virtuais nativas.
     Funciona em segundo plano mesmo com o player minimizado, sem exigir token de API nem plano pago.
 
@@ -10226,14 +10256,23 @@ def control_media_playback(action: str = "play_pause", target: str = "") -> str:
             - 'restart' (ou 'reiniciar'): Reinicia a faixa atual do início (toque único VK_MEDIA_PREV_TRACK 0xB1).
             - 'pause', 'play' e 'play_pause': Alternam a reprodução do player ativo.
             - 'stop' (ou 'parar'): Para a reprodução (VK_MEDIA_STOP 0xB2).
+            - 'volume_max': Define o volume mestre em 100%.
+            - 'volume_set': Define o volume mestre em volume_percent.
+            - 'volume_increase' / 'volume_decrease': Ajusta em pontos percentuais.
+            - 'volume_status': Consulta o volume mestre.
             - 'volume_up' (ou 'aumentar_volume', 'subir_volume'): Aumenta o volume mestre do computador (VK_VOLUME_UP 0xAF).
             - 'volume_down' (ou 'abaixar_volume', 'diminuir', 'baixar_volume'): Reduz o volume mestre do computador (VK_VOLUME_DOWN 0xAE).
             - 'mute' (ou 'mutar', 'mudo'): Alterna o modo mudo geral do computador (VK_VOLUME_MUTE 0xAD).
+
+        target: Reprodutor de mídia, quando aplicável.
+        volume_percent: Nível ou variação, de 0 a 100, para o volume mestre.
 
     Returns:
         Confirmação vocal da ação executada.
     """
     act = (action or "").strip().lower()
+    if act in ("volume_set", "volume_increase", "volume_decrease", "volume_max", "volume_status"):
+        return _control_windows_volume(act, volume_percent)
     if any(k in act for k in ("get_vol", "status_vol", "info_vol", "qual_vol", "nivel_vol")) or (act == "volume" and not any(k in act for k in ("up", "down", "aument", "diminu"))):
         return get_music_volume()
 

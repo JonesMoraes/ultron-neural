@@ -164,9 +164,6 @@ class SportsAndDedupTests(unittest.TestCase):
             self.assertIn("rel_teste.pdf", res4)
             self.assertEqual(len(launch_calls), 1, f"Chrome launched more than once: {launch_calls}")
 
-    def setUp(self):
-        elo_tools.clear_recent_execution_guards()
-
     def test_identical_side_effect_tool_calls_in_short_window_are_deduplicated(self):
         runs: list[str] = []
         with patch("tool_policy.check_tool", return_value=None), \

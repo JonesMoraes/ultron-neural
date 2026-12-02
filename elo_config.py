@@ -695,7 +695,9 @@ def _update_key_status_locked(secret: dict, key_or_id: str, status: str) -> bool
     return updated
 
 
-def failover_to_next_api_key(failed_key: str | None, reason_code: str = 'rate_limit') -> dict | None:
+def failover_to_next_api_key(
+    failed_key: str | None, reason_code: str = 'rate_limit', *, excluded_keys: set[str] | None = None,
+) -> dict | None:
     """Marca a chave que falhou e promove automaticamente a próxima chave saudável do banco."""
     fail_status = 'invalid' if reason_code in ('invalid_api_key', 'missing_api_key') else 'rate_limit'
     with LOCK:
@@ -711,7 +713,8 @@ def failover_to_next_api_key(failed_key: str | None, reason_code: str = 'rate_li
         if failed_clean:
             _update_key_status_locked(secret, failed_clean, fail_status)
 
-        others = [e for e in entries if e['key'] != failed_clean]
+        excluded = (excluded_keys or set()) | {failed_clean}
+        others = [e for e in entries if e['key'] not in excluded]
         # Para service_unavailable, também considerar chaves com status 'rate_limit'
         # pois rate_limit é transitório e pode ter se recuperado desde então.
         if reason_code == 'service_unavailable':

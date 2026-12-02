@@ -42,12 +42,50 @@ class CheckpointTests(unittest.TestCase):
         self.assertFalse(created.exists())
         self.assertIn('2 arquivo', result)
 
+    def test_snapshot_keys_distinguish_paths_with_different_case(self):
+        first = self.root / "Relatorio.txt"
+        second = self.root / "relatorio.txt"
+        self.assertNotEqual(self.checkpoints._key(first), self.checkpoints._key(second))
+
     def test_history_is_capped_at_50(self):
         file = self.root / 'counter.txt'
         for number in range(52):
             file.write_text(str(number), encoding='utf-8')
             self.checkpoints.create_checkpoint([str(file)], f'checkpoint-{number}')
         self.assertEqual(len(self.checkpoints.list_checkpoints(100)), 50)
+
+    def test_history_keeps_newest_checkpoints_with_tied_git_dates(self):
+        file = self.root / 'counter.txt'
+        with patch.object(self.checkpoints, 'MAX_HISTORY', 2), patch.dict(
+            os.environ, {'GIT_COMMITTER_DATE': '2026-01-01T12:00:00Z'}
+        ):
+            checkpoints = []
+            for number in range(5):
+                file.write_text(str(number), encoding='utf-8')
+                checkpoints.append(self.checkpoints.create_checkpoint([str(file)]))
+            history = self.checkpoints.list_checkpoints()
+
+        self.assertEqual([item['id'] for item in history], checkpoints[-2:][::-1])
+
+    def test_rollback_preserves_original_file_bytes(self):
+        file = self.root / 'windows-line-endings.txt'
+        original = b'first\r\nsecond\r\n'
+        file.write_bytes(original)
+        checkpoint_id = self.checkpoints.create_checkpoint([str(file)])
+        file.write_bytes(b'changed\n')
+
+        self.checkpoints.rollback_checkpoint(checkpoint_id)
+
+        self.assertEqual(file.read_bytes(), original)
+
+    def test_checkpoint_ignores_incomplete_inherited_git_config(self):
+        file = self.root / 'new.txt'
+        with patch.dict(os.environ, {'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'core.autocrlf'}):
+            os.environ.pop('GIT_CONFIG_VALUE_0', None)
+            checkpoint_id = self.checkpoints.create_checkpoint([str(file)])
+            history = self.checkpoints.list_checkpoints()
+
+        self.assertEqual(history[0]['id'], checkpoint_id)
 
     def test_rollback_rejects_unlisted_checkpoint(self):
         with self.assertRaises(ValueError):

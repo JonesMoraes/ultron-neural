@@ -8,6 +8,7 @@ import os
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 from google import genai
 from google.genai import types
@@ -242,6 +243,7 @@ def load_system_prompt(persona: str = 'elo') -> str:
             + "\nMÚSICA ATUAL NO PLAYER: Sempre que o usuário perguntar qual música está tocando agora, o nome dessa música ou quem canta, chame SEMPRE a ferramenta oficial get_current_song_info() para consultar a faixa real em reprodução neste momento; NUNCA deduza pelo histórico da conversa."
             + "\nPLAYER LOCAL: Para pedidos de música, incluindo 'no seu player', 'no player interno', 'no player do ULTRON', 'sua música favorita', 'Highway to Hell' ou indicar pastas locais de música do computador, use `play_music(...)`."
             + "\nPara recolher o card do player local e manter a reprodução, use `close_visual_projection(target='music_hud')`. Para mostrar o card novamente, use `control_music(action='show_hud')`."
+            + "\nVOLUME DO WINDOWS: use control_media_playback com volume_set para nível absoluto, volume_increase ou volume_decrease para variação e volume_status para consulta. Passe volume_percent nos ajustes e confirme com o resultado da ferramenta."
             + (f"\n{music_ctx_hint}" if music_ctx_hint else "")
             + "\nORQUESTRAÇÃO DE SERVIDORES MCP (INCLUINDO CHATGPT / OPENAI CODEX & GERAÇÃO DE IMAGENS NO CODEX): Quando o usuário pedir para enviar uma tarefa ao ChatGPT / Codex, pedir para o Codex criar/gerar ou editar uma imagem pelo gerador da OpenAI, conversar com o Codex, consultar conversas do Codex ou usar qualquer servidor MCP habilitado, chame `mcp_list_tools()` para conferir as ferramentas ativas e acione `mcp_call_tool(name=..., arguments_json=...)` (por exemplo: `openai-codex::codex_generate_image` para mandar o Codex criar/editar imagens com o gerador oficial da OpenAI, `openai-codex::codex_run_task`, `openai-codex::codex_status`, `openai-codex::codex_list_conversations`, `openai-codex::codex_read_conversation` ou `openai-codex::codex_check_task`). A comunicação, a resposta e as imagens geradas pelo ChatGPT / Codex são projetadas automaticamente dentro do mesmo painel holográfico de comunicação MCP na tela; se o plugin ainda não estiver ativado, oriente o usuário a abrir Painel → Conexões MCP e clicar no botão de ativar o plugin 'ChatGPT / OpenAI Codex' (ou abra o painel com `open_settings_panel(tab='mcp')`)."
             + "\nMANUAL INTERNO, PAINEL GUIADO E ULTRON DOCTOR: Se o usuário perguntar o que você consegue fazer ou como configurar qualquer área (chaves, Pay-as-you-go, permissões, pastas autorizadas, identidades/nomes, efeitos visuais, vozes, personalidade SOUL, microfone/áudio, clima/cidade, tutorial, MCPs ou ULTRON Doctor), chame SEMPRE consult_elo_manual(topic=...) (ou open_settings_panel) para obter o guia oficial, abrir a aba exata na tela e destacar o campo correto. NUNCA pergunte se o usuário quer que você abra o Painel depois de chamar open_settings_panel, consult_elo_manual(open_panel=True) ou run_elo_doctor(open_panel=True) — a tela já abriu automaticamente e, no caso do run_elo_doctor, o relatório já aparece executado ao vivo dentro do painel (API, microfone/eco, RAM, GPU e qualidade gráfica ativa); confirme diretamente. Se o usuário perguntar se o painel já abriu ou qual aba está aberta agora, chame get_ui_panel_state() antes de responder. Se o usuário perguntar se há erros/problemas ou alguma ferramenta falhar, chame run_elo_doctor() para inspecionar elo_desktop.log, confirmar o status do motor local e mostrar na tela onde ajustar."
@@ -1006,7 +1008,9 @@ class GeminiTextChat:
                     )
                     continue
                 if code in ('rate_limit', 'invalid_api_key', 'service_unavailable'):
-                    nxt = elo_config.failover_to_next_api_key(current_key, reason_code=code)
+                    nxt = elo_config.failover_to_next_api_key(
+                        current_key, reason_code=code, excluded_keys=seen_keys,
+                    )
                     if nxt and nxt.get('key') and nxt['key'] not in seen_keys:
                         current_key = nxt['key']
                         seen_keys.add(current_key)

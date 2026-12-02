@@ -2,7 +2,8 @@
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -55,6 +56,51 @@ class TestMediaControl(unittest.TestCase):
             res_down = elo_tools.control_media_playback(action="volume_down")
             self.assertIn("reduzido", res_down.lower())
             mock_key.assert_called_with(0xAE, repeat=1)
+
+    def test_windows_volume_uses_endpoint_and_reads_back_the_result(self):
+        endpoint = Mock()
+        endpoint.GetMasterVolumeLevelScalar.side_effect = [0.8, 1.0]
+        endpoint.GetMute.return_value = True
+        audio = Mock()
+        audio.GetSpeakers.return_value.EndpointVolume = endpoint
+        com = Mock()
+        with patch.dict(sys.modules, {
+            "pythoncom": com,
+            "pycaw.pycaw": SimpleNamespace(AudioUtilities=audio),
+        }):
+            reply = elo_tools.control_media_playback("volume_increase", volume_percent=50)
+
+        self.assertIn("100%", reply)
+        self.assertIn("silenciado", reply)
+        endpoint.SetMasterVolumeLevelScalar.assert_called_once_with(1.0, None)
+        com.CoInitialize.assert_called_once_with()
+        com.CoUninitialize.assert_called_once_with()
+
+    def test_chat_routes_percent_volume_commands_locally(self):
+        import ws_server
+
+        cases = [
+            ("aumente o volume em 50\u202f%", "volume_increase", 50),
+            ("coloque o volume do Windows em 35%", "volume_set", 35),
+            ("reduza o volume em 25 por cento.", "volume_decrease", 25),
+            ("suba o volume para 100%", "volume_set", 100),
+        ]
+        for phrase, action, percent in cases:
+            with (
+                self.subTest(phrase=phrase),
+                patch.object(ws_server, "_read_json_body", return_value={
+                    "message": phrase, "persona": "jinx", "live_active": True,
+                }),
+                patch.object(ws_server, "_observe_memory_fact"),
+                patch.object(ws_server, "_json_response") as response,
+                patch.object(elo_tools, "control_media_playback", return_value="Volume ajustado.") as media,
+            ):
+                handler = Mock()
+                ws_server._handle_api_chat(handler)
+                media.assert_called_once_with(action, volume_percent=percent)
+                response.assert_called_once_with(
+                    handler, 200, {"reply": "Volume ajustado.", "routed": "text"},
+                )
 
     def test_control_media_playback_invalid_action(self):
         """Testa ação inválida de controle de mídia."""

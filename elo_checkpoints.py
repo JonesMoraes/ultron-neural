@@ -3,29 +3,39 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import tempfile
+import time
 import uuid
 from pathlib import Path
 from commercial_paths import get_data_dir
 
 MAX_HISTORY = 50
 _REF_PREFIX = 'refs/checkpoints/'
+_ORDERED_REF_PREFIX = _REF_PREFIX + 'ordered/'
+_REPOSITORY_GIT_ENV = {
+    'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_COMMON_DIR', 'GIT_CONFIG',
+    'GIT_CONFIG_COUNT', 'GIT_CONFIG_PARAMETERS', 'GIT_DIR', 'GIT_GRAFT_FILE',
+    'GIT_IMPLICIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_NO_REPLACE_OBJECTS',
+    'GIT_OBJECT_DIRECTORY', 'GIT_PREFIX', 'GIT_REPLACE_REF_BASE',
+    'GIT_SHALLOW_FILE', 'GIT_WORK_TREE',
+}
 
 
 def _repo() -> Path:
     path = get_data_dir() / 'checkpoints' / 'repo'
     path.mkdir(parents=True, exist_ok=True)
     if not (path / '.git').exists():
-        subprocess.run(['git', 'init', '--quiet', str(path)], check=True, capture_output=True)
-    subprocess.run(['git', '-C', str(path), 'config', 'user.name', 'ULTRON Checkpoints'], check=True, capture_output=True)
-    subprocess.run(['git', '-C', str(path), 'config', 'user.email', 'ultron-local@localhost'], check=True, capture_output=True)
+        _git(path, 'init', '--quiet')
     return path
 
 
-def _git(repo: Path, *args: str, env: dict | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(['git', '-C', str(repo), *args], check=True, capture_output=True, env=env)
+def _git(repo: Path, *args: str, index: Path | None = None, data: bytes | None = None) -> subprocess.CompletedProcess:
+    # Checkpoint Git commands operate on their own repository and index.
+    env = {key: value for key, value in os.environ.items() if key not in _REPOSITORY_GIT_ENV}
+    if index is not None:
+        env['GIT_INDEX_FILE'] = str(index)
+    return subprocess.run(['git', '-C', str(repo), *args], check=True, capture_output=True, env=env, input=data)
 
 
 def _allowed(path: str | Path) -> Path:
@@ -34,16 +44,25 @@ def _allowed(path: str | Path) -> Path:
 
 
 def _key(path: Path) -> str:
-    return hashlib.sha256(str(path).casefold().encode('utf-8')).hexdigest()
+    return hashlib.sha256(str(path).encode('utf-8')).hexdigest()
 
 
-def _refs(repo: Path) -> list[tuple[str, str]]:
-    output = _git(repo, 'for-each-ref', '--sort=-creatordate', '--format=%(refname) %(objectname)', _REF_PREFIX).stdout.decode('utf-8')
-    return [tuple(row.split(' ', 1)) for row in output.splitlines() if ' ' in row]
+def _refs(repo: Path) -> list[tuple[str, str, str]]:
+    output = _git(
+        repo, 'for-each-ref', '--sort=-creatordate',
+        '--format=%(refname)%09%(objectname)%09%(subject)', _REF_PREFIX,
+    ).stdout.decode('utf-8')
+    refs = []
+    for row in output.split('\n'):
+        if row:
+            ref, commit, subject = row.split('\t', 2)
+            refs.append((ref, commit, subject.strip()))
+    ordered = sorted((entry for entry in refs if entry[0].startswith(_ORDERED_REF_PREFIX)), reverse=True)
+    legacy = [entry for entry in refs if not entry[0].startswith(_ORDERED_REF_PREFIX)]
+    return ordered + legacy
 
 
 def create_checkpoint(paths: list[str], reason: str = 'before-change') -> str:
-    repo = _repo()
     manifest: dict[str, dict[str, str | bool]] = {}
     snapshot_files: dict[str, bytes] = {}
     for raw in paths:
@@ -56,51 +75,49 @@ def create_checkpoint(paths: list[str], reason: str = 'before-change') -> str:
     if not manifest:
         raise ValueError('Nenhum arquivo existente e autorizado para checkpoint.')
 
+    repo = _repo()
     temp_index = Path(tempfile.gettempdir()) / f'ultron-checkpoint-index-{uuid.uuid4().hex}'
-    stage = repo / f'.stage-{uuid.uuid4().hex}'
-    stage.mkdir()
+    snapshot_files['manifest.json'] = json.dumps(manifest, ensure_ascii=False, indent=2).encode('utf-8')
     try:
+        index_entries = []
         for relative, data in snapshot_files.items():
-            target = stage / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-        (stage / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
-        env = dict(os.environ, GIT_INDEX_FILE=str(temp_index))
-        _git(repo, 'read-tree', '--empty', env=env)
-        add_env = dict(env, GIT_WORK_TREE=str(stage))
-        _git(repo, 'add', '--all', '--', '.', env=add_env)
-        tree = _git(repo, 'write-tree', env=env).stdout.decode().strip()
+            blob = _git(repo, 'hash-object', '-w', '--no-filters', '--stdin', data=data).stdout.decode().strip()
+            index_entries.append(f'100644 {blob}\t{relative}\n')
+        _git(repo, 'update-index', '--index-info', index=temp_index, data=''.join(index_entries).encode('ascii'))
+        tree = _git(repo, 'write-tree', index=temp_index).stdout.decode().strip()
         message = f"{str(reason or 'before-change').replace(chr(10), ' ')[:100]} [{uuid.uuid4().hex[:8]}]"
-        commit = _git(repo, 'commit-tree', tree, '-m', message).stdout.decode().strip()
+        commit = _git(
+            repo, '-c', 'user.name=ULTRON Checkpoints', '-c', 'user.email=ultron-local@localhost',
+            'commit-tree', tree, '-m', message,
+        ).stdout.decode().strip()
         short = commit[:12]
-        _git(repo, 'update-ref', _REF_PREFIX + short, commit)
+        ref = f'{_ORDERED_REF_PREFIX}{time.time_ns():020d}/{short}'
+        _git(repo, 'update-ref', ref, commit)
         _prune_refs(repo)
         return short
     finally:
-        shutil.rmtree(stage, ignore_errors=True)
         temp_index.unlink(missing_ok=True)
 
 
 def _prune_refs(repo: Path) -> None:
     refs = _refs(repo)
-    for ref, _commit in refs[MAX_HISTORY:]:
+    for ref, _commit, _subject in refs[MAX_HISTORY:]:
         _git(repo, 'update-ref', '-d', ref)
 
 
 def list_checkpoints(limit: int = MAX_HISTORY) -> list[dict[str, str]]:
     repo = _repo()
     count = max(1, min(int(limit), MAX_HISTORY))
-    result: list[dict[str, str]] = []
-    for ref, commit in _refs(repo)[:count]:
-        subject = _git(repo, 'show', '-s', '--format=%s', commit).stdout.decode('utf-8').strip()
-        result.append({'id': ref.rsplit('/', 1)[-1], 'reason': subject})
-    return result
+    return [
+        {'id': ref.rsplit('/', 1)[-1], 'reason': subject}
+        for ref, _commit, subject in _refs(repo)[:count]
+    ]
 
 
 def rollback_checkpoint(checkpoint_id: str) -> str:
     repo = _repo()
     ident = str(checkpoint_id or '').strip()
-    refs = dict((ref.rsplit('/', 1)[-1], commit) for ref, commit in _refs(repo))
+    refs = {ref.rsplit('/', 1)[-1]: commit for ref, commit, _subject in _refs(repo)}
     if ident not in refs:
         raise ValueError('Checkpoint não encontrado no histórico recente.')
     commit = refs[ident]

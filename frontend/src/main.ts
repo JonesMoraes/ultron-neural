@@ -8290,11 +8290,12 @@ async function activatePersona(persona:Persona) {
     }
   } finally {personaSwitching=false;}
 }
-window.activatePersona = activatePersona;
-if(new URLSearchParams(location.search).get('persona')==='jinx') showPersona('jinx');
-if (personaToggleLabelEl) personaToggleLabelEl.textContent = personaName(activePersona);
+Object.assign(window, { activatePersona });
+const startupPersona: Persona = new URLSearchParams(location.search).get('persona') === 'jinx' ? 'jinx' : 'elo';
+if (startupPersona === 'jinx') showPersona(startupPersona);
+if (personaToggleLabelEl) personaToggleLabelEl.textContent = personaName(startupPersona);
 if (personaToggleButtonEl) {
-  personaToggleButtonEl.classList.toggle('is-jinx', activePersona === 'jinx');
+  personaToggleButtonEl.classList.toggle('is-jinx', startupPersona === 'jinx');
 }
 if(new URLSearchParams(location.search).get('face')==='1') {
   isFaceActive = true;

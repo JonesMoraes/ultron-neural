@@ -93,8 +93,13 @@ class LaunchTests(unittest.TestCase):
         with patch.dict(sys.modules, {'launch_support': self.launch}):
             spec.loader.exec_module(entry)
         output = io.StringIO()
-        with patch.object(entry, 'preflight', return_value=[]), patch('sys.stdout', output):
+        with (
+            patch.object(entry, 'preflight', return_value=[]),
+            patch('sys.stdout', output),
+            patch.object(entry, '_enable_crash_diagnostics') as crash_diagnostics,
+        ):
             result = entry.main(['--check'])
+        crash_diagnostics.assert_not_called()
         self.assertEqual(result, 0)
         self.assertIn('Verificação local', output.getvalue())
         self.assertNotIn('3000', output.getvalue())

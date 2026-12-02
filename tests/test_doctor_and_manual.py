@@ -177,8 +177,8 @@ class DoctorManualAndGuidanceTests(unittest.TestCase):
             port = httpd.server_address[1]
             t = threading.Thread(target=httpd.serve_forever, daemon=True)
             t.start()
-            self.addCleanup(httpd.shutdown)
             self.addCleanup(httpd.server_close)
+            self.addCleanup(httpd.shutdown)
 
             headers = {"Origin": f"http://127.0.0.1:{port}", "Content-Type": "application/json"}
             conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
@@ -188,7 +188,10 @@ class DoctorManualAndGuidanceTests(unittest.TestCase):
             conn.close()
             self.assertEqual(resp.status, 200)
             self.assertTrue(run_data["ok"])
-            self.assertEqual(run_data["summary"]["overall_status"], "ok")
+            by_id = {item["id"]: item for item in run_data["checks"]}
+            self.assertEqual(by_id["dns_and_network"]["status"], "ok")
+            self.assertIn("offline", by_id["dns_and_network"]["detail"])
+            self.assertEqual(by_id["location_weather"]["status"], "ok")
 
             conn2 = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
             conn2.request("GET", "/api/doctor/report", headers=headers)

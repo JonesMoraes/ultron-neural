@@ -29,7 +29,6 @@ def _enable_crash_diagnostics() -> None:
 
 
 def main(argv=None) -> int:
-    _enable_crash_diagnostics()
     parser = argparse.ArgumentParser(description='ULTRON comercial — edição fonte local')
     parser.add_argument('--check', action='store_true', help='Verificar instalação sem iniciar serviços')
     parser.add_argument('--hide-launcher-console', action='store_true', help=argparse.SUPPRESS)
@@ -76,6 +75,7 @@ def main(argv=None) -> int:
     if args.check:
         print('Verificação local passou; serviços não iniciados. APIs e dispositivos não foram testados.')
         return 0
+    _enable_crash_diagnostics()
     if not os.environ.get("ELO_NO_BROWSER"):
         from elo_desktop_app import main as run_desktop
         if args.hide_launcher_console:

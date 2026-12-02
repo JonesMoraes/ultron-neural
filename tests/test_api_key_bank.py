@@ -190,6 +190,31 @@ class ApiKeyBankTests(unittest.TestCase):
         user_turns = [t for t in turns if t.get('role') == 'user']
         self.assertEqual(len(user_turns), 1)
 
+    def test_gemini_text_overload_failover_reaches_third_key(self):
+        keys = ['AIzaSyTextOverloadKeyOne1111', 'AIzaSyTextOverloadKeyTwo2222', 'AIzaSyTextOverloadKeyThree3333']
+        for index, key in enumerate(keys):
+            self.config.add_api_key(key, make_active=index == 0, status='available')
+
+        attempted_keys = []
+
+        def fake_client(*, api_key, **kwargs):
+            def send_message(contents):
+                attempted_keys.append(api_key)
+                if api_key != keys[-1]:
+                    raise RuntimeError('503 UNAVAILABLE: service unavailable')
+                return SimpleNamespace(text='Resposta da terceira chave.')
+
+            chats = SimpleNamespace(create=lambda **kw: SimpleNamespace(send_message=send_message))
+            return SimpleNamespace(chats=chats, close=lambda: None)
+
+        import chatbot_gemini_text
+        with patch.object(chatbot_gemini_text.genai, 'Client', fake_client):
+            reply = chatbot_gemini_text.GeminiTextChat(persona='elo').ask('Teste de sobrecarga')
+
+        self.assertEqual(reply, 'Resposta da terceira chave.')
+        self.assertEqual(attempted_keys, keys)
+        self.assertEqual(self.config.get_active_api_key()[1], keys[-1])
+
     def test_ws_server_tts_and_live_failover_and_http_bank_endpoints(self):
         k1 = 'AIzaSyServerKeyOne11111111'
         k2 = 'AIzaSyServerKeyTwo22222222'

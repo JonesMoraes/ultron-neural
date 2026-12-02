@@ -83,7 +83,7 @@ _MAX_JSON_BODY = 256 * 1024
 _MAX_CHAT_BODY = 28 * 1024 * 1024
 
 # Máximo de tentativas de reconexão quando o Google Gemini retorna service_unavailable.
-# Cada tentativa usa backoff exponencial suave (3s, 6s, 9s, 12s, 15s, 30s).
+# O intervalo aumenta 3 segundos a cada retry, com limite de 30 segundos.
 MAX_UNAVAILABLE_RETRIES = 6
 
 
@@ -1203,7 +1203,9 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
 
             # ── 2. Failover de chave API (rate_limit / invalid / service_unavailable esgotado) ──
             if code in ('rate_limit', 'invalid_api_key'):
-                nxt = elo_config.failover_to_next_api_key(current_key, reason_code=code)
+                nxt = elo_config.failover_to_next_api_key(
+                    current_key, reason_code=code, excluded_keys=seen_keys,
+                )
                 if nxt and nxt.get('key') and nxt['key'] not in seen_keys:
                     seen_keys.add(nxt['key'])
                     current_key = nxt['key']
@@ -1224,7 +1226,9 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
 
             if code == 'service_unavailable' and unavailable_retries >= MAX_UNAVAILABLE_RETRIES:
                 # Esgotou retries de service_unavailable; tenta próxima chave antes de fallback de modelo
-                nxt = elo_config.failover_to_next_api_key(current_key, reason_code=code)
+                nxt = elo_config.failover_to_next_api_key(
+                    current_key, reason_code=code, excluded_keys=seen_keys,
+                )
                 if nxt and nxt.get('key') and nxt['key'] not in seen_keys:
                     seen_keys.add(nxt['key'])
                     current_key = nxt['key']
@@ -2647,6 +2651,27 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
 
         persona = 'jinx' if payload.get('persona') == 'jinx' else 'elo'
         _observe_memory_fact(text, persona)
+        volume_command = None if attachment else re.fullmatch(
+            r"(aument\w*|sub\w*|baix\w*|abaix\w*|diminu\w*|reduz\w*|colo(?:c|qu)\w*|ajust\w*|defin\w*|deix\w*)"
+            r"\s+(?:o\s+)?volume(?:\s+(?:do Windows|do sistema|do computador|do PC))?"
+            r"\s+(em|para|at[eé])\s+(\d{1,3})\s*(?:%|por cento)[.!]?",
+            text,
+            flags=re.IGNORECASE,
+        )
+        if volume_command:
+            import elo_tools
+
+            verb, preposition, percent = volume_command.groups()
+            action = "volume_set"
+            if preposition.casefold() == "em":
+                if verb.casefold().startswith(("aument", "sub")):
+                    action = "volume_increase"
+                elif verb.casefold().startswith(("baix", "abaix", "diminu", "reduz")):
+                    action = "volume_decrease"
+            reply = elo_tools.control_media_playback(action, volume_percent=int(percent))
+            _json_response(handler, 200, {"reply": reply, "routed": "text"})
+            return
+
         live_requested = bool(payload.get('live_active'))
         music_state = payload.get("music_state")
         if isinstance(music_state, dict):

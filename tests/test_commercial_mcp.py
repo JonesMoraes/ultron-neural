@@ -56,7 +56,17 @@ class MCPTests(unittest.TestCase):
         self.assertNotIn('private-fixture-value', json.dumps(result))
 
     def test_owned_child_exits_after_timeout(self):
-        self.make_runtime(timeout=2).call_tool('fixture::slow', {})
+        # Stall during the handshake with a lightweight child so SDK import time
+        # cannot consume the timeout before the child records its PID.
+        self.server['args'] = [
+            '-c',
+            "import os, sys, time; from pathlib import Path; "
+            "Path(sys.argv[1]).write_text(str(os.getpid()), encoding='utf-8'); "
+            "time.sleep(60)",
+            str(self.marker),
+        ]
+        result = self.make_runtime(timeout=5).call_tool('fixture::slow', {})
+        self.assertEqual(result.get('code'), 'timeout')
         self.assertTrue(self.marker.exists(), 'Fixture did not start; no cleanup was exercised')
         pid = int(self.marker.read_text())
         if os.name == 'nt':

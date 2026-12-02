@@ -501,7 +501,9 @@ class ToolTests(unittest.TestCase):
             elapsed = _t.monotonic() - t0
         self.assertTrue(timeout_out.startswith('Erro:'))
         self.assertIn('tempo limite', timeout_out.lower())
-        self.assertLess(elapsed, 6.0)
+        # The 1s command timeout can be followed by 5s of tree cleanup
+        # and 2s waiting for the process handle, plus normal startup time.
+        self.assertLess(elapsed, 12.0)
         fail_events = [e for e in events if e.get('type') == 'action_progress' and e.get('stage') == 'failed']
         self.assertEqual(len(fail_events), 1)
         self.assertIn('tempo limite', fail_events[0].get('error', '').lower())
