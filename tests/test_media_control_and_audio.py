@@ -76,7 +76,7 @@ class TestMediaControl(unittest.TestCase):
         com.CoInitialize.assert_called_once_with()
         com.CoUninitialize.assert_called_once_with()
 
-    def test_chat_routes_percent_volume_commands_locally(self):
+    def test_chat_routes_volume_commands_locally(self):
         import ws_server
 
         cases = [
@@ -84,6 +84,10 @@ class TestMediaControl(unittest.TestCase):
             ("coloque o volume do Windows em 35%", "volume_set", 35),
             ("reduza o volume em 25 por cento.", "volume_decrease", 25),
             ("suba o volume para 100%", "volume_set", 100),
+            ("aumente o volume", "volume_increase", 10),
+            ("abaixe o volume do PC", "volume_decrease", 10),
+            ("volume máximo", "volume_max", -1),
+            ("qual é o volume do Windows?", "volume_status", -1),
         ]
         for phrase, action, percent in cases:
             with (
@@ -92,15 +96,34 @@ class TestMediaControl(unittest.TestCase):
                     "message": phrase, "persona": "jinx", "live_active": True,
                 }),
                 patch.object(ws_server, "_observe_memory_fact"),
+                patch.object(ws_server, "has_active_live_session", return_value=False),
+                patch.object(ws_server, "_get_gemini_chat") as gemini,
                 patch.object(ws_server, "_json_response") as response,
                 patch.object(elo_tools, "control_media_playback", return_value="Volume ajustado.") as media,
             ):
                 handler = Mock()
                 ws_server._handle_api_chat(handler)
                 media.assert_called_once_with(action, volume_percent=percent)
+                gemini.assert_not_called()
                 response.assert_called_once_with(
                     handler, 200, {"reply": "Volume ajustado.", "routed": "text"},
                 )
+
+    def test_chat_routes_clock_locally_and_leaves_contextual_requests_to_provider(self):
+        import ws_server
+
+        with patch.object(elo_tools, "get_current_time", return_value="Agora são 10h.") as clock:
+            self.assertEqual(ws_server._local_chat_reply("Que horas são?"), "Agora são 10h.")
+            clock.assert_called_once_with()
+
+        for text in (
+            "Substitua o volume",
+            "Aumente o volume da música em 30%",
+            "Que horas são em Tóquio?",
+            "Qual é o volume e como posso ajustar?",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(ws_server._local_chat_reply(text))
 
     def test_control_media_playback_invalid_action(self):
         """Testa ação inválida de controle de mídia."""

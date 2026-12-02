@@ -2639,6 +2639,50 @@ def _handle_holographic(handler):
         _json_response(handler, 503, {'error':'Consulta indisponível. Nenhum dado foi estimado.'})
 
 
+_WINDOWS_VOLUME = r"(?:o\s+)?volume(?:\s+(?:do Windows|do sistema|do computador|do PC))?"
+_VOLUME_ADJUSTMENT = re.compile(
+    r"(aument[ae]|aumentar|sub[ae]|subir|(?:a)?baix[ae]|(?:a)?baixar|diminu[ai]|diminuir|reduz[ae]|reduzir"
+    r"|coloca|coloque|colocar|ajust[ae]|ajustar|defin[ae]|definir|deix[ae]|deixar)"
+    rf"\s+{_WINDOWS_VOLUME}(?:\s+(em|para|at[eé])\s+(\d{{1,3}})\s*(?:%|por cento))?[.!]?",
+    re.IGNORECASE,
+)
+_VOLUME_STATUS = re.compile(rf"(?:qual\s+(?:(?:é|e)\s+)?|quanto\s+est[aá]\s+){_WINDOWS_VOLUME}[?.!]?", re.IGNORECASE)
+_VOLUME_MAXIMUM = re.compile(rf"{_WINDOWS_VOLUME}\s+(?:(?:no\s+)?m[aá]ximo|no\s+talo)[.!]?", re.IGNORECASE)
+_CLOCK_REQUEST = re.compile(r"(?:que\s+horas\s+s[aã]o|qual\s+(?:(?:é|e)\s+)?a\s+hora)(?:\s+agora)?[?.!]?", re.IGNORECASE)
+
+
+def _local_chat_reply(text: str) -> str | None:
+    """Execute somente pedidos simples e completos que têm uma ferramenta local."""
+    if _CLOCK_REQUEST.fullmatch(text):
+        from elo_tools import get_current_time
+
+        return get_current_time()
+
+    command = _VOLUME_ADJUSTMENT.fullmatch(text)
+    percent = -1
+    if command:
+        verb, preposition, raw_percent = command.groups()
+        action = "volume_set"
+        if preposition is None or preposition.casefold() == "em":
+            if verb.casefold().startswith(("aument", "sub")):
+                action = "volume_increase"
+            elif verb.casefold().startswith(("baix", "abaix", "diminu", "reduz")):
+                action = "volume_decrease"
+        if raw_percent is None and action == "volume_set":
+            return None
+        percent = int(raw_percent) if raw_percent is not None else 10
+    elif _VOLUME_STATUS.fullmatch(text):
+        action = "volume_status"
+    elif _VOLUME_MAXIMUM.fullmatch(text):
+        action = "volume_max"
+    else:
+        return None
+
+    from elo_tools import control_media_playback
+
+    return control_media_playback(action, volume_percent=percent)
+
+
 def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
     try:
         handler.connection.settimeout(60)
@@ -2650,28 +2694,12 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
             return
 
         persona = 'jinx' if payload.get('persona') == 'jinx' else 'elo'
-        _observe_memory_fact(text, persona)
-        volume_command = None if attachment else re.fullmatch(
-            r"(aument\w*|sub\w*|baix\w*|abaix\w*|diminu\w*|reduz\w*|colo(?:c|qu)\w*|ajust\w*|defin\w*|deix\w*)"
-            r"\s+(?:o\s+)?volume(?:\s+(?:do Windows|do sistema|do computador|do PC))?"
-            r"\s+(em|para|at[eé])\s+(\d{1,3})\s*(?:%|por cento)[.!]?",
-            text,
-            flags=re.IGNORECASE,
-        )
-        if volume_command:
-            import elo_tools
-
-            verb, preposition, percent = volume_command.groups()
-            action = "volume_set"
-            if preposition.casefold() == "em":
-                if verb.casefold().startswith(("aument", "sub")):
-                    action = "volume_increase"
-                elif verb.casefold().startswith(("baix", "abaix", "diminu", "reduz")):
-                    action = "volume_decrease"
-            reply = elo_tools.control_media_playback(action, volume_percent=int(percent))
-            _json_response(handler, 200, {"reply": reply, "routed": "text"})
+        local_reply = _local_chat_reply(text) if not attachment else None
+        if local_reply is not None:
+            _json_response(handler, 200, {"reply": local_reply, "routed": "text"})
             return
 
+        _observe_memory_fact(text, persona)
         live_requested = bool(payload.get('live_active'))
         music_state = payload.get("music_state")
         if isinstance(music_state, dict):
