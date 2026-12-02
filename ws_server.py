@@ -82,6 +82,10 @@ _live_clients_count: int = 0
 _MAX_JSON_BODY = 256 * 1024
 _MAX_CHAT_BODY = 28 * 1024 * 1024
 
+# Máximo de tentativas de reconexão quando o Google Gemini retorna service_unavailable.
+# Cada tentativa usa backoff exponencial suave (3s, 6s, 9s, 12s, 15s, 30s).
+MAX_UNAVAILABLE_RETRIES = 6
+
 
 def _max_body_for_path(path: str | None) -> int:
     clean = (path or '').split('?', 1)[0]
@@ -1183,17 +1187,21 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
                     use_pt_br_hints=False,
                 )
                 continue
-            if code == 'service_unavailable' and unavailable_retries < 2:
+            # ── 1. Sobrecarga temporária do Google (service_unavailable) ──
+            if code == 'service_unavailable' and unavailable_retries < MAX_UNAVAILABLE_RETRIES:
                 if _is_ws_closed(ws):
                     break
                 unavailable_retries += 1
+                backoff = min(3 * unavailable_retries, 30)
                 await ws.send(json.dumps({
                     "type": "live_reconnecting", "model": model, "attempt": unavailable_retries,
                 }))
-                await asyncio.sleep(2 ** (unavailable_retries - 1))
+                await asyncio.sleep(backoff)
                 if _is_ws_closed(ws):
                     break
                 continue
+
+            # ── 2. Failover de chave API (rate_limit / invalid / service_unavailable esgotado) ──
             if code in ('rate_limit', 'invalid_api_key'):
                 nxt = elo_config.failover_to_next_api_key(current_key, reason_code=code)
                 if nxt and nxt.get('key') and nxt['key'] not in seen_keys:
@@ -1213,6 +1221,30 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
                         _gemini_chat.clear()
                     send_event(_build_failover_event(nxt, code))
                     continue
+
+            if code == 'service_unavailable' and unavailable_retries >= MAX_UNAVAILABLE_RETRIES:
+                # Esgotou retries de service_unavailable; tenta próxima chave antes de fallback de modelo
+                nxt = elo_config.failover_to_next_api_key(current_key, reason_code=code)
+                if nxt and nxt.get('key') and nxt['key'] not in seen_keys:
+                    seen_keys.add(nxt['key'])
+                    current_key = nxt['key']
+                    model_idx = 0
+                    model = live_model_chain[model_idx]
+                    unavailable_retries = 0  # reseta para nova chave
+                    thinking_cfg = _make_thinking_cfg(model, allow_thinking)
+                    config = _build_live_connect_config(
+                        voice=voice,
+                        system_prompt=system_prompt,
+                        all_tools=all_tools,
+                        thinking_cfg=thinking_cfg,
+                        use_pt_br_hints=use_pt_br_hints,
+                    )
+                    with _gemini_lock:
+                        _gemini_chat.clear()
+                    send_event(_build_failover_event(nxt, code))
+                    continue
+
+            # ── 3. Fallback entre modelos (inclui service_unavailable após esgotar chaves) ──
             is_model_recoverable = (
                 code in ('rate_limit', 'service_unavailable')
                 or any(tok in low_exc for tok in ("1008", "1011", "not found", "not supported for bidi", "quota", "overloaded", "unavailable"))
