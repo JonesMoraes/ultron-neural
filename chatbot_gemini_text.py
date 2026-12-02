@@ -1005,7 +1005,7 @@ class GeminiTextChat:
                         enable_thinking=False,
                     )
                     continue
-                if code in ('rate_limit', 'invalid_api_key'):
+                if code in ('rate_limit', 'invalid_api_key', 'service_unavailable'):
                     nxt = elo_config.failover_to_next_api_key(current_key, reason_code=code)
                     if nxt and nxt.get('key') and nxt['key'] not in seen_keys:
                         current_key = nxt['key']
@@ -1020,7 +1020,7 @@ class GeminiTextChat:
                         except Exception:
                             pass
                         continue
-                    if code == 'rate_limit' and can_rebuild_session and model_idx + 1 < len(model_chain):
+                    if code in ('rate_limit', 'service_unavailable') and can_rebuild_session and model_idx + 1 < len(model_chain):
                         prev_model = self.text_model
                         model_idx += 1
                         self.text_model = model_chain[model_idx]
