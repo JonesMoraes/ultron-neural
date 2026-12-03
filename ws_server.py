@@ -3556,6 +3556,86 @@ def _handle_api_mcp_presets(handler: http.server.BaseHTTPRequestHandler) -> None
         _api_failure(handler, 'api/mcp/presets', exc)
 
 
+def _handle_api_mcp_registry_search(handler: http.server.BaseHTTPRequestHandler) -> None:
+    """Search the fixed official MCP Registry and return normalized results."""
+    try:
+        import mcp_registry
+        from urllib.parse import parse_qs, urlsplit
+        query = parse_qs(urlsplit(handler.path).query, keep_blank_values=True)
+        result = mcp_registry.search_servers(
+            (query.get('q') or [''])[0], (query.get('cursor') or [''])[0]
+        )
+        _json_response(handler, 200, result)
+    except Exception as exc:
+        if exc.__class__.__name__ == 'RegistryError':
+            _json_response(handler, 400, {'error': str(exc)})
+        else:
+            _api_failure(handler, 'api/mcp/registry/search', exc)
+
+
+def _handle_api_mcp_registry_install(handler: http.server.BaseHTTPRequestHandler) -> None:
+    """Re-fetch and validate one Registry entry before installing it."""
+    try:
+        import elo_config
+        import mcp_presets
+        import mcp_registry
+        body = _read_json_body(handler) or {}
+        name, version = body.get('name'), body.get('version')
+        if not isinstance(name, str) or not name.strip() or not isinstance(version, str):
+            _json_response(handler, 400, {'ok': False, 'error': 'Escolha um servidor e uma versão do Diretório MCP.'})
+            return
+        preset = mcp_registry.fetch_server(name.strip(), version.strip())
+        if not preset.get('install_supported'):
+            _json_response(handler, 400, {'ok': False, 'error': preset.get('unsupported_reason') or 'Formato não compatível.'})
+            return
+
+        supplied = body.get('env') if isinstance(body.get('env'), dict) else {}
+        if any(not isinstance(key, str) or not isinstance(value, str) or len(value) > 10000
+               for key, value in supplied.items()):
+            _json_response(handler, 400, {'ok': False, 'error': 'Credenciais ou variáveis de ambiente inválidas.'})
+            return
+        allowed_env = set(preset.get('required_env') or []) | set(preset.get('secret_env') or [])
+        if set(supplied) - allowed_env:
+            _json_response(handler, 400, {'ok': False, 'error': 'A entrada contém variáveis que não foram declaradas pelo servidor.'})
+            return
+
+        ident = preset['id']
+        servers = _installed_mcp_server_ids()
+        existing_index = next((i for i, item in enumerate(servers) if item.get('id') == ident), None)
+        previous = servers[existing_index] if existing_index is not None else {}
+        env = dict(previous.get('env') or {})
+        env.update({key: value.strip() for key, value in supplied.items() if value.strip()})
+        required = list(dict.fromkeys(preset.get('required_env') or []))
+        missing = [key for key in required if not str(env.get(key) or '').strip()]
+        if missing:
+            _json_response(handler, 400, {'ok': False,
+                'error': 'Informe as variáveis necessárias para instalar este servidor.',
+                'requires_env': required, 'missing_env': missing})
+            return
+
+        command, args, url = '', [], ''
+        if preset['transport'] == 'stdio':
+            package = {'id': ident, 'version': preset['package_version'], 'package': preset['package']}
+            command = str(mcp_presets.install_npm_package(package))
+            args = list(preset.get('args') or [])
+        elif preset['transport'] == 'streamable-http':
+            url = preset['url']
+        entry = {'id': ident, 'name': preset['name'], 'enabled': True, 'command': command,
+                 'args': args, 'env': env, 'url': url,
+                 'auth_header_env': preset.get('auth_header_env', '')}
+        if existing_index is None:
+            servers.append(entry)
+        else:
+            servers[existing_index] = entry
+        saved = elo_config.save_config({'mcp_servers': servers})
+        _json_response(handler, 200, {'ok': True, 'requires_env': required, 'config': saved})
+    except Exception as exc:
+        if exc.__class__.__name__ == 'RegistryError':
+            _json_response(handler, 400, {'ok': False, 'error': str(exc)})
+        else:
+            _api_failure(handler, 'api/mcp/registry/install', exc)
+
+
 def _installed_mcp_server_ids() -> list[dict]:
     """Servidores MCP já cadastrados, sem expor valores de ambiente."""
     try:
@@ -3575,6 +3655,7 @@ def _handle_api_mcp_preset_install(handler: http.server.BaseHTTPRequestHandler) 
     valores na resposta pública.
     """
     try:
+        handler.connection.settimeout(210)
         import elo_config
         import mcp_presets
         body = _read_json_body(handler) or {}
@@ -3617,14 +3698,19 @@ def _handle_api_mcp_preset_install(handler: http.server.BaseHTTPRequestHandler) 
             return
 
         command = preset.get('command', '')
+        args = list(preset.get('args') or [])
         if preset.get('runtime') == 'binary':
             # Binários oficiais (ex.: GitHub MCP) são baixados para
             # %TEMP%\Ultron\mcp\bin — nunca para a Área de Trabalho.
             target = mcp_presets.install_binary(mcp_presets._catalog_entry(preset['id']))
             command = str(target)
+        elif preset.get('runtime') == 'npx':
+            catalog_entry = mcp_presets._catalog_entry(preset['id'])
+            command = str(mcp_presets.install_npm_package(catalog_entry))
+            args = list(catalog_entry.get('args') or [])
 
         entry = {'id': preset['id'], 'name': preset['name'], 'enabled': True,
-                 'command': command, 'args': list(preset['args']),
+                 'command': command, 'args': args,
                  'env': merged_env, 'url': preset.get('url', ''),
                  'auth_header_env': preset.get('auth_header_env', ''),
                  'tools_count': preset.get('tools_count', '')}
@@ -4861,6 +4947,9 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
         if self.path.split("?", 1)[0] == "/api/mcp/presets":
             _handle_api_mcp_presets(self)
             return
+        if self.path.split("?", 1)[0] == "/api/mcp/registry/search":
+            _handle_api_mcp_registry_search(self)
+            return
         if self.path.split("?", 1)[0] == "/api/mcp/image":
             _handle_api_mcp_image(self)
             return
@@ -4939,6 +5028,9 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
             return
         if self.path.split("?", 1)[0] == "/api/mcp/presets/install":
             _handle_api_mcp_preset_install(self)
+            return
+        if self.path.split("?", 1)[0] == "/api/mcp/registry/install":
+            _handle_api_mcp_registry_install(self)
             return
         if self.path.split("?", 1)[0] == "/api/config/sync-bionic":
             _handle_api_config_sync_bionic(self)
@@ -5134,6 +5226,9 @@ def _serve_http() -> None:
             if self.path.split("?", 1)[0] == "/api/mcp/presets":
                 _handle_api_mcp_presets(self)
                 return
+            if self.path.split("?", 1)[0] == "/api/mcp/registry/search":
+                _handle_api_mcp_registry_search(self)
+                return
             if self.path.split("?", 1)[0] == "/api/mcp/image":
                 _handle_api_mcp_image(self)
                 return
@@ -5199,6 +5294,9 @@ def _serve_http() -> None:
                 return
             if self.path.split("?", 1)[0] == "/api/mcp/presets/install":
                 _handle_api_mcp_preset_install(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/mcp/registry/install":
+                _handle_api_mcp_registry_install(self)
                 return
             if self.path.split("?", 1)[0] == "/api/config/sync-bionic":
                 _handle_api_config_sync_bionic(self)
@@ -5361,6 +5459,30 @@ def _serve_http() -> None:
         httpd.serve_forever()
 
 
+def _start_24h_services() -> list[str]:
+    """Start persistent scheduler and approval maintenance with watchdog cleanup."""
+    import atexit
+    import elo_agent_daemon
+    import elo_cron
+    import elo_process_watchdog
+
+    started: list[str] = []
+    services = (
+        ("cron-scheduler", elo_cron.start_scheduler, elo_cron.stop_scheduler),
+        ("agent-24h-maintenance", elo_agent_daemon.start_service, elo_agent_daemon.stop_service),
+    )
+    for name, start_service, stop_service in services:
+        try:
+            if start_service():
+                elo_process_watchdog.register_background_service(name, stop_service)
+                started.append(name)
+        except Exception as exc:
+            logger.info("[%s] Serviço opcional indisponível (%s)", name, type(exc).__name__)
+    if started:
+        atexit.register(elo_process_watchdog.stop_background_services)
+    return started
+
+
 def start() -> None:
     """Start both the WebSocket server and the static HTTP server."""
     global _loop, _servers_started
@@ -5401,6 +5523,7 @@ def start() -> None:
     except Exception:
         pass
     _start_agenda_reminder_watcher()
+    _start_24h_services()
     try:
         import atexit
         import elo_process_watchdog

@@ -56,6 +56,57 @@ def is_authorized(user_id: int | None, allowed_ids: set[int]) -> bool:
     return user_id is not None and int(user_id) > 0 and int(user_id) in allowed_ids
 
 
+def handle_agent_control_command(command: str, user_id: int, allowed_ids: set[int]) -> str:
+    """Handle allowlisted human controls for the 24-hour agent."""
+    if not is_authorized(user_id, allowed_ids):
+        raise PermissionError('Este usuário não está autorizado a controlar o agente.')
+    parts = str(command or '').strip().split(maxsplit=1)
+    if not parts:
+        return 'Comando vazio. Use /status, /pause, /resume, /pending, /approve ID, /reject ID ou /cancel ID.'
+    action = parts[0].lstrip('/').split('@', 1)[0].lower()
+    argument = parts[1].strip() if len(parts) > 1 else ''
+    actor = f'telegram:{int(user_id)}'
+    import elo_agent_runtime as runtime
+
+    if action == 'pause':
+        runtime.pause(actor, argument)
+        return 'Agente pausado. Nenhuma nova tarefa aprovada será iniciada.'
+    if action == 'resume':
+        runtime.resume(actor)
+        return 'Agente retomado.'
+    if action == 'status':
+        state = runtime.status()
+        counts = ', '.join(f'{key}: {value}' for key, value in sorted(state['checkpoints'].items())) or 'sem tarefas'
+        mode = 'dry-run ativo' if state['dry_run'] else 'dry-run desligado'
+        paused = f"pausado ({state['reason']})" if state['paused'] and state['reason'] else ('pausado' if state['paused'] else 'ativo')
+        return f'Agente 24h: {paused}; {mode}. Checkpoints: {counts}.'
+    if action == 'pending':
+        items = runtime.list_checkpoints(('pending',), limit=10)
+        if not items:
+            return 'Não há checkpoints aguardando aprovação.'
+        blocks = []
+        for item in items:
+            blocks.append(
+                f"ID: {item['id']}\nCanal: {item['source']}\nDestinatário: {item['recipient']}\n"
+                f"Mensagem exata:\n{item['content']}\nAprovar: /approve {item['id']} | Rejeitar: /reject {item['id']}"
+            )
+        return '\n\n'.join(blocks)
+    if action in {'approve', 'reject'}:
+        if not argument or len(argument.split()) != 1:
+            return f'Use /{action} ID.'
+        if action == 'approve':
+            item = runtime.approve_checkpoint(argument, actor)
+            return f"Checkpoint {item['id']} aprovado e registrado na fila."
+        item = runtime.reject_checkpoint(argument, actor)
+        return f"Checkpoint {item['id']} rejeitado."
+    if action == 'cancel':
+        if not argument or len(argument.split()) != 1:
+            return 'Use /cancel ID.'
+        item = runtime.cancel_checkpoint(argument, actor)
+        return f"Checkpoint {item['id']} cancelado."
+    return 'Comando indisponível. Use /status, /pause, /resume, /pending, /approve ID, /reject ID ou /cancel ID.'
+
+
 def handle_text_message(text: str, persona: str = 'elo') -> str:
     """Routeia texto pelo mesmo GeminiTextChat usado pela API local."""
     clean = str(text or '').strip()
@@ -141,6 +192,22 @@ async def _run_bot(token: str, allowed: set[int], stop_event: threading.Event) -
         context.user_data['persona'] = 'elo'
         await update.effective_message.reply_text('ULTRON selecionado nesta conversa.')
 
+    async def agent_control_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        user = update.effective_user
+        message = update.effective_message
+        try:
+            reply = await asyncio.to_thread(
+                handle_agent_control_command,
+                message.text or '',
+                user.id if user else 0,
+                allowed,
+            )
+            for start in range(0, max(1, len(reply)), 4000):
+                await message.reply_text(reply[start:start + 4000])
+        except Exception as exc:
+            logger.warning('[telegram] Comando do agente recusado (%s)', type(exc).__name__)
+            await message.reply_text('Não consegui executar esse comando. Confira a autorização e o ID do checkpoint.')
+
     async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if not await _authorized(update):
             return
@@ -187,6 +254,8 @@ async def _run_bot(token: str, allowed: set[int], stop_event: threading.Event) -
     application.add_handler(CommandHandler('start', start_cmd))
     application.add_handler(CommandHandler('jinx', jinx_cmd))
     application.add_handler(CommandHandler('ultron', elo_cmd))
+    for command_name in ('status', 'pause', 'resume', 'pending', 'approve', 'reject', 'cancel'):
+        application.add_handler(CommandHandler(command_name, agent_control_cmd))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
     application.add_handler(MessageHandler(filters.VOICE | filters.AUDIO, on_voice))
     await application.initialize()

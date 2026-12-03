@@ -28,15 +28,35 @@ import mcp_presets  # noqa: E402
 
 
 class McpMarketplaceCatalogTests(unittest.TestCase):
+    def test_installed_npm_package_resolves_the_persistent_executable_shim(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            package = target / "node_modules" / "@modelcontextprotocol" / "server-everything"
+            package.mkdir(parents=True)
+            (package / "package.json").write_text(json.dumps({
+                "name": "@modelcontextprotocol/server-everything",
+                "bin": {"mcp-server-everything": "dist/index.js"},
+            }), encoding="utf-8")
+            shim = target / "node_modules" / ".bin" / "mcp-server-everything.cmd"
+            shim.parent.mkdir(parents=True)
+            shim.write_text("@echo off\n", encoding="utf-8")
+            preset = mcp_presets._catalog_entry("everything-mcp")
+            with patch.object(mcp_presets, "npm_package_directory", return_value=target):
+                self.assertEqual(mcp_presets.installed_npm_executable(preset), shim)
+
     def test_catalog_uses_exact_versions_and_package_specific_arguments(self):
         entries = {e["id"]: e for e in mcp_presets.build_preset_entries(command="npx")}
         self.assertGreaterEqual(len(entries), 20)
 
         filesystem = entries["filesystem-mcp"]
-        self.assertEqual(filesystem["args"][0], "-y")
-        self.assertEqual(filesystem["args"][1], "@modelcontextprotocol/server-filesystem@2.4.1")
+        if filesystem["command"] == "npx":
+            self.assertEqual(filesystem["args"][0], "-y")
+            self.assertEqual(filesystem["args"][1], "@modelcontextprotocol/server-filesystem@2.4.1")
+        else:
+            self.assertTrue(Path(filesystem["command"]).name.startswith("mcp-server-filesystem"))
+            self.assertEqual(len(filesystem["args"]), 1)
         # O diretório liberado fica dentro de %TEMP%\Ultron.
-        allowed = Path(filesystem["args"][2])
+        allowed = Path(filesystem["args"][2] if filesystem["command"] == "npx" else filesystem["args"][0])
         self.assertIn("Ultron", allowed.parts)
         self.assertNotIn("Desktop", allowed.parts)
 
@@ -98,6 +118,12 @@ class McpMarketplaceApiTests(unittest.TestCase):
 
         import ws_server
         self.ws_server = ws_server
+        import mcp_presets
+        self.fake_mcp_executable = Path(self.temp.name) / "mcp-server.cmd"
+        self.fake_mcp_executable.write_text("@echo off\n", encoding="utf-8")
+        install_patch = patch.object(mcp_presets, "install_npm_package", return_value=self.fake_mcp_executable)
+        install_patch.start()
+        self.addCleanup(install_patch.stop)
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ws_server._APIOnlyHandler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -147,6 +173,56 @@ class McpMarketplaceApiTests(unittest.TestCase):
             self.assertFalse(set(preset.get("secret_env") or []) & set(preset.get("env") or {}))
         github = next(p for p in presets if p["id"] == "github-mcp")
         self.assertFalse(github["installed"])
+
+    def test_registry_search_route_returns_normalized_discovery_results(self):
+        import mcp_registry
+        expected = {"servers": [{"id": "mcp-registry-123", "name": "io.github.demo/server"}],
+                    "next_cursor": "cursor-next"}
+        with patch.object(mcp_registry, "search_servers", return_value=expected) as search:
+            status, payload = self._get("/api/mcp/registry/search?q=server&cursor=cursor-a")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload, expected)
+        search.assert_called_once_with("server", "cursor-a")
+
+    def test_registry_install_revalidates_and_persists_only_declared_credentials(self):
+        import mcp_registry
+        import mcp_presets
+        record = {"id": "mcp-registry-abc", "name": "io.github.demo/server", "version": "1.2.3",
+                  "transport": "stdio", "install_supported": True, "package": "@demo/server",
+                  "package_version": "1.2.3", "args": [], "required_env": ["DEMO_TOKEN"],
+                  "secret_env": ["DEMO_TOKEN"], "auth_header_env": ""}
+        executable = Path(self.temp.name) / "registry-server.cmd"
+        with patch.object(mcp_registry, "fetch_server", return_value=record) as fetch, \
+                patch.object(mcp_presets, "install_npm_package", return_value=executable) as install:
+            status, payload = self._post("/api/mcp/registry/install", {
+                "name": record["name"], "version": record["version"],
+                "env": {"DEMO_TOKEN": "registry_secret_abcdef"},
+            })
+        self.assertEqual(status, 200)
+        fetch.assert_called_once_with(record["name"], record["version"])
+        install.assert_called_once_with({"id": record["id"], "version": "1.2.3", "package": "@demo/server"})
+        self.assertNotIn("registry_secret_abcdef", json.dumps(payload))
+        saved = next(item for item in payload["config"]["mcp_servers"] if item["id"] == record["id"])
+        self.assertEqual(saved["command"], str(executable))
+        runtime = next(item for item in self.elo_config.get_runtime_mcp_servers() if item["id"] == record["id"])
+        self.assertEqual(runtime["env"]["DEMO_TOKEN"], "registry_secret_abcdef")
+
+    def test_registry_install_rejects_missing_credentials_and_unsupported_types(self):
+        import mcp_registry
+        supported = {"id": "mcp-registry-abc", "name": "demo", "version": "1.2.3",
+                     "transport": "stdio", "install_supported": True, "package": "@demo/server",
+                     "package_version": "1.2.3", "args": [], "required_env": ["DEMO_TOKEN"],
+                     "secret_env": ["DEMO_TOKEN"]}
+        with patch.object(mcp_registry, "fetch_server", return_value=supported):
+            status, payload = self._post("/api/mcp/registry/install", {"name": "demo", "version": "1.2.3"})
+        self.assertEqual(status, 400)
+        self.assertEqual(payload["missing_env"], ["DEMO_TOKEN"])
+        self.assertFalse(any(item.get("id") == supported["id"] for item in self.elo_config.get_config()["mcp_servers"]))
+        unsupported = {**supported, "install_supported": False, "unsupported_reason": "Use HTTP transport."}
+        with patch.object(mcp_registry, "fetch_server", return_value=unsupported):
+            status, payload = self._post("/api/mcp/registry/install", {"name": "demo", "version": "1.2.3"})
+        self.assertEqual(status, 400)
+        self.assertIn("HTTP", payload["error"])
 
     def test_install_unknown_preset_returns_404(self):
         status, payload = self._post("/api/mcp/presets/install", {"id": "servidor-inexistente-xyz"})

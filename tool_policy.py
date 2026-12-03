@@ -49,7 +49,36 @@ GROUPS = {
               'control_media_playback'},
 }
 
-def check_tool(name):
+# Tools with no side effects that may be called by an autonomous runtime.
+# The allowlist is deliberately narrow; every other capability requires a
+# human-operated session, even when its normal category permission is enabled.
+AUTONOMOUS_READ_ONLY = {
+    'get_current_time', 'get_api_quota_telemetry', 'get_conatus_status',
+    'get_process_watchdog_status', 'get_memory_status', 'get_system_info',
+    'get_pc_hardware_telemetry', 'list_checkpoints', 'list_cron_jobs',
+    'get_telegram_gateway_status', 'get_ui_panel_state', 'list_agenda_overview',
+}
+
+
+def evaluate_tool(name, autonomous=False):
+    """Return a fail-closed decision for a normal or autonomous tool call."""
+    tool_name = str(name or '')
+    if autonomous:
+        if tool_name in {'run_command', 'run_powershell', 'run_python_code'}:
+            return {'decision': 'blocked', 'reason': 'Execução de terminal é bloqueada no modo autônomo.'}
+        if tool_name not in AUTONOMOUS_READ_ONLY:
+            return {'decision': 'blocked', 'reason': 'Esta ferramenta exige uma sessão operada pelo usuário.'}
+    denial = check_tool(tool_name)
+    if denial:
+        return {'decision': 'blocked', 'reason': denial}
+    return {'decision': 'allowed', 'reason': ''}
+
+
+def check_tool(name, autonomous=False):
+    if autonomous:
+        decision = evaluate_tool(name, autonomous=True)
+        if decision['decision'] != 'allowed':
+            return f"Erro: {decision['reason']}"
     import elo_config
     if name in ('mcp_list_tools', 'mcp_call_tool'):
         # Runtime checks the selected server's current enabled flag before spawn.

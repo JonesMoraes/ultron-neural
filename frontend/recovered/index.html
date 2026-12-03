@@ -132,6 +132,15 @@
     </style>
     <style>
       .mcp-marketplace { margin-bottom: 24px; }
+      .mcp-registry-directory { margin: 20px 0 8px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.12); }
+      .mcp-registry-trust { color: #fbbf24; }
+      .mcp-registry-artifact { overflow-wrap: anywhere; }
+      .mcp-registry-card .mkt-card-meta { display:flex; flex-wrap:wrap; gap:5px; }
+      .mcp-registry-review { white-space:pre-line; overflow-wrap:anywhere; margin-top:12px; padding:11px; border:1px solid rgba(245,158,11,.35); border-radius:9px; background:rgba(120,70,0,.14); color:#fde68a; font-size:.75rem; line-height:1.5; }
+      .mcp-registry-support { margin:4px 0 10px; font-size:.72rem; line-height:1.45; }
+      .mcp-registry-support.is-supported { color:#86efac; }
+      .mcp-registry-support.is-unsupported { color:#fbbf24; }
+      .mcp-registry-pagination { display:flex; justify-content:center; padding:8px 0; }
       .marketplace-header { margin-bottom: 14px; }
       .marketplace-title-row { display:flex; align-items:center; gap:8px; }
       .marketplace-title { font-size:15px; font-weight:700; color:#f1f5f9; }
@@ -1689,6 +1698,25 @@
                   </div>
                   <p id="marketplace-empty" class="marketplace-status" style="text-align:center;padding:16px 0;" hidden>Nenhum servidor MCP corresponde à sua busca.</p>
                 </div>
+                <section id="mcp-registry-directory" class="mcp-registry-directory" aria-labelledby="mcp-registry-title">
+                  <div class="marketplace-header">
+                    <div class="marketplace-title-row"><span id="mcp-registry-title" class="marketplace-title">Diretório MCP</span></div>
+                    <p class="marketplace-subtitle mcp-registry-trust">Diretório oficial · não verificado pelo ULTRON. Revise a origem, o pacote e as credenciais antes de instalar.</p>
+                    <div class="marketplace-toolbar">
+                      <input id="mcp-registry-search" class="settings-input" type="search" placeholder="Buscar no diretório oficial (mínimo 3 caracteres)..." autocomplete="off" aria-label="Buscar no Diretório MCP oficial" />
+                      <select id="mcp-registry-category" class="settings-input" aria-label="Filtrar pela categoria do Registry"><option value="">Todas as categorias</option></select>
+                      <select id="mcp-registry-transport" class="settings-input" aria-label="Filtrar pelo transporte MCP">
+                        <option value="">Todos os transportes</option><option value="stdio">stdio / npm</option>
+                        <option value="streamable-http">Streamable HTTP</option><option value="unsupported">Formatos não compatíveis</option>
+                      </select>
+                      <button id="mcp-registry-search-button" class="marketplace-chip" type="button">Pesquisar</button>
+                    </div>
+                    <p id="mcp-registry-status" class="marketplace-status" role="status" aria-live="polite">Pesquise pelo nome do servidor MCP para consultar o diretório oficial.</p>
+                  </div>
+                  <div id="mcp-registry-grid" class="marketplace-grid"></div>
+                  <p id="mcp-registry-empty" class="marketplace-status" style="text-align:center;padding:16px 0;" hidden>Nenhum resultado corresponde aos filtros desta página.</p>
+                  <div class="mcp-registry-pagination"><button id="mcp-registry-next" class="marketplace-chip" type="button" hidden>Carregar mais</button></div>
+                </section>
                 </details>
 
                 <!-- Repositório de extensões disponíveis -->
@@ -1958,7 +1986,8 @@
         <div id="marketplace-install-dialog" class="is-closed">
           <div class="mkt-dialog-card">
             <h4 id="marketplace-install-title">Instalar servidor MCP</h4>
-            <p class="settings-desc" style="margin:0;font-size:.72rem;">Informe as credenciais exigidas. Elas ficam no cofre criptografado do ULTRON e nunca são exibidas em texto puro.</p>
+            <p id="marketplace-install-subtitle" class="settings-desc" style="margin:0;font-size:.72rem;">Informe as credenciais exigidas. Elas ficam no cofre criptografado do ULTRON e nunca são exibidas em texto puro.</p>
+            <div id="marketplace-install-review" class="mcp-registry-review" hidden></div>
             <div id="marketplace-install-fields"></div>
             <div class="mkt-dialog-foot">
               <button id="marketplace-install-cancel" class="settings-btn-cancel" type="button">Cancelar</button>

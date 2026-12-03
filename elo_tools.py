@@ -13455,6 +13455,23 @@ def execute_tool_by_name(tool_name: str, args: dict[str, Any]) -> str:
         return f"Erro durante execução da ferramenta '{tool_name}': {exc}"
 
 
+def execute_autonomous_tool_by_name(tool_name: str, args: dict[str, Any]) -> str:
+    """Execute only the narrow read-only tool allowlist in autonomous mode."""
+    from tool_policy import evaluate_tool
+    decision = evaluate_tool(tool_name, autonomous=True)
+    if decision['decision'] != 'allowed':
+        return f"Erro: {decision['reason']}"
+    fn = TOOL_REGISTRY.get(tool_name)
+    if not fn:
+        return f"Erro: Ferramenta '{tool_name}' não encontrada no registro do ULTRON."
+    try:
+        return str(fn(**(args or {})))
+    except TypeError as exc:
+        return f"Erro de argumentos ao chamar '{tool_name}': {exc}"
+    except Exception as exc:
+        return f"Erro durante execução da ferramenta '{tool_name}': {exc}"
+
+
 @_tool_hook
 def configure_telegram(token: str, allowed_user_ids: str) -> str:
     """Configura o gateway Telegram com token e IDs de remetentes autorizados.

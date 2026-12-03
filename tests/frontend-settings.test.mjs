@@ -82,7 +82,7 @@ test('provider JSON import reports counts and renders only masked keys', async t
   };
   dom.window.fetch = async (url, options) => {
     if (String(url).startsWith('/api/config/provider-keys/') && String(url) !== '/api/config/provider-keys/import') {
-      calls.push({ url: String(url), body: JSON.parse(options.body) });
+      if (String(url) !== '/api/ui/state') calls.push({ url: String(url), body: JSON.parse(options.body) });
     }
     if (String(url) === '/api/config/provider-keys/import') {
       calls.push(JSON.parse(options.body));
@@ -177,6 +177,152 @@ test('enabling an MCP does not claim a connection or an invented tool count', as
   const status = doc.querySelector('.mcp-status-text').textContent;
   assert.match(status, /não verificada/i);
   assert.doesNotMatch(status, /Conectado|11 ferramentas/i);
+});
+
+test('MCP card test saves the current configuration and shows actionable diagnostics', async t => {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const calls = [];
+  dom.window.fetch = async (url, options) => {
+    if (options?.method === 'POST') {
+      if (String(url) !== '/api/ui/state') calls.push({ url: String(url), body: JSON.parse(options.body) });
+      if (String(url) === '/api/mcp/test') {
+        return { ok: false, status: 400, json: async () => ({
+          ok: false, code: 'credentials_missing', error: 'Credenciais necessárias: NOTION_TOKEN',
+        }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }
+    return { ok: true, status: 200, json: async () => structuredClone({
+      ...cfg, mcp_servers: [{ id: 'notion-mcp', name: 'Notion', enabled: true,
+        command: 'npx', args: ['-y', 'notion-mcp'], env: {} }],
+    }) };
+  };
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 20));
+
+  const doc = dom.window.document;
+  doc.querySelector('.mcp-test-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 30));
+
+  assert.deepEqual(calls.map(call => call.url), ['/api/config', '/api/mcp/test']);
+  assert.equal(calls[1].body.id, 'notion-mcp');
+  assert.match(doc.querySelector('.mcp-status-text').textContent, /NOTION_TOKEN/);
+});
+
+test('MCP Registry search shows unverified trust and disables unsupported formats safely', async t => {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const calls = [];
+  dom.window.fetch = async (url, options) => {
+    calls.push({ url: String(url), method: options?.method || 'GET' });
+    if (String(url).startsWith('/api/mcp/registry/search')) return { ok: true, json: async () => ({
+      servers: [{ id: 'mcp-registry-unsafe', name: '<img src=x onerror=alert(1)>', version: '1.0.0',
+        description: 'Servidor externo', source_label: 'Diretório oficial · não verificado pelo ULTRON',
+        transport: 'docker', package: '', package_version: '', url: '', args: [], required_env: [], secret_env: [],
+        install_supported: false, unsupported_reason: 'Docker ainda não é compatível.' }], next_cursor: '',
+    }) };
+    return { ok: true, json: async () => structuredClone(cfg) };
+  };
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const doc = dom.window.document;
+  doc.getElementById('mcp-registry-search').value = 'demo';
+  doc.getElementById('mcp-registry-search-button').click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const grid = doc.getElementById('mcp-registry-grid');
+  assert.equal(grid.querySelectorAll('img,script').length, 0);
+  assert.match(grid.textContent, /não verificado pelo ULTRON/i);
+  assert.match(grid.textContent, /Docker ainda não é compatível/i);
+  assert.equal(grid.querySelector('[data-registry-install]').disabled, true);
+  assert.equal(calls.filter(call => call.url.startsWith('/api/mcp/registry/search')).length, 1);
+});
+
+test('MCP Registry requires three characters and preserves cursor when loading more', async t => {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const searches = [];
+  dom.window.fetch = async (url, options) => {
+    if (String(url).startsWith('/api/mcp/registry/search')) {
+      searches.push(String(url));
+      return { ok: true, json: async () => ({
+        servers: [{ id: `mcp-registry-${searches.length}`, name: `demo-${searches.length}`, version: '1.0.0',
+          description: 'Demo', source_label: 'Diretório oficial · não verificado pelo ULTRON', transport: 'stdio',
+          package: 'demo-mcp', package_version: '1.0.0', url: '', args: [], required_env: [], secret_env: [],
+          install_supported: true, unsupported_reason: '' }],
+        next_cursor: searches.length === 1 ? 'cursor-2' : '',
+      }) };
+    }
+    return { ok: true, json: async () => structuredClone(cfg) };
+  };
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const doc = dom.window.document;
+  doc.getElementById('mcp-registry-search').value = 'ab';
+  doc.getElementById('mcp-registry-search-button').click();
+  assert.equal(searches.length, 0);
+  assert.match(doc.getElementById('mcp-registry-status').textContent, /3 caracteres/);
+  doc.getElementById('mcp-registry-search').value = 'demo';
+  doc.getElementById('mcp-registry-search-button').click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  doc.getElementById('mcp-registry-next').click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(searches.length, 2);
+  assert.match(searches[1], /cursor=cursor-2/);
+  assert.equal(doc.getElementById('mcp-registry-grid').querySelectorAll('.mcp-registry-card').length, 2);
+});
+
+test('MCP Registry install opens a review with masked credential entry', async t => {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const calls = [];
+  dom.window.fetch = async (url, options) => {
+    calls.push({ url: String(url), body: options?.body ? JSON.parse(options.body) : null });
+    if (String(url).startsWith('/api/mcp/registry/search')) return { ok: true, json: async () => ({
+      servers: [{ id: 'mcp-registry-safe', name: 'io.github.demo/mcp', version: '1.0.0', description: 'Demo',
+        source_label: 'Diretório oficial · não verificado pelo ULTRON', transport: 'stdio', package: '@demo/mcp',
+        package_version: '1.0.0', url: '', args: [], required_env: ['DEMO_TOKEN'], secret_env: ['DEMO_TOKEN'],
+        install_supported: true, unsupported_reason: '' }], next_cursor: '',
+    }) };
+    if (String(url) === '/api/mcp/registry/install') return { ok: true, json: async () => ({ ok: true, config: {
+      mcp_servers: [{ id: 'mcp-registry-safe', name: 'io.github.demo/mcp', enabled: true, command: 'demo.cmd', args: [], env: { DEMO_TOKEN: '••••' } }],
+    } }) };
+    if (options?.method === 'POST') return { ok: true, json: async () => ({ ok: true }) };
+    return { ok: true, json: async () => structuredClone(cfg) };
+  };
+  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const doc = dom.window.document;
+  doc.getElementById('mcp-registry-search').value = 'demo';
+  doc.getElementById('mcp-registry-search-button').click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  doc.querySelector('[data-registry-install]').click();
+  assert.match(doc.getElementById('mcp-install-review').textContent, /não verificado pelo ULTRON/);
+  assert.equal(doc.getElementById('mcp-install-fields').children.length, 1,
+    JSON.stringify({ card: doc.getElementById('mcp-registry-grid').textContent, review: doc.getElementById('mcp-install-review').textContent }));
+  const input = doc.querySelector('#mcp-install-fields input');
+  assert.ok(input, doc.getElementById('mcp-install-fields').innerHTML);
+  assert.equal(input.type, 'password');
+  input.value = 'demo_secret_value';
+  doc.getElementById('mcp-install-confirm').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  const install = calls.find(call => call.url === '/api/mcp/registry/install');
+  assert.equal(install.body.env.DEMO_TOKEN, 'demo_secret_value');
+  assert.match(doc.getElementById('mcp-registry-status').textContent, /instalado e habilitado/i);
+});
+
+test('editing a remote MCP preserves its URL and authorization environment field', async t => {
+  const { doc } = await setup(t, { mcp_servers: [{ id: 'remote-docs', name: 'Docs remotos',
+    enabled: true, command: '', args: [], url: 'https://docs.example/mcp',
+    auth_header_env: 'DOCS_TOKEN', env: {} }] });
+  doc.querySelector('.mcp-btn-gear').click();
+  assert.equal(doc.getElementById('mcp-form-url').value, 'https://docs.example/mcp');
+  assert.equal(doc.getElementById('mcp-form-auth-env').value, 'DOCS_TOKEN');
+  doc.getElementById('mcp-form-save-btn').click();
+  const saved = JSON.parse(doc.getElementById('setting-mcp').value).find(server => server.id === 'remote-docs');
+  assert.equal(saved.url, 'https://docs.example/mcp');
+  assert.equal(saved.auth_header_env, 'DOCS_TOKEN');
+  assert.equal(saved.command, '');
 });
 
 test('MCP name is displayed as text rather than injecting markup', async t => {

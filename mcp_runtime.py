@@ -1,7 +1,9 @@
 """Opt-in stdio MCP, short-lived sessions; never starts a server at import."""
 import asyncio
 import os
+import re
 import shutil
+import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -32,7 +34,7 @@ class MCPRuntime:
         source = self._snapshot_servers() if servers is None else servers
         return [s for s in source if s.get('enabled') is True]
 
-    async def _operation(self, server, tool=None, arguments=None):
+    async def _operation(self, server, tool=None, arguments=None, stderr_file=None):
         from mcp import Client
         from mcp.client.stdio import StdioServerParameters, stdio_client
         args = server.get('args') if isinstance(server.get('args'), list) else []
@@ -59,17 +61,25 @@ class MCPRuntime:
             stderr_context = None
         else:
             params = StdioServerParameters(command=server['command'], args=args, env=env)
-            stderr_context = open(os.devnull, 'w', encoding='utf-8')
+            stderr_context = (open(os.devnull, 'w', encoding='utf-8')
+                              if stderr_file is None else None)
             transport_context = None
 
-        if stderr_context is None:
+        if url:
             async with asyncio.timeout(self.timeout):
                 async with Client(transport_context, **client_options) as client:
                     return await self._use_client(client, tool, arguments)
-        with stderr_context as errlog:
-            async with asyncio.timeout(self.timeout):
-                async with Client(stdio_client(params, errlog=errlog), **client_options) as client:
-                    return await self._use_client(client, tool, arguments)
+        if stderr_context is not None:
+            with stderr_context as errlog:
+                return await self._stdio_operation(params, client_options, tool, arguments, errlog)
+        return await self._stdio_operation(params, client_options, tool, arguments, stderr_file)
+
+    async def _stdio_operation(self, params, client_options, tool, arguments, errlog):
+        async with asyncio.timeout(self.timeout):
+            from mcp import Client
+            from mcp.client.stdio import stdio_client
+            async with Client(stdio_client(params, errlog=errlog), **client_options) as client:
+                return await self._use_client(client, tool, arguments)
 
     async def _use_client(self, client, tool=None, arguments=None):
         cursor = None
@@ -101,16 +111,64 @@ class MCPRuntime:
                                         for c in result.content]}
 
     def _run(self, server, tool=None, arguments=None, servers=None):
+        is_stdio = not str(server.get('url') or '').strip()
+        stderr = tempfile.TemporaryFile(mode='w+t', encoding='utf-8') if is_stdio else None
         try:
             # Worker also supports callers already running an asyncio loop (Live).
             with ThreadPoolExecutor(max_workers=1) as worker:
-                result = worker.submit(lambda: asyncio.run(self._operation(server, tool, arguments))).result()
+                result = worker.submit(
+                    lambda: asyncio.run(self._operation(server, tool, arguments, stderr_file=stderr))
+                ).result()
                 return self._redact(result, servers=servers)
         except TimeoutError:
-            return {'ok': False, 'code': 'timeout', 'error': 'O servidor MCP excedeu o tempo limite.'}
+            return {'ok': False, 'code': 'timeout', 'error': 'O servidor MCP excedeu o tempo limite. Confira a inicialização do processo e aumente o limite se o primeiro uso ainda baixa dependências.'}
         except Exception:
-            # Never include raw exception, command, environment or server stderr.
-            return {'ok': False, 'code': 'connection_failed', 'error': 'Falha ao conectar. Confira os argumentos, as dependências e a autenticação.'}
+            # Keep process output private; classify only known failure patterns.
+            details = ''
+            if stderr is not None:
+                try:
+                    stderr.seek(0)
+                    details = stderr.read(24000)
+                except Exception:
+                    pass
+            return self._connection_error(details)
+        finally:
+            if stderr is not None:
+                stderr.close()
+
+    @staticmethod
+    def _connection_error(details):
+        lowered = str(details or '').lower()
+        if 'could not read package.json' in lowered and 'enoent' in lowered:
+            return {'ok': False, 'code': 'dependency_install_failed',
+                    'error': 'O npm não concluiu a instalação temporária deste MCP (cache incompleto). Tente novamente; se persistir, repare o cache npm e reinstale o MCP.'}
+        if 'module_not_found' in lowered or 'err_module_not_found' in lowered:
+            return {'ok': False, 'code': 'dependency_missing',
+                    'error': 'Falta uma dependência do servidor MCP. Reinstale o pacote pelo Marketplace e teste de novo.'}
+        if re.search(r'\b(401|unauthorized|not authenticated|invalid token)\b', lowered):
+            return {'ok': False, 'code': 'authentication_failed',
+                    'error': 'O servidor recusou a autenticação. Confira ou atualize a credencial salva no cofre do ULTRON.'}
+        if 'e404' in lowered or 'etarget' in lowered or 'notarget' in lowered:
+            return {'ok': False, 'code': 'package_unavailable',
+                    'error': 'O pacote ou a versão configurada não está disponível no npm. Reinstale o preset atualizado pelo Marketplace.'}
+        return {'ok': False, 'code': 'connection_failed',
+                'error': 'O processo encerrou antes do handshake MCP. Confira o comando, os argumentos e as dependências instaladas.'}
+
+    @staticmethod
+    def _required_credentials(server):
+        required = []
+        try:
+            import mcp_presets
+            preset = mcp_presets.find_preset(str(server.get('id') or ''))
+            if preset:
+                required.extend(preset.get('secret_env') or [])
+        except Exception:
+            pass
+        auth_env = str(server.get('auth_header_env') or '').strip()
+        if auth_env:
+            required.append(auth_env)
+        env = server.get('env') if isinstance(server.get('env'), dict) else {}
+        return list(dict.fromkeys(name for name in required if not str(env.get(name) or '').strip()))
 
     def _redact(self, value, servers=None):
         source = self._snapshot_servers() if servers is None else servers
@@ -148,6 +206,11 @@ class MCPRuntime:
             if not url and not command:
                 return {'ok': False, 'code': 'command_missing', 'error': 'Salve um comando para este MCP.'}
             env = server.get('env') or {}
+            missing_credentials = self._required_credentials(server)
+            if missing_credentials:
+                return {'ok': False, 'code': 'credentials_missing',
+                        'error': 'Credenciais necessárias: ' + ', '.join(missing_credentials) + '. Configure-as no Marketplace MCP.',
+                        'missing_credentials': missing_credentials}
             search_path = next((value for name, value in env.items() if name.upper() == 'PATH'), None)
             if not url and not os.path.isfile(command) and not shutil.which(command, path=search_path):
                 return {'ok': False, 'code': 'command_missing',

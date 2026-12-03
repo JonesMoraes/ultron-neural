@@ -13,7 +13,9 @@ criptografado via `elo_config.save_config`.
 
 from __future__ import annotations
 
+import json
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -439,6 +441,7 @@ def build_preset_entries(command: str | None = None) -> list[dict]:
     for preset in _catalog():
         args = list(preset["args"])
         runtime = preset.get("runtime", "npx")
+        installed_executable = None
         if runtime == "http":
             run_command = ""
             args = []
@@ -447,9 +450,13 @@ def build_preset_entries(command: str | None = None) -> list[dict]:
             # baixados para %TEMP%\Ultron pelo instalador e executados direto.
             run_command = str(binary_target(preset))
         else:
-            package = f"{preset['package']}@{preset['version']}"
-            run_command = npx
-            args = ["-y", package, *args]
+            installed_executable = installed_npm_executable(preset)
+            if installed_executable:
+                run_command = str(installed_executable)
+            else:
+                package = f"{preset['package']}@{preset['version']}"
+                run_command = npx
+                args = ["-y", package, *args]
         entries.append({
             "id": preset["id"],
             "name": preset["name"],
@@ -466,8 +473,8 @@ def build_preset_entries(command: str | None = None) -> list[dict]:
             "env": dict(preset["env"]),
             "secret_env": list(preset["secret_env"]),
             "tools_count": TOOLS_COUNT.get(preset["id"], ""),
-            "detected": True,
-            "detected_version": preset["version"],
+            "detected": bool(installed_executable) or (runtime == "binary" and binary_target(preset).is_file()),
+            "detected_version": preset["version"] if installed_executable or (runtime == "binary" and binary_target(preset).is_file()) else "",
         })
     return entries
 
@@ -481,6 +488,56 @@ def find_preset(preset_id: str, command: str | None = None) -> dict | None:
         if entry["id"] == wanted:
             return entry
     return None
+
+
+def npm_package_directory(preset: dict) -> Path:
+    """Stable per-preset installation directory under the ULTRON temp workspace."""
+    return Path(tempfile.gettempdir()) / "Ultron" / "mcp" / "packages" / str(preset["id"]) / str(preset["version"])
+
+
+def installed_npm_executable(preset: dict) -> Path | None:
+    """Return the npm-generated executable shim when this package is installed."""
+    package_dir = npm_package_directory(preset)
+    package_path = package_dir / "node_modules" / Path(*str(preset["package"]).split("/")) / "package.json"
+    try:
+        metadata = json.loads(package_path.read_text(encoding="utf-8"))
+        bins = metadata.get("bin")
+        if isinstance(bins, str):
+            name = Path(str(preset["package"]).split("/")[-1]).stem
+        elif isinstance(bins, dict) and bins:
+            name = next(iter(bins))
+        else:
+            return None
+        suffix = ".cmd" if sys.platform == "win32" else ""
+        candidate = package_dir / "node_modules" / ".bin" / f"{name}{suffix}"
+        return candidate if candidate.is_file() else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def install_npm_package(preset: dict) -> Path:
+    """Install a curated npm MCP into a stable ULTRON folder and return its shim."""
+    existing = installed_npm_executable(preset)
+    if existing:
+        return existing
+    npm = shutil.which("npm") or shutil.which("npm.cmd")
+    if not npm:
+        raise RuntimeError("Instale o Node.js LTS, que inclui o npm, para instalar este MCP.")
+    target = npm_package_directory(preset)
+    spec = f"{preset['package']}@{preset['version']}"
+    try:
+        result = subprocess.run(
+            [npm, "install", "--prefix", str(target), "--no-save", "--no-audit", "--no-fund", spec],
+            capture_output=True, text=True, timeout=180, check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("A instalação do pacote MCP excedeu 3 minutos. Verifique a rede e tente novamente.") from exc
+    if result.returncode != 0:
+        raise RuntimeError("O npm não conseguiu instalar este pacote MCP. Verifique a rede e tente novamente.")
+    executable = installed_npm_executable(preset)
+    if executable is None:
+        raise RuntimeError("O pacote foi baixado, mas não publicou um executável MCP reconhecido.")
+    return executable
 
 
 def _catalog_entry(preset_id: str) -> dict:

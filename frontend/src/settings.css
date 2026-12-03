@@ -1311,10 +1311,15 @@ html[data-persona="jinx"] .settings-drawer-overlay {
   background: #64748b;
 }
 
+.mcp-status-dot.is-error {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.55);
+}
+
 .mcp-card-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -1484,6 +1489,49 @@ html[data-persona="jinx"] .settings-drawer-overlay {
   cursor: default;
   border-color: rgba(255, 255, 255, 0.1);
   color: #94a3b8;
+}
+
+.mcp-registry-wrapper {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mcp-registry-trust {
+  margin: 4px 0 0;
+  max-width: 720px;
+  color: #fbbf24;
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.mcp-registry-meta,
+.mcp-registry-support {
+  color: #94a3b8;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.mcp-registry-meta strong { color: #cbd5e1; }
+.mcp-registry-support { margin: 0; }
+.mcp-registry-support.is-supported { color: #86efac; }
+.mcp-registry-support.is-unsupported { color: #fbbf24; }
+.mcp-registry-pagination { display: flex; justify-content: center; padding: 10px 0; }
+.mcp-registry-card .mcp-repo-header { align-items: flex-start; }
+.mcp-registry-card .mcp-repo-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.mcp-registry-card .mcp-repo-badge { white-space: nowrap; }
+.mcp-install-review {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 10px;
+  background: rgba(120, 70, 0, 0.14);
+  color: #fde68a;
+  font-size: 0.78rem;
+  line-height: 1.55;
 }
 
 /* ── Modal / Dialog de Edição MCP ───────────────────────────── */

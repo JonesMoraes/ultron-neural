@@ -64,6 +64,8 @@ export interface McpServerItem {
   enabled: boolean;
   command: string;
   args: string[];
+  url?: string;
+  auth_header_env?: string;
   env?: Record<string, string>;
   tools_count?: string;
 }
@@ -75,6 +77,8 @@ interface McpPresetItem {
   description: string;
   command: string;
   args: string[];
+  url?: string;
+  auth_header_env?: string;
   env?: Record<string, string>;
   tools_count: string;
   detected?: boolean;
@@ -86,6 +90,25 @@ interface McpPresetItem {
   runtime?: "npx" | "binary";
   secret_env?: string[];
   installed?: boolean;
+}
+
+interface RegistryMcpResult {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  category: string;
+  source_label: string;
+  transport: string;
+  package: string;
+  package_version?: string;
+  url: string;
+  args: string[];
+  required_env: string[];
+  secret_env: string[];
+  auth_header_env?: string;
+  install_supported: boolean;
+  unsupported_reason: string;
 }
 
 let OFFICIAL_MCP_PRESETS: McpPresetItem[] = [];
@@ -353,10 +376,19 @@ export function initSettings() {
   const mcpMarketplaceRefresh = document.getElementById("mcp-marketplace-refresh") as HTMLButtonElement | null;
   const mcpMarketplaceStatus = document.getElementById("mcp-marketplace-status") as HTMLParagraphElement | null;
   const mcpMarketplaceEmpty = document.getElementById("mcp-marketplace-empty") as HTMLParagraphElement | null;
+  const mcpRegistrySearch = document.getElementById("mcp-registry-search") as HTMLInputElement | null;
+  const mcpRegistryCategory = document.getElementById("mcp-registry-category") as HTMLSelectElement | null;
+  const mcpRegistryTransport = document.getElementById("mcp-registry-transport") as HTMLSelectElement | null;
+  const mcpRegistrySearchButton = document.getElementById("mcp-registry-search-button") as HTMLButtonElement | null;
+  const mcpRegistryStatus = document.getElementById("mcp-registry-status") as HTMLParagraphElement | null;
+  const mcpRegistryGrid = document.getElementById("mcp-registry-grid") as HTMLDivElement | null;
+  const mcpRegistryEmpty = document.getElementById("mcp-registry-empty") as HTMLParagraphElement | null;
+  const mcpRegistryNext = document.getElementById("mcp-registry-next") as HTMLButtonElement | null;
   const mcpInstallDialog = document.getElementById("mcp-install-dialog") as HTMLDivElement | null;
   const mcpInstallTitle = document.getElementById("mcp-install-title") as HTMLHeadingElement | null;
   const mcpInstallSubtitle = document.getElementById("mcp-install-subtitle") as HTMLParagraphElement | null;
   const mcpInstallFields = document.getElementById("mcp-install-fields") as HTMLDivElement | null;
+  const mcpInstallReview = document.getElementById("mcp-install-review") as HTMLDivElement | null;
   const mcpInstallClose = document.getElementById("mcp-install-close") as HTMLButtonElement | null;
   const mcpInstallCancel = document.getElementById("mcp-install-cancel") as HTMLButtonElement | null;
   const mcpInstallConfirm = document.getElementById("mcp-install-confirm") as HTMLButtonElement | null;
@@ -370,6 +402,8 @@ export function initSettings() {
   const mcpFormDeleteBtn = document.getElementById("mcp-form-delete-btn") as HTMLButtonElement | null;
   const mcpFormId = document.getElementById("mcp-form-id") as HTMLInputElement | null;
   const mcpFormName = document.getElementById("mcp-form-name") as HTMLInputElement | null;
+  const mcpFormUrl = document.getElementById("mcp-form-url") as HTMLInputElement | null;
+  const mcpFormAuthEnv = document.getElementById("mcp-form-auth-env") as HTMLInputElement | null;
   const mcpFormCommand = document.getElementById("mcp-form-command") as HTMLInputElement | null;
   const mcpFormArgs = document.getElementById("mcp-form-args") as HTMLTextAreaElement | null;
   const mcpFormEnv = document.getElementById("mcp-form-env") as HTMLInputElement | null;
@@ -1290,6 +1324,8 @@ export function initSettings() {
         id: item.id || `mcp-${Math.random().toString(36).slice(2, 9)}`,
         name: item.name || "Servidor MCP",
         enabled: item.enabled !== false,
+        url: item.url || (item.connection && item.connection.url) || "",
+        auth_header_env: item.auth_header_env || "",
         command: item.command || (item.connection && item.connection.command) || "",
         args: Array.isArray(item.args) ? item.args : (item.connection && Array.isArray(item.connection.args) ? item.connection.args : []),
         env: item.env || (item.connection && item.connection.env) || {},
@@ -1305,6 +1341,8 @@ export function initSettings() {
         id: key,
         name: val?.name || key,
         enabled: val?.enabled !== false && val?.disabled !== true,
+        url: val?.url || "",
+        auth_header_env: val?.auth_header_env || "",
         command: val?.command || "",
         args: Array.isArray(val?.args) ? val.args : [],
         env: val?.env || {},
@@ -1377,6 +1415,7 @@ export function initSettings() {
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
             </svg>
           </button>
+          <button class="mcp-test-btn settings-btn-inline" type="button" ${isConnected ? "" : "disabled"}>Testar</button>
           <label class="mcp-toggle-switch" title="${isConnected ? "Desativar" : "Ativar"} MCP">
             <input type="checkbox" ${isConnected ? "checked" : ""} />
             <span class="mcp-toggle-slider"></span>
@@ -1388,6 +1427,37 @@ export function initSettings() {
       const gearBtn = card.querySelector<HTMLButtonElement>(".mcp-btn-gear");
       gearBtn?.addEventListener("click", () => openMcpDialog(srv));
 
+      const testBtn = card.querySelector<HTMLButtonElement>(".mcp-test-btn");
+      testBtn?.addEventListener("click", async () => {
+        if (!srv.enabled || !testBtn) return;
+        const status = card.querySelector<HTMLElement>(".mcp-status-text");
+        const dot = card.querySelector<HTMLElement>(".mcp-status-dot");
+        const originalLabel = testBtn.textContent || "Testar";
+        testBtn.disabled = true;
+        testBtn.textContent = "Testando…";
+        if (status) status.textContent = "Salvando configuração e testando conexão…";
+        try {
+          if (!await persistMcpListNow()) throw new Error("Não foi possível salvar a configuração MCP.");
+          const response = await fetch("/api/mcp/test", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: srv.id }),
+          });
+          const parsed = await parseJsonSafe(response);
+          if (!parsed.ok || !parsed.data?.ok) {
+            throw new Error(parsed.data?.error || `Falha ao testar conexão (HTTP ${parsed.status}).`);
+          }
+          if (status) status.textContent = `Conectado · ${parsed.data.tool_count} ferramenta(s) · Último teste agora`;
+          if (dot) dot.className = "mcp-status-dot is-connected";
+        } catch (error: any) {
+          if (status) status.textContent = error?.message || "Não foi possível testar este MCP.";
+          if (dot) dot.className = "mcp-status-dot is-error";
+        } finally {
+          testBtn.disabled = !srv.enabled;
+          testBtn.textContent = originalLabel;
+        }
+      });
+
       // Toggle switch change
       const toggleInput = card.querySelector<HTMLInputElement>("input[type=checkbox]");
       toggleInput?.addEventListener("change", () => {
@@ -1398,12 +1468,16 @@ export function initSettings() {
           if (dot) dot.className = "mcp-status-dot is-connected";
           const text = card.querySelector(".mcp-status-text");
           if (text) text.textContent = 'Habilitado · Conexão não verificada';
+          const test = card.querySelector<HTMLButtonElement>(".mcp-test-btn");
+          if (test) test.disabled = false;
         } else {
           card.classList.add("is-paused");
           const dot = card.querySelector(".mcp-status-dot");
           if (dot) dot.className = "mcp-status-dot is-paused";
           const text = card.querySelector(".mcp-status-text");
           if (text) text.textContent = "Pausado · Este MCP está desativado";
+          const test = card.querySelector<HTMLButtonElement>(".mcp-test-btn");
+          if (test) test.disabled = true;
         }
         if (mcpInput) {
           mcpInput.value = JSON.stringify(mcpList, null, 2);
@@ -1414,6 +1488,7 @@ export function initSettings() {
     });
 
     renderRepoGrid();
+    renderRegistryGrid();
   }
 
   async function persistMcpListNow(): Promise<boolean> {
@@ -1432,6 +1507,12 @@ export function initSettings() {
     }
   }
 
+  let registryResults: RegistryMcpResult[] = [];
+  let registryNextCursor = "";
+  let registryQuery = "";
+  let registryRequestId = 0;
+  let registrySearchTimer: ReturnType<typeof setTimeout> | null = null;
+
   async function loadOfficialMcpPresets(): Promise<void> {
     try {
       const resp = await fetch("/api/mcp/presets", { cache: "no-store" });
@@ -1444,6 +1525,116 @@ export function initSettings() {
     } catch {
       // ignore offline
     }
+  }
+
+  function setRegistryStatus(message: string, tone: "info" | "error" | "success" = "info"): void {
+    if (!mcpRegistryStatus) return;
+    mcpRegistryStatus.textContent = message;
+    mcpRegistryStatus.dataset.tone = tone;
+  }
+
+  async function searchMcpRegistry(cursor = "", append = false): Promise<void> {
+    const query = (mcpRegistrySearch?.value || "").trim();
+    if (query.length < 3) {
+      registryResults = [];
+      registryNextCursor = "";
+      if (mcpRegistryGrid) mcpRegistryGrid.innerHTML = "";
+      if (mcpRegistryEmpty) mcpRegistryEmpty.hidden = true;
+      if (mcpRegistryNext) mcpRegistryNext.hidden = true;
+      setRegistryStatus("Digite pelo menos 3 caracteres. A busca consulta nomes no diretório oficial.");
+      return;
+    }
+    if (mcpRegistrySearchButton) mcpRegistrySearchButton.disabled = true;
+    setRegistryStatus(append ? "Carregando mais resultados…" : "Pesquisando no Diretório MCP oficial…");
+    const requestId = ++registryRequestId;
+    try {
+      const params = new URLSearchParams({ q: query });
+      if (cursor) params.set("cursor", cursor);
+      const response = await fetch(`/api/mcp/registry/search?${params.toString()}`, { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (requestId !== registryRequestId) return;
+      if (!response.ok) throw new Error(data?.error || "Não foi possível consultar o diretório.");
+      const results = Array.isArray(data?.servers) ? data.servers as RegistryMcpResult[] : [];
+      registryResults = append ? [...registryResults, ...results] : results;
+      registryQuery = query;
+      registryNextCursor = typeof data?.next_cursor === "string" ? data.next_cursor : "";
+      renderRegistryGrid();
+      const count = registryResults.length;
+      setRegistryStatus(count ? `${count} resultado${count === 1 ? "" : "s"} nesta busca. Confira o formato e a origem antes de instalar.` : "Nenhum servidor ativo encontrado nesta página.", count ? "info" : "info");
+    } catch (error: any) {
+      if (requestId !== registryRequestId) return;
+      if (!append) {
+        registryResults = [];
+        renderRegistryGrid();
+      }
+      setRegistryStatus(error?.message || "O Diretório MCP está indisponível no momento.", "error");
+    } finally {
+      if (requestId === registryRequestId && mcpRegistrySearchButton) mcpRegistrySearchButton.disabled = false;
+    }
+  }
+
+  function renderRegistryGrid(): void {
+    if (!mcpRegistryGrid) return;
+    mcpRegistryGrid.innerHTML = "";
+    const transportFilter = mcpRegistryTransport?.value || "";
+    syncRegistryCategories();
+    const categoryFilter = mcpRegistryCategory?.value || "";
+    const visible = registryResults.filter((entry) => (!transportFilter ||
+      (transportFilter === "unsupported" ? !entry.install_supported : entry.transport === transportFilter)) &&
+      (!categoryFilter || entry.category === categoryFilter));
+    if (mcpRegistryEmpty) mcpRegistryEmpty.hidden = visible.length > 0 || registryResults.length === 0;
+    if (mcpRegistryNext) mcpRegistryNext.hidden = !registryNextCursor;
+    visible.forEach((entry) => {
+      const alreadyAdded = mcpList.some((server) => server.id === entry.id);
+      const card = document.createElement("article");
+      card.className = "mcp-repo-card mcp-registry-card";
+      card.setAttribute("data-registry-id", entry.id);
+      const source = entry.source_label || "Diretório oficial · não verificado pelo ULTRON";
+      const artifact = entry.transport === "stdio"
+        ? `${entry.package}@${entry.package_version || entry.version}`
+        : (entry.url || entry.transport);
+      const credentials = [...(entry.required_env || []), ...(entry.secret_env || [])]
+        .filter((name, index, names) => names.indexOf(name) === index);
+      card.innerHTML = `
+        <div class="mcp-repo-header"><div>
+          <span class="mcp-repo-icon" aria-hidden="true">🔎</span>
+          <span class="mcp-repo-name">${escapeConatusHtml(entry.name)}</span>
+          <div class="mcp-repo-badges"><span class="mcp-detect-pill">v${escapeConatusHtml(entry.version)}</span>
+            <span class="mcp-detect-pill is-warning">${escapeConatusHtml(source)}</span></div>
+        </div><span class="mcp-repo-badge">${escapeConatusHtml(entry.transport)}</span></div>
+        <p class="mcp-repo-desc">${escapeConatusHtml(entry.description || "Sem descrição publicada.")}</p>
+        <div class="mcp-registry-meta"><strong>${escapeConatusHtml(entry.transport === "stdio" ? "Pacote" : "Endpoint")}</strong>: ${escapeConatusHtml(artifact)}
+          ${credentials.length ? `<br/><strong>Variáveis exigidas</strong>: ${escapeConatusHtml(credentials.join(", "))}` : ""}</div>
+        <p class="mcp-registry-support ${entry.install_supported ? "is-supported" : "is-unsupported"}">${escapeConatusHtml(entry.install_supported ? "Formato compatível; revise antes de instalar." : (entry.unsupported_reason || "Formato ainda não compatível."))}</p>
+        <div class="mcp-repo-footer"><span class="mcp-repo-tools">${alreadyAdded ? "Já adicionado ao ULTRON" : "Proveniência: Registry MCP"}</span>
+          <button class="mcp-btn-install" type="button" ${entry.install_supported ? "" : "disabled"} data-registry-install="${escapeConatusHtml(entry.id)}">${alreadyAdded ? "Reinstalar" : "Revisar e instalar"}</button></div>`;
+      card.querySelector<HTMLButtonElement>("[data-registry-install]")?.addEventListener("click", () => openRegistryInstallDialog(entry));
+      mcpRegistryGrid.appendChild(card);
+    });
+    if (registryResults.length && !visible.length && mcpRegistryEmpty) mcpRegistryEmpty.hidden = false;
+  }
+
+  function syncRegistryCategories(): void {
+    if (!mcpRegistryCategory) return;
+    const current = mcpRegistryCategory.value;
+    const categories = [...registryResults.map((entry) => entry.category || "Outros")]
+      .filter((name, index, names) => names.indexOf(name) === index)
+      .sort((a, b) => a.localeCompare(b, "pt-BR"));
+    const signature = categories.join("|");
+    if (mcpRegistryCategory.dataset.signature === signature) return;
+    mcpRegistryCategory.dataset.signature = signature;
+    mcpRegistryCategory.innerHTML = "";
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = "Todas as categorias";
+    mcpRegistryCategory.appendChild(all);
+    categories.forEach((category) => {
+      const option = document.createElement("option");
+      option.value = category;
+      option.textContent = category;
+      mcpRegistryCategory.appendChild(option);
+    });
+    mcpRegistryCategory.value = categories.includes(current) ? current : "";
   }
 
   function renderRepoGrid() {
@@ -1511,8 +1702,8 @@ export function initSettings() {
             </svg>
             ${toolsLabel}
           </span>
-          <button class="mcp-btn-install" type="button" data-install-preset="${escapeConatusHtml(repo.id)}" ${isInstalled ? "disabled" : ""}>
-            ${isInstalled ? "✓ Instalado" : "Instalar"}
+          <button class="mcp-btn-install" type="button" data-install-preset="${escapeConatusHtml(repo.id)}" title="${isInstalled ? "Reinstalar ou reparar este servidor" : "Instalar este servidor"}">
+            ${isInstalled ? "Reinstalar" : "Instalar"}
           </button>
         </div>
       `;
@@ -1536,6 +1727,8 @@ export function initSettings() {
             id: repo.id,
             name: repo.name,
             enabled: true,
+            url: repo.url || "",
+            auth_header_env: repo.auth_header_env || "",
             command: repo.command,
             args: [...repo.args],
             env: repo.env ? { ...repo.env } : {},
@@ -1585,10 +1778,13 @@ export function initSettings() {
   }
 
   let pendingPreset: McpPresetItem | null = null;
+  let pendingRegistry: RegistryMcpResult | null = null;
 
   function openInstallDialog(preset: McpPresetItem): void {
     if (!mcpInstallDialog || !mcpInstallFields) return;
     pendingPreset = preset;
+    pendingRegistry = null;
+    if (mcpInstallReview) mcpInstallReview.hidden = true;
     const secrets = Array.isArray(preset.secret_env) ? preset.secret_env : [];
     if (mcpInstallTitle) mcpInstallTitle.textContent = `Instalar ${preset.name}`;
     if (mcpInstallSubtitle) {
@@ -1620,15 +1816,62 @@ export function initSettings() {
     (firstField || mcpInstallConfirm)?.focus();
   }
 
+  function openRegistryInstallDialog(entry: RegistryMcpResult): void {
+    if (!mcpInstallDialog || !mcpInstallFields) return;
+    pendingPreset = null;
+    pendingRegistry = entry;
+    const secretNames = entry.secret_env || [];
+    const allNames = [...(entry.required_env || []), ...(entry.secret_env || [])]
+      .filter((name, index, names) => names.indexOf(name) === index);
+    const existing = mcpList.find((server) => server.id === entry.id);
+    const missingNames = allNames.filter((name) => !String(existing?.env?.[name] || "").trim());
+    const artifact = entry.transport === "stdio"
+      ? `${entry.package}@${entry.package_version || entry.version}` : entry.url;
+    if (mcpInstallTitle) mcpInstallTitle.textContent = `Revisar ${entry.name}`;
+    if (mcpInstallSubtitle) mcpInstallSubtitle.textContent = "Esta entrada vem da comunidade e não foi verificada pelo ULTRON. Confirme os detalhes antes de continuar.";
+    if (mcpInstallReview) {
+      mcpInstallReview.textContent = `${entry.source_label}\nVersão: ${entry.version}\nTransporte: ${entry.transport}\n${entry.transport === "stdio" ? "Pacote npm" : "Endpoint HTTPS"}: ${artifact}\nInstalar servidores de terceiros permite que eles executem código ou recebam as credenciais informadas.`;
+      mcpInstallReview.hidden = false;
+    }
+    mcpInstallFields.innerHTML = "";
+    missingNames.forEach((name) => {
+      const group = document.createElement("div");
+      group.className = "settings-form-group";
+      const label = document.createElement("label");
+      label.className = "settings-label";
+      label.setAttribute("for", `mcp-install-env-${name}`);
+      label.textContent = `${name}${(entry.required_env || []).includes(name) ? " · obrigatória" : " · opcional"}`;
+      const input = document.createElement("input");
+      input.className = "settings-input";
+      input.id = `mcp-install-env-${name}`;
+      input.type = secretNames.includes(name) ? "password" : "text";
+      input.autocomplete = "off";
+      input.placeholder = name;
+      input.dataset.envName = name;
+      group.appendChild(label);
+      group.appendChild(input);
+      mcpInstallFields.appendChild(group);
+    });
+    mcpInstallDialog.classList.remove("is-closed");
+    const firstField = mcpInstallFields.querySelector<HTMLInputElement>("input");
+    (firstField || mcpInstallConfirm)?.focus();
+  }
+
   function closeInstallDialog(): void {
     pendingPreset = null;
+    pendingRegistry = null;
     mcpInstallDialog?.classList.add("is-closed");
     if (mcpInstallFields) mcpInstallFields.innerHTML = "";
+    if (mcpInstallReview) mcpInstallReview.hidden = true;
   }
 
   async function requestPresetInstall(preset: McpPresetItem): Promise<void> {
     const secrets = Array.isArray(preset.secret_env) ? preset.secret_env : [];
-    if (secrets.length) {
+    const existing = mcpList.find((server) => server.id === preset.id);
+    const hasSavedCredentials = Boolean(existing && secrets.length > 0 && secrets.every((name) =>
+      String(existing.env?.[name] || "").trim()
+    ));
+    if (secrets.length && !hasSavedCredentials) {
       openInstallDialog(preset);
       return;
     }
@@ -1656,6 +1899,8 @@ export function initSettings() {
           id: String(srv.id || ""),
           name: String(srv.name || srv.id || ""),
           enabled: srv.enabled === true,
+          url: String(srv.url || ""),
+          auth_header_env: String(srv.auth_header_env || ""),
           command: String(srv.command || ""),
           args: Array.isArray(srv.args) ? srv.args.map((a: unknown) => String(a)) : [],
           env: srv.env && typeof srv.env === "object" ? { ...srv.env } : {},
@@ -1676,12 +1921,47 @@ export function initSettings() {
     }
   }
 
+  async function installRegistryEntry(entry: RegistryMcpResult, env: Record<string, string>): Promise<boolean> {
+    setRegistryStatus(`Instalando ${entry.name}…`);
+    try {
+      const response = await fetch("/api/mcp/registry/install", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: entry.name, version: entry.version, env }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.ok) {
+        setRegistryStatus(data?.error || "Não foi possível instalar este servidor.", "error");
+        return false;
+      }
+      if (Array.isArray(data?.config?.mcp_servers)) {
+        mcpList = data.config.mcp_servers.map((server: any) => ({
+          id: String(server.id || ""), name: String(server.name || server.id || ""),
+          enabled: server.enabled === true, url: String(server.url || ""),
+          auth_header_env: String(server.auth_header_env || ""), command: String(server.command || ""),
+          args: Array.isArray(server.args) ? server.args.map((arg: unknown) => String(arg)) : [],
+          env: server.env && typeof server.env === "object" ? { ...server.env } : {},
+          tools_count: server.tools_count || "",
+        }));
+      }
+      renderMcpList();
+      renderRegistryGrid();
+      setRegistryStatus(`${entry.name} instalado e habilitado. Use Testar no cartão para verificar a conexão MCP.`, "success");
+      return true;
+    } catch {
+      setRegistryStatus("Falha ao comunicar com o ULTRON durante a instalação.", "error");
+      return false;
+    }
+  }
+
   function openMcpDialog(server?: McpServerItem) {
     if (!mcpEditDialog) return;
     if (server) {
       if (mcpDialogTitle) mcpDialogTitle.textContent = "Configurar Servidor MCP";
       if (mcpFormId) mcpFormId.value = server.id;
       if (mcpFormName) mcpFormName.value = server.name;
+      if (mcpFormUrl) mcpFormUrl.value = server.url || "";
+      if (mcpFormAuthEnv) mcpFormAuthEnv.value = server.auth_header_env || "";
       if (mcpFormCommand) mcpFormCommand.value = server.command;
       if (mcpFormArgs) mcpFormArgs.value = server.args.join("\n");
       if (mcpFormEnv) mcpFormEnv.value = server.env && Object.keys(server.env).length > 0 ? JSON.stringify(server.env) : "";
@@ -1691,6 +1971,8 @@ export function initSettings() {
       if (mcpDialogTitle) mcpDialogTitle.textContent = "Adicionar Novo Servidor MCP";
       if (mcpFormId) mcpFormId.value = `mcp-${Math.random().toString(36).slice(2, 9)}`;
       if (mcpFormName) mcpFormName.value = "";
+      if (mcpFormUrl) mcpFormUrl.value = "";
+      if (mcpFormAuthEnv) mcpFormAuthEnv.value = "";
       if (mcpFormCommand) mcpFormCommand.value = "node";
       if (mcpFormArgs) mcpFormArgs.value = "";
       if (mcpFormEnv) mcpFormEnv.value = "";
@@ -1720,12 +2002,29 @@ export function initSettings() {
       setMarketplaceStatus("Catálogo atualizado.", "success");
     });
   });
+  const submitRegistrySearch = () => {
+    if (registrySearchTimer) clearTimeout(registrySearchTimer);
+    void searchMcpRegistry();
+  };
+  mcpRegistrySearch?.addEventListener("input", () => {
+    if (registrySearchTimer) clearTimeout(registrySearchTimer);
+    registrySearchTimer = setTimeout(() => { void searchMcpRegistry(); }, 450);
+  });
+  mcpRegistrySearchButton?.addEventListener("click", submitRegistrySearch);
+  mcpRegistryTransport?.addEventListener("change", renderRegistryGrid);
+  mcpRegistryCategory?.addEventListener("change", renderRegistryGrid);
+  mcpRegistryNext?.addEventListener("click", () => {
+    if (registryNextCursor && registryQuery === (mcpRegistrySearch?.value || "").trim()) {
+      void searchMcpRegistry(registryNextCursor, true);
+    }
+  });
   if (mcpInstallClose) mcpInstallClose.addEventListener("click", closeInstallDialog);
   if (mcpInstallCancel) mcpInstallCancel.addEventListener("click", closeInstallDialog);
   if (mcpInstallConfirm) {
     mcpInstallConfirm.addEventListener("click", async () => {
       const preset = pendingPreset;
-      if (!preset) return;
+      const registryEntry = pendingRegistry;
+      if (!preset && !registryEntry) return;
       const env: Record<string, string> = {};
       mcpInstallFields?.querySelectorAll<HTMLInputElement>("input[data-env-name]").forEach((input) => {
         const name = input.dataset.envName;
@@ -1733,8 +2032,12 @@ export function initSettings() {
       });
       mcpInstallConfirm.disabled = true;
       try {
-        await installPreset(preset, env);
-        closeInstallDialog();
+        if (registryEntry) {
+          if (await installRegistryEntry(registryEntry, env)) closeInstallDialog();
+        } else if (preset) {
+          await installPreset(preset, env);
+          closeInstallDialog();
+        }
       } finally {
         mcpInstallConfirm.disabled = false;
       }
@@ -1745,7 +2048,9 @@ export function initSettings() {
     mcpFormSaveBtn.addEventListener("click", () => {
       const id = mcpFormId?.value.trim() || `mcp-${Math.random().toString(36).slice(2, 9)}`;
       const name = mcpFormName?.value.trim() || "Servidor MCP";
-      const command = mcpFormCommand?.value.trim() || "node";
+      const url = mcpFormUrl?.value.trim() || "";
+      const auth_header_env = mcpFormAuthEnv?.value.trim() || "";
+      const command = url ? "" : (mcpFormCommand?.value.trim() || "node");
       const rawArgs = mcpFormArgs?.value || "";
       const args = rawArgs
         .split("\n")
@@ -1771,6 +2076,8 @@ export function initSettings() {
           ...mcpList[existingIndex],
           id,
           name,
+          url,
+          auth_header_env,
           command,
           args,
           env,
@@ -1780,6 +2087,8 @@ export function initSettings() {
         mcpList.push({
           id,
           name,
+          url,
+          auth_header_env,
           command,
           args,
           env,

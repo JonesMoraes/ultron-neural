@@ -11,6 +11,14 @@ let mktFilter = "all";
 let mktQuery = "";
 let mktPresets = [];
 let mktPending = null;
+let mktPendingKind = "preset";
+let registryResults = [];
+let registryNextCursor = "";
+let registryQuery = "";
+let registryRequestId = 0;
+let registrySearchTimer = null;
+let registryInstalled = [];
+let marketplaceEventsBound = false;
 
 function mktText(value) {
     return String(value ?? "");
@@ -107,16 +115,26 @@ export function renderMarketplace(presets) {
 }
 
 export function marketplaceSearchEntries() {
-    return mktPresets.filter(preset => preset.installed !== true).map(preset => ({
+    const curated = mktPresets.filter(preset => preset.installed !== true).map(preset => ({
         id: mktText(preset.id),
         name: mktText(preset.name),
         detail: mktText(preset.description || ""),
     }));
+    return curated.concat(registryResults.map(preset => ({
+        id: mktText(preset.id), name: mktText(preset.name),
+        detail: mktText(preset.description || ""),
+    })));
 }
 
 export function focusMarketplacePreset(id) {
     const preset = mktPresets.find(item => item.id === id);
-    if (!preset) return null;
+    if (!preset) {
+        const registry = registryResults.find(item => item.id === id);
+        if (!registry) return null;
+        renderRegistry();
+        return [...document.querySelectorAll("#mcp-registry-grid [data-registry-id]")]
+            .find(card => card.dataset.registryId === id) || null;
+    }
     mktFilter = "all";
     mktQuery = mktText(preset.name);
     const search = document.getElementById("marketplace-search");
@@ -132,6 +150,11 @@ function openCredentialDialog(preset) {
     const title = document.getElementById("marketplace-install-title");
     if (!dialog || !fields) return;
     mktPending = preset;
+    mktPendingKind = "preset";
+    const review = document.getElementById("marketplace-install-review");
+    const subtitle = document.getElementById("marketplace-install-subtitle");
+    if (review) review.hidden = true;
+    if (subtitle) subtitle.textContent = "Informe as credenciais exigidas. Elas ficam no cofre criptografado do ULTRON e nunca são exibidas em texto puro.";
     const secrets = Array.isArray(preset.secret_env) ? preset.secret_env : [];
     if (title) title.textContent = "Instalar " + mktText(preset.name);
     fields.innerHTML = "";
@@ -158,12 +181,60 @@ function openCredentialDialog(preset) {
     if (first) first.focus();
 }
 
+function openRegistryInstallDialog(entry) {
+    const dialog = document.getElementById("marketplace-install-dialog");
+    const fields = document.getElementById("marketplace-install-fields");
+    const title = document.getElementById("marketplace-install-title");
+    const review = document.getElementById("marketplace-install-review");
+    const subtitle = document.getElementById("marketplace-install-subtitle");
+    if (!dialog || !fields) return;
+    mktPending = entry;
+    mktPendingKind = "registry";
+    const secretNames = Array.isArray(entry.secret_env) ? entry.secret_env : [];
+    const envNames = [...(entry.required_env || []), ...secretNames]
+        .filter((name, index, names) => names.indexOf(name) === index);
+    if (title) title.textContent = "Revisar " + mktText(entry.name);
+    if (subtitle) subtitle.textContent = "Esta entrada vem da comunidade e não foi verificada pelo ULTRON.";
+    if (review) {
+        const artifact = entry.transport === "stdio"
+            ? mktText(entry.package) + "@" + mktText(entry.package_version || entry.version)
+            : mktText(entry.url);
+        review.textContent = [mktText(entry.source_label), "Versão: " + mktText(entry.version),
+            "Transporte: " + mktText(entry.transport),
+            (entry.transport === "stdio" ? "Pacote npm: " : "Endpoint HTTPS: ") + artifact,
+            "Servidores de terceiros podem executar código ou receber as credenciais informadas."].join("\n");
+        review.hidden = false;
+    }
+    fields.replaceChildren();
+    envNames.forEach(name => {
+        const group = document.createElement("div");
+        group.className = "settings-form-group";
+        const label = document.createElement("label");
+        label.className = "settings-label";
+        label.textContent = name + ((entry.required_env || []).includes(name) ? " · obrigatória" : " · opcional");
+        const input = document.createElement("input");
+        input.className = "settings-input";
+        input.id = "mkt-env-" + name;
+        input.type = secretNames.includes(name) ? "password" : "text";
+        input.autocomplete = "off";
+        input.placeholder = name;
+        input.dataset.envName = name;
+        label.htmlFor = input.id;
+        group.append(label, input);
+        fields.appendChild(group);
+    });
+    dialog.classList.remove("is-closed");
+    fields.querySelector("input")?.focus();
+}
+
 function closeCredentialDialog() {
     mktPending = null;
     const dialog = document.getElementById("marketplace-install-dialog");
     const fields = document.getElementById("marketplace-install-fields");
     if (dialog) dialog.classList.add("is-closed");
     if (fields) fields.innerHTML = "";
+    const review = document.getElementById("marketplace-install-review");
+    if (review) review.hidden = true;
 }
 
 function requestInstall(preset, btn) {
@@ -223,8 +294,173 @@ export async function refreshMarketplace() {
     }
 }
 
+function registryStatus(message, tone = "info") {
+    const element = document.getElementById("mcp-registry-status");
+    if (!element) return;
+    element.textContent = mktText(message);
+    element.dataset.tone = tone;
+}
+
+function updateRegistryCategories() {
+    const select = document.getElementById("mcp-registry-category");
+    if (!select) return;
+    const current = select.value;
+    const categories = registryResults.map(entry => entry.category || "Outros")
+        .filter((name, index, names) => names.indexOf(name) === index)
+        .sort((a, b) => a.localeCompare(b, "pt-BR"));
+    const signature = categories.join("|");
+    if (select.dataset.signature === signature) return;
+    select.dataset.signature = signature;
+    select.replaceChildren(new Option("Todas as categorias", ""));
+    categories.forEach(name => select.appendChild(new Option(name, name)));
+    select.value = categories.includes(current) ? current : "";
+}
+
+function renderRegistry() {
+    const grid = document.getElementById("mcp-registry-grid");
+    const empty = document.getElementById("mcp-registry-empty");
+    const nextButton = document.getElementById("mcp-registry-next");
+    if (!grid) return;
+    updateRegistryCategories();
+    const category = document.getElementById("mcp-registry-category")?.value || "";
+    const transport = document.getElementById("mcp-registry-transport")?.value || "";
+    const visible = registryResults.filter(entry =>
+        (!category || (entry.category || "Outros") === category) &&
+        (!transport || (transport === "unsupported" ? !entry.install_supported : entry.transport === transport)));
+    grid.replaceChildren();
+    if (empty) empty.hidden = visible.length > 0 || registryResults.length === 0;
+    if (nextButton) nextButton.hidden = !registryNextCursor;
+    for (const entry of visible) {
+        const installed = registryInstalled.includes(entry.id);
+        const card = document.createElement("article");
+        card.className = "mkt-card mcp-registry-card";
+        card.dataset.registryId = entry.id;
+        const head = document.createElement("div");
+        head.className = "mkt-card-head";
+        const icon = document.createElement("span");
+        icon.className = "mkt-icon";
+        icon.textContent = "🔎";
+        const name = document.createElement("span");
+        name.className = "mkt-card-name";
+        name.textContent = mktText(entry.name);
+        head.append(icon, name);
+        const description = document.createElement("p");
+        description.className = "mkt-card-desc";
+        description.textContent = mktText(entry.description || "Sem descrição publicada.");
+        const meta = document.createElement("div");
+        meta.className = "mkt-card-meta";
+        for (const value of ["v" + mktText(entry.version), mktText(entry.source_label), mktText(entry.transport)]) {
+            const pill = document.createElement("span");
+            pill.className = "mkt-meta-pill";
+            pill.textContent = value;
+            meta.appendChild(pill);
+        }
+        const artifact = document.createElement("p");
+        artifact.className = "mkt-card-desc mcp-registry-artifact";
+        artifact.textContent = (entry.transport === "stdio" ? "Pacote: " : "Endpoint: ") +
+            (entry.transport === "stdio" ? mktText(entry.package) + "@" + mktText(entry.package_version || entry.version) : mktText(entry.url || entry.transport));
+        const envNames = [...(entry.required_env || []), ...(entry.secret_env || [])]
+            .filter((envName, index, names) => names.indexOf(envName) === index);
+        if (envNames.length) {
+            const credentials = document.createElement("p");
+            credentials.className = "mkt-card-desc mcp-registry-artifact";
+            credentials.textContent = "Variáveis declaradas: " + envNames.join(", ");
+            card.appendChild(head);
+            card.append(description, meta, artifact, credentials);
+        } else card.append(head, description, meta, artifact);
+        const support = document.createElement("p");
+        support.className = "marketplace-status " + (entry.install_supported ? "is-supported" : "is-unsupported");
+        support.textContent = entry.install_supported ? "Formato compatível; confirme os detalhes antes de instalar." : mktText(entry.unsupported_reason || "Formato ainda não compatível.");
+        const footer = document.createElement("div");
+        footer.className = "mkt-card-foot";
+        const provenance = document.createElement("span");
+        provenance.className = "mkt-tools-badge";
+        provenance.textContent = installed ? "Adicionado ao ULTRON" : "Origem: Diretório MCP";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "mkt-install-btn";
+        button.textContent = installed ? "✓ Instalado" : entry.install_supported ? "+ Revisar e instalar" : "Indisponível";
+        button.disabled = installed || !entry.install_supported;
+        if (!button.disabled) button.addEventListener("click", () => openRegistryInstallDialog(entry));
+        footer.append(provenance, button);
+        card.append(support, footer);
+        grid.appendChild(card);
+    }
+    if (empty && registryResults.length && !visible.length) empty.hidden = false;
+}
+
+async function searchRegistry(cursor = "", append = false) {
+    const query = (document.getElementById("mcp-registry-search")?.value || "").trim();
+    if (query.length < 3) {
+        registryResults = [];
+        registryNextCursor = "";
+        renderRegistry();
+        registryStatus("Digite pelo menos 3 caracteres. A busca consulta nomes do diretório oficial.");
+        return;
+    }
+    const requestId = ++registryRequestId;
+    registryStatus(append ? "Carregando mais resultados…" : "Pesquisando no Diretório MCP oficial…");
+    try {
+        const params = new URLSearchParams({ q: query });
+        if (cursor) params.set("cursor", cursor);
+        const response = await fetch("/api/mcp/registry/search?" + params.toString(), { cache: "no-store" });
+        const data = await response.json().catch(() => ({}));
+        if (requestId !== registryRequestId) return;
+        if (!response.ok) throw new Error(data.error || "Não foi possível consultar o Diretório MCP.");
+        const page = Array.isArray(data.servers) ? data.servers : [];
+        const combined = append ? registryResults.concat(page) : page;
+        registryResults = combined.filter((item, index, items) =>
+            items.findIndex(other => other.name === item.name && other.version === item.version) === index);
+        registryQuery = query;
+        registryNextCursor = typeof data.next_cursor === "string" ? data.next_cursor : "";
+        renderRegistry();
+        registryStatus(registryResults.length ? `${registryResults.length} resultado(s). Confira a origem e o formato antes de instalar.` : "Nenhum servidor ativo encontrado nesta página.");
+        window.dispatchEvent(new CustomEvent("elo:marketplace-updated"));
+    } catch (error) {
+        if (requestId !== registryRequestId) return;
+        if (!append) registryResults = [];
+        renderRegistry();
+        registryStatus(error.message || "O Diretório MCP está indisponível no momento.", "error");
+    }
+}
+
+async function installRegistryEntry(entry, env) {
+    registryStatus("Instalando " + mktText(entry.name) + "…");
+    try {
+        const response = await fetch("/api/mcp/registry/install", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: entry.name, version: entry.version, env }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) {
+            registryStatus(data.error || "Não foi possível instalar este servidor.", "error");
+            return false;
+        }
+        if (!registryInstalled.includes(entry.id)) registryInstalled.push(entry.id);
+        renderRegistry();
+        registryStatus(mktText(entry.name) + " instalado e habilitado. Use Testar no cartão para validar a conexão MCP.", "success");
+        return true;
+    } catch {
+        registryStatus("Falha ao comunicar com o ULTRON durante a instalação.", "error");
+        return false;
+    }
+}
+
+async function loadRegistryInstalled() {
+    try {
+        const response = await fetch("/api/config", { cache: "no-store" });
+        const data = await response.json();
+        registryInstalled = (data.mcp_servers || []).filter(server =>
+            String(server.id || "").startsWith("mcp-registry-")).map(server => server.id);
+        renderRegistry();
+    } catch {}
+}
+
 export function initMarketplace() {
     void refreshMarketplace();
+    void loadRegistryInstalled();
+    if (marketplaceEventsBound) return;
+    marketplaceEventsBound = true;
     const filters = document.getElementById("marketplace-filters");
     if (filters) {
         filters.addEventListener("click", e => {
@@ -267,11 +503,49 @@ export function initMarketplace() {
             }
             confirm.disabled = true;
             try {
-                await installPreset(preset, env, null);
-                closeCredentialDialog();
+                if (mktPendingKind === "registry") {
+                    if (await installRegistryEntry(preset, env)) closeCredentialDialog();
+                } else {
+                    await installPreset(preset, env, null);
+                    closeCredentialDialog();
+                }
             } finally {
                 confirm.disabled = false;
             }
+        });
+    }
+    const registrySearch = document.getElementById("mcp-registry-search");
+    const searchButton = document.getElementById("mcp-registry-search-button");
+    const categoryFilter = document.getElementById("mcp-registry-category");
+    const transportFilter = document.getElementById("mcp-registry-transport");
+    const nextButton = document.getElementById("mcp-registry-next");
+    if (registrySearch && !registrySearch.dataset.bound) {
+        registrySearch.dataset.bound = "true";
+        registrySearch.addEventListener("input", () => {
+            if (registrySearchTimer) clearTimeout(registrySearchTimer);
+            registrySearchTimer = setTimeout(() => void searchRegistry(), 450);
+        });
+        registrySearch.addEventListener("keydown", event => {
+            if (event.key === "Enter") { event.preventDefault(); void searchRegistry(); }
+        });
+    }
+    if (searchButton && !searchButton.dataset.bound) {
+        searchButton.dataset.bound = "true";
+        searchButton.addEventListener("click", () => void searchRegistry());
+    }
+    if (categoryFilter && !categoryFilter.dataset.bound) {
+        categoryFilter.dataset.bound = "true";
+        categoryFilter.addEventListener("change", renderRegistry);
+    }
+    if (transportFilter && !transportFilter.dataset.bound) {
+        transportFilter.dataset.bound = "true";
+        transportFilter.addEventListener("change", renderRegistry);
+    }
+    if (nextButton && !nextButton.dataset.bound) {
+        nextButton.dataset.bound = "true";
+        nextButton.addEventListener("click", () => {
+            if (registryNextCursor && registryQuery === (registrySearch?.value || "").trim())
+                void searchRegistry(registryNextCursor, true);
         });
     }
 }

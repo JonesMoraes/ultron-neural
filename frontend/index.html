@@ -1092,6 +1092,7 @@
 
               <!-- Visual Cards View -->
               <div id="mcp-cards-view" class="mcp-cards-view">
+                <p class="settings-desc">Clique em Testar no cartão para salvar a configuração atual e validar a conexão MCP.</p>
                 <div class="mcp-section-subheader">
                   <span class="mcp-section-label">Servidores MCP conectados</span>
                   <span id="mcp-connected-count" class="mcp-count-badge">0</span>
@@ -1136,6 +1137,34 @@
                   </div>
                   <p id="mcp-marketplace-empty" class="settings-desc" style="text-align:center; padding:20px 0;" hidden>Nenhum servidor MCP corresponde à sua busca.</p>
                 </div>
+
+                <section class="mcp-registry-wrapper" aria-labelledby="mcp-registry-title">
+                  <div class="mcp-section-subheader" style="margin-top:28px;">
+                    <div>
+                      <span id="mcp-registry-title" class="mcp-section-label">Diretório MCP</span>
+                      <p class="mcp-registry-trust">Diretório oficial · não verificado pelo ULTRON. Revise pacote, transporte e credenciais antes de instalar.</p>
+                    </div>
+                  </div>
+                  <div class="mcp-marketplace-toolbar">
+                    <input id="mcp-registry-search" class="settings-input" type="search" placeholder="Buscar no diretório oficial (mínimo 3 caracteres)..." autocomplete="off" aria-label="Buscar no Diretório MCP oficial" />
+                    <select id="mcp-registry-category" class="settings-input" aria-label="Filtrar pela categoria do Registry">
+                      <option value="">Todas as categorias</option>
+                    </select>
+                    <select id="mcp-registry-transport" class="settings-input" aria-label="Filtrar pelo transporte MCP">
+                      <option value="">Todos os transportes</option>
+                      <option value="stdio">stdio / npm</option>
+                      <option value="streamable-http">Streamable HTTP</option>
+                      <option value="unsupported">Formatos não compatíveis</option>
+                    </select>
+                    <button id="mcp-registry-search-button" class="settings-btn-inline" type="button">Pesquisar</button>
+                  </div>
+                  <p id="mcp-registry-status" class="mcp-marketplace-status" aria-live="polite">Pesquise pelo nome do servidor MCP para consultar o diretório oficial.</p>
+                  <div id="mcp-registry-grid" class="mcp-repo-grid"></div>
+                  <p id="mcp-registry-empty" class="settings-desc" style="text-align:center; padding:16px 0;" hidden>Nenhum resultado nesta página. Tente outro termo.</p>
+                  <div class="mcp-registry-pagination">
+                    <button id="mcp-registry-next" class="settings-btn-inline" type="button" hidden>Carregar mais</button>
+                  </div>
+                </section>
               </div>
 
               <!-- Raw JSON View (Hidden by default) -->
@@ -1266,6 +1295,14 @@
                 <input id="mcp-form-name" class="settings-input" type="text" placeholder="Ex: ULTRON Browser Agent (Chrome)" />
               </div>
               <div class="settings-form-group">
+                <label class="settings-label" for="mcp-form-url">URL do servidor (HTTP remoto, opcional)</label>
+                <input id="mcp-form-url" class="settings-input" type="url" placeholder="https://exemplo.com/mcp" />
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="mcp-form-auth-env">Variável de credencial do cabeçalho Authorization (opcional)</label>
+                <input id="mcp-form-auth-env" class="settings-input" type="text" placeholder="Ex: GITHUB_REMOTE_PAT" />
+              </div>
+              <div class="settings-form-group">
                 <label class="settings-label" for="mcp-form-command">Comando (Binário / Interpretador)</label>
                 <input id="mcp-form-command" class="settings-input" type="text" placeholder="Ex: node, python, py, npx..." />
               </div>
@@ -1312,6 +1349,7 @@
               <button id="mcp-install-close" class="settings-close-btn" type="button" title="Fechar">&times;</button>
             </div>
             <div class="mcp-dialog-body">
+              <div id="mcp-install-review" class="mcp-install-review" hidden></div>
               <div id="mcp-install-fields" class="settings-form-group"></div>
               <p class="settings-desc" style="margin-top:12px;">As credenciais são gravadas com DPAPI no cofre local. O ULTRON nunca exibe o valor em texto puro e nunca grava arquivos na Área de Trabalho.</p>
             </div>

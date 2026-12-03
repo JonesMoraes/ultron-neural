@@ -501,14 +501,31 @@ def _check_mcp_servers() -> dict[str, Any]:
     broken: list[str] = []
     for srv in enabled:
         name = str(srv.get("name") or srv.get("id") or "sem-nome")
+        url = str(srv.get("url") or "").strip()
         cmd = str(srv.get("command") or "").strip()
-        if not cmd:
+        if url:
+            try:
+                from urllib.parse import urlparse
+                parsed = urlparse(url)
+                if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+                    broken.append(f"'{name}': URL MCP inválida")
+            except Exception:
+                broken.append(f"'{name}': URL MCP inválida")
+        elif not cmd:
             broken.append(f"'{name}': comando vazio")
-            continue
-        cmd_path = Path(cmd)
-        exists = cmd_path.is_file() or bool(shutil.which(cmd))
-        if not exists:
-            broken.append(f"'{name}': executável '{cmd}' não encontrado no PATH/disco")
+        else:
+            cmd_path = Path(cmd)
+            exists = cmd_path.is_file() or bool(shutil.which(cmd))
+            if not exists:
+                broken.append(f"'{name}': executável não encontrado no PATH/disco")
+
+        try:
+            from mcp_runtime import MCPRuntime
+            missing = MCPRuntime._required_credentials(srv)
+        except Exception:
+            missing = []
+        if missing:
+            broken.append(f"'{name}': credenciais pendentes ({', '.join(missing)})")
 
     if broken:
         return _make_check(
@@ -516,10 +533,10 @@ def _check_mcp_servers() -> dict[str, Any]:
             "Servidores MCP Externos",
             "warning",
             "Falha potencial em MCP ativo: " + "; ".join(broken),
-            "Node.js (`npx`/`node`), Python ou o caminho completo do binário do servidor MCP não está instalado neste computador.",
+            "Há um comando, URL ou credencial obrigatória ausente na configuração de um servidor MCP.",
             [
-                "Abra Conexões MCP no Painel e verifique o campo Comando/Args dos servidores destacados.",
-                "Se o servidor usar 'npx' ou 'node', instale o Node.js LTS no Windows e reinicie o ULTRON.",
+                "Abra Conexões MCP, configure os campos destacados e use Testar para validar o handshake.",
+                "Para servidores do Marketplace, informe as credenciais na instalação; elas são guardadas no cofre do ULTRON.",
             ],
             panel_tab="mcp",
             panel_highlight="mcp-btn-add",
@@ -530,7 +547,7 @@ def _check_mcp_servers() -> dict[str, Any]:
         "mcp_servers",
         "Servidores MCP Externos",
         "ok",
-        f"{len(enabled)} servidor(es) MCP ativo(s) com comando válido no sistema.",
+        f"{len(enabled)} servidor(es) MCP ativo(s) com comando ou URL válido no sistema.",
         panel_tab="mcp",
         panel_highlight="mcp-btn-add",
     )
