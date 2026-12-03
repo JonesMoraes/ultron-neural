@@ -1,0 +1,20 @@
+[Unit]
+Description=ULTRON Neural Daemon 24h
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=ultron
+WorkingDirectory=/opt/ultron-neural
+EnvironmentFile=/opt/ultron-neural/.env
+ExecStart=/opt/ultron-neural/.venv/bin/python -u /opt/ultron-neural/elo_daemon_24h.py
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import logging
 import os
 import tempfile
@@ -287,3 +288,174 @@ def _send_direct_message(user_id: int, text: str) -> None:
             asyncio.run(_send())
     except Exception:
         pass
+
+
+class ApprovalTelegramGateway:
+    """Telegram polling application for autonomous approvals on the daemon event loop."""
+
+    def __init__(self, token, allowed_user_ids, checkpoints, quota_sentinel, on_execute):
+        self.token = str(token or '').strip()
+        self.allowed_user_ids = {int(value) for value in allowed_user_ids if int(value) > 0}
+        self.checkpoints = checkpoints
+        self.quota_sentinel = quota_sentinel
+        self.on_execute = on_execute
+        self.app = None
+        self._running = False
+
+    def build_application(self):
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+        from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
+
+        if not self.token or not self.allowed_user_ids:
+            raise ValueError('Telegram exige token e allowlist de IDs numéricos.')
+        application = Application.builder().token(self.token).build()
+
+        async def status(update: Update, _context: ContextTypes.DEFAULT_TYPE) -> None:
+            user = update.effective_user
+            message = update.effective_message
+            if not is_authorized(user.id if user else None, self.allowed_user_ids) or message is None:
+                return
+            quota = self.quota_sentinel.daily_summary()
+            pending = self.checkpoints.list_pending()
+            triage = ', '.join(
+                f"{item.provider}/{item.model_name}{' local' if item.is_local else ''}"
+                for item in self.quota_sentinel.models if item.tier == 'triage'
+            ) or 'nenhum'
+            execution = ', '.join(
+                f'{item.provider}/{item.model_name}'
+                for item in self.quota_sentinel.models if item.tier == 'execution'
+            ) or 'nenhum'
+            lines = [
+                f"ULTRON 24h · {quota['date']}",
+                f"Cota nuvem: {quota['cloud_tokens_used']:,}/{quota['cloud_token_cap']:,} tokens ({quota['remaining_pct']}% restante)",
+                f'Triagem: {triage}', f'Execução: {execution}',
+                f'Checkpoints pendentes: {len(pending)}',
+            ]
+            for item in pending[:5]:
+                lines.append(f'• {item.id} · {item.tool_name}: {item.summary[:100]}')
+            await message.reply_text('\n'.join(lines)[:3800])
+
+        async def decide(checkpoint_id: str, decision: str, update: Update, query=None) -> None:
+            user = update.effective_user
+            if not is_authorized(user.id if user else None, self.allowed_user_ids):
+                if query:
+                    await query.answer('Não autorizado.', show_alert=True)
+                return
+            if query:
+                await query.answer()
+            checkpoint = self.checkpoints.decide(checkpoint_id, decision)
+            if checkpoint is None:
+                old = self.checkpoints.get(checkpoint_id)
+                status_text = 'expirou' if old and old.status == 'expired' else 'já foi processado ou não existe'
+                response = f'O checkpoint {checkpoint_id} {status_text}.'
+            elif decision == 'rejected':
+                response = f'Ação recusada: {checkpoint.summary[:300]}'
+            else:
+                response = f'Ação aprovada: {checkpoint.tool_name}. Executando…'
+                if query:
+                    await query.edit_message_text(response)
+                try:
+                    result = await self.on_execute(checkpoint)
+                    response = f'Concluído ({checkpoint.id}): {str(result or "OK")[:1800]}'
+                except Exception as exc:
+                    logger.warning('[telegram] Ação aprovada falhou (%s)', type(exc).__name__)
+                    response = f'Falha ao executar ({checkpoint.id}). Confira os logs locais.'
+            if query:
+                await query.edit_message_text(response[:3800])
+            elif update.effective_message:
+                await update.effective_message.reply_text(response[:3800])
+
+        async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+            user = update.effective_user
+            if not is_authorized(user.id if user else None, self.allowed_user_ids):
+                return
+            checkpoint_id = context.args[0] if context.args else ''
+            if not checkpoint_id:
+                await update.effective_message.reply_text('Uso: /aprovar <id>')
+                return
+            await decide(checkpoint_id, 'approved', update)
+
+        async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+            user = update.effective_user
+            if not is_authorized(user.id if user else None, self.allowed_user_ids):
+                return
+            checkpoint_id = context.args[0] if context.args else ''
+            if not checkpoint_id:
+                await update.effective_message.reply_text('Uso: /recusar <id>')
+                return
+            await decide(checkpoint_id, 'rejected', update)
+
+        async def button(update: Update, _context: ContextTypes.DEFAULT_TYPE) -> None:
+            query = update.callback_query
+            if not query or not query.data:
+                return
+            try:
+                decision, checkpoint_id = query.data.split(':', 1)
+            except ValueError:
+                await query.answer('Pedido inválido.', show_alert=True)
+                return
+            if decision not in {'approved', 'rejected'}:
+                await query.answer('Pedido inválido.', show_alert=True)
+                return
+            await decide(checkpoint_id, decision, update, query=query)
+
+        async def start(update: Update, _context: ContextTypes.DEFAULT_TYPE) -> None:
+            user = update.effective_user
+            if is_authorized(user.id if user else None, self.allowed_user_ids) and update.effective_message:
+                await update.effective_message.reply_text('ULTRON 24h ativo. Use /status para consultar cota e aprovações.')
+
+        application.add_handler(CommandHandler('start', start))
+        application.add_handler(CommandHandler('status', status))
+        application.add_handler(CommandHandler('aprovar', approve_command))
+        application.add_handler(CommandHandler('recusar', reject_command))
+        application.add_handler(CallbackQueryHandler(button, pattern=r'^(approved|rejected):'))
+
+        async def send_approval_request(checkpoint) -> None:
+            summary = f'Aprovação necessária\nAção: {checkpoint.summary[:400]}\nFerramenta: {checkpoint.tool_name}\nID: {checkpoint.id}'
+            args_preview = json.dumps(checkpoint.args, ensure_ascii=False, indent=2)[:700]
+            keyboard = InlineKeyboardMarkup([[
+                InlineKeyboardButton('Aprovar', callback_data=f'approved:{checkpoint.id}'),
+                InlineKeyboardButton('Recusar', callback_data=f'rejected:{checkpoint.id}'),
+            ]])
+            for user_id in sorted(self.allowed_user_ids):
+                await application.bot.send_message(
+                    chat_id=user_id, text=f'{summary}\nArgumentos: {args_preview}', reply_markup=keyboard,
+                )
+
+        async def send_notification(text: str) -> None:
+            for user_id in sorted(self.allowed_user_ids):
+                await application.bot.send_message(chat_id=user_id, text=str(text or '')[:3800])
+
+        self.app = application
+        self.send_approval_request = send_approval_request
+        self.send_notification = send_notification
+        return application
+
+    async def start(self) -> None:
+        application = self.app or self.build_application()
+        try:
+            await application.initialize()
+            await application.start()
+            await application.updater.start_polling(drop_pending_updates=True)
+            self._running = True
+        except BaseException:
+            try:
+                if application.updater and application.updater.running:
+                    await application.updater.stop()
+                if application.running:
+                    await application.stop()
+            finally:
+                await application.shutdown()
+            raise
+
+    async def stop(self) -> None:
+        if not self.app or not self._running:
+            return
+        self._running = False
+        try:
+            if self.app.updater and self.app.updater.running:
+                await self.app.updater.stop()
+            if self.app.running:
+                await self.app.stop()
+        finally:
+            await self.app.shutdown()

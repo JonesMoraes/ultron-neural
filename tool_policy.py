@@ -1,5 +1,34 @@
 """Opt-in de capacidades. Não é sandbox para terminal ou MCP de terceiros."""
+from enum import Enum
 from pathlib import Path
+
+
+class RiskLevel(str, Enum):
+    SAFE = 'safe'
+    NEEDS_APPROVAL = 'approval'
+    BLOCKED = 'blocked'
+
+
+_AUTONOMOUS_SAFE = {
+    'get_current_time', 'search_diary_notes', 'get_memory_status', 'recall_memory',
+    'list_agenda_overview', 'get_agenda_overview', 'list_cron_jobs',
+    'check_background_job', 'get_telegram_gateway_status',
+}
+_AUTONOMOUS_BLOCKED = {
+    'run_command', 'run_powershell', 'run_python_code', 'start_background_job',
+    'delete_file', 'delete_file_or_folder', 'delete_diary_entry',
+    'mcp_call_tool', 'mcp_list_tools', 'rollback_checkpoint',
+}
+
+
+def evaluate_autonomous_tool(tool_name: str, args: dict | None = None) -> RiskLevel:
+    """Classify tools for unattended runs; unknown tools fail closed to approval."""
+    name = str(tool_name or '').strip()
+    if name in _AUTONOMOUS_BLOCKED or name.startswith('delete_'):
+        return RiskLevel.BLOCKED
+    if name in _AUTONOMOUS_SAFE:
+        return RiskLevel.SAFE
+    return RiskLevel.NEEDS_APPROVAL
 
 SAFE_LOCAL = {
     'end_conversation', 'project_blackboard', 'close_blackboard', 'close_visual_projection',
@@ -33,6 +62,7 @@ GROUPS = {
                  'fetch_url', 'search_web', 'summarize_youtube_video', 'generate_image', 'search_app_store',
                  'review_current_conversation_for_learning',
                  'configure_telegram', 'start_telegram_gateway', 'stop_telegram_gateway',
+                 'meta_send_dm', 'meta_reply_comment', 'meta_publish_post',
                  'parse_cron_schedule', 'add_cron_job', 'remove_cron_job'},
     'computer': {'open_system_target', 'open_application', 'close_application',
                  'minimize_application', 'maximize_application', 'restore_application',
