@@ -39,7 +39,7 @@
 - [x] Explain that `/mcp-bundle/` is generated/untracked and give the supported restore/build route in `README.md`.
 - [x] Check Google’s current model list and update the text-chain order; cite the official model documentation in the repository docs.
 - [x] Add a Ruff CI job for fatal errors and a Linux backend job, keeping the Windows backend and frontend jobs.
-- [ ] Run focused model/document checks and the repository verification commands.
+- [x] Run focused model/document checks and the repository verification commands.
 
 ## Task 2: Measured Module Extraction
 
@@ -95,7 +95,7 @@
 - [x] Test missing credentials exits before starting network services, signal-driven shutdown, and service task cleanup.
 - [x] Add a simulated end-to-end smoke test that creates a checkpoint, receives an approval via a fake notifier, and invokes only a registered test handler.
 - [x] Document Windows NSSM and Linux systemd installation, environment variables, status checks, and how to stop the desktop Telegram gateway before running the standalone daemon with the same bot token.
-- [ ] Run the full Python and frontend suites, Ruff, and inspect the final diff. Report that real Telegram/Evolution/Meta E2E remains unverified unless credentials and provider setup are available.
+- [x] Run the full Python and frontend suites, Ruff, and inspect the final diff. Real Telegram/Evolution/Meta E2E remains unverified because credentials and provider setup were not available.
 
 ## Execution Notes
 
