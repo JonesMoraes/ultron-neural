@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#050508" />
+    <link rel="stylesheet" href="./assets/file-action-approval.css" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="author" content="Jones Moraes" />
     <meta name="publisher" content="Jones Moraes" />
@@ -183,6 +184,7 @@
     <link rel="stylesheet" href="./assets/compact-controls.css">
     <link rel="stylesheet" href="./assets/mobile.css">
     <link rel="stylesheet" href="./assets/mcp-diagnostic.css">
+    <link rel="stylesheet" href="./assets/settings-responsive.css">
       <style>
       .settings-fold { margin-block: 0 12px; }
       .settings-fold > summary.settings-section-title {
@@ -861,13 +863,14 @@
               </details>
               <details class="settings-fold" id="provider-json-import">
                 <summary class="settings-section-title">Importar chaves de API por JSON</summary>
-                <p class="settings-desc">Importe em lote chaves Gemini, OpenAI e Anthropic para o cofre criptografado local do ULTRON.</p>
+                <p class="settings-desc">Importe chaves de vários provedores para o cofre criptografado local. Aceita provedores na raiz ou dentro de <code>providers</code>.</p>
                 <div class="settings-input-row">
                   <input class="settings-input" id="provider-keys-json" type="file" accept="application/json,.json" aria-label="Arquivo JSON com chaves de API" />
                   <button class="settings-btn-inline settings-btn-primary-soft" id="provider-keys-import-btn" type="button">Importar chaves</button>
                 </div>
-                <p class="settings-desc">Formato: <code>{"providers":{"gemini":["chave"],"openai":["chave"],"anthropic":["chave"]}}</code></p>
+                <p class="settings-desc">As chaves são exibidas mascaradas. O teste de conexão aparece para provedores com diagnóstico disponível.</p>
                 <p class="settings-desc" id="provider-keys-status" role="status" aria-live="polite"></p>
+                <div id="provider-key-bank-other" class="provider-key-banks"></div>
               </details>
               <details class="settings-fold" data-provider-keys="openrouter">
                 <summary class="settings-section-title">
@@ -1187,6 +1190,16 @@
                 <label class="settings-label" for="setting-allowed-paths">Pastas autorizadas (uma por linha)</label>
                 <textarea id="setting-allowed-paths" class="settings-textarea" rows="3" style="min-height:100px" spellcheck="false" placeholder="Informe o caminho completo de cada pasta"></textarea>
               </div>
+              <details class="settings-fold" id="tool-capability-catalog">
+                <summary class="settings-section-title">Catálogo completo de funções do ULTRON</summary>
+                <p class="settings-desc">Veja o que cada permissão controla e quais funções estão livres, bloqueadas ou dependem de um servidor MCP. Este diagnóstico verifica o cadastro e a política de acesso; não executa ações do computador.</p>
+                <div class="settings-input-row">
+                  <input class="settings-input" id="tool-capability-search" type="search" placeholder="Buscar função" aria-label="Buscar função do ULTRON" />
+                  <button class="settings-btn-inline" id="tool-capability-refresh" type="button">Atualizar lista</button>
+                </div>
+                <p class="settings-desc" id="tool-capability-status" role="status" aria-live="polite">Abra esta seção para carregar as funções.</p>
+                <div id="tool-capability-list" class="tool-capability-list"></div>
+              </details>
               </details>
               <details class="settings-fold">
                 <summary class="settings-section-title">Desempenho</summary>
@@ -2002,6 +2015,8 @@
     <script type="module">
       import { initMarketplace } from "./assets/marketplace.js";
       import "./provider-settings.js";
+      import "./settings-capabilities.js";
+      import "./file-action-approval.js";
       initMarketplace();
       window.addEventListener("elo:open-settings", (ev) => {
         const tab = ev && ev.detail ? ev.detail.tab : "";

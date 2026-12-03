@@ -1,4 +1,5 @@
 const providerNames = { openai: "OpenAI", anthropic: "Anthropic" };
+const testableProviders = new Set(["openai", "anthropic", "deepseek", "huggingface", "nvidia", "vercel", "openrouter", "groq"]);
 const importFile = document.getElementById("provider-keys-json");
 const importButton = document.getElementById("provider-keys-import-btn");
 const importStatus = document.getElementById("provider-keys-status");
@@ -29,14 +30,22 @@ function keyStatusLabel(status) {
 }
 
 function renderProviderBanks(config) {
+  const banks = { ...(config?.provider_api_key_banks || {}) };
   for (const provider of Object.keys(providerNames)) {
-    const container = document.getElementById(`provider-key-bank-${provider}`);
+    banks[provider] ||= config?.reasoning?.[provider]?.key_bank || { total: 0, keys: [] };
+  }
+  const genericContainer = document.getElementById("provider-key-bank-other");
+  genericContainer?.replaceChildren();
+  const providerOrder = ["openai", "anthropic", ...Object.keys(banks).filter(provider => !["openai", "anthropic"].includes(provider)).sort()];
+  for (const provider of providerOrder) {
+    const container = document.getElementById(`provider-key-bank-${provider}`) || genericContainer;
     if (!container) continue;
-    const bank = config?.reasoning?.[provider]?.key_bank || { total: 0, keys: [] };
+    const bank = banks[provider] || { total: 0, keys: [] };
     const card = document.createElement("section");
     card.className = "provider-key-bank";
     const heading = document.createElement("h4");
-    heading.textContent = `${providerNames[provider]} • ${Number(bank.total) || 0} chave(s)`;
+    const providerLabel = providerNames[provider] || provider.replace(/[_-]+/g, " ").replace(/\b\w/g, char => char.toUpperCase());
+    heading.textContent = `${providerLabel} • ${Number(bank.total) || 0} chave(s)`;
     card.append(heading);
 
     const keys = Array.isArray(bank.keys) ? bank.keys : [];
@@ -50,7 +59,7 @@ function renderProviderBanks(config) {
       const row = document.createElement("div");
       row.className = "provider-key-row";
       const label = document.createElement("span");
-      label.textContent = `${entry.label || providerNames[provider]} · ${entry.masked || "••••"}${entry.active ? " · Ativa" : ""} · ${keyStatusLabel(entry.status)}`;
+      label.textContent = `${entry.label || providerLabel} · ${entry.masked || "••••"}${entry.active ? " · Ativa" : ""} · ${keyStatusLabel(entry.status)}`;
       row.append(label);
 
       const action = (title, route, successText) => {
@@ -75,7 +84,7 @@ function renderProviderBanks(config) {
         row.append(button);
       };
       if (!entry.active) action("Ativar", "activate", "Chave ativada.");
-      action("Testar", "test", "Chave testada.");
+      if (testableProviders.has(provider)) action("Testar", "test", "Chave testada.");
       action("Remover", "remove", "Chave removida.");
       card.append(row);
     }
@@ -108,18 +117,18 @@ if (importButton && importFile && importStatus) {
     let requestBody = "";
     try {
       const parsed = JSON.parse(await file.text());
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)
-          || !parsed.providers || typeof parsed.providers !== "object" || Array.isArray(parsed.providers)) {
-        throw new Error('O JSON precisa conter um objeto "providers".');
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("O JSON precisa ser um objeto de provedores.");
       }
-      const supported = ["gemini", "openai", "anthropic"];
-      if (Object.keys(parsed.providers).some(provider => !supported.includes(provider))) {
-        throw new Error("O JSON contém um provedor não suportado.");
+      const sourceProviders = parsed.providers ?? parsed;
+      if (!sourceProviders || typeof sourceProviders !== "object" || Array.isArray(sourceProviders)) {
+        throw new Error('O JSON precisa listar os provedores na raiz ou em "providers".');
       }
       const providers = {};
-      for (const provider of supported) {
-        if (!(provider in parsed.providers)) continue;
-        const entries = parsed.providers[provider];
+      for (const [rawProvider, entries] of Object.entries(sourceProviders)) {
+        const provider = ["google_gemini", "google-gemini"].includes(rawProvider.toLowerCase()) ? "gemini" : rawProvider.toLowerCase();
+        if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(provider)) throw new Error("Nome de provedor inválido.");
+        if (Object.hasOwn(providers, provider)) throw new Error("O JSON repete um provedor por meio de nomes equivalentes.");
         if (!Array.isArray(entries)) throw new Error(`A lista de chaves ${provider} está inválida.`);
         providers[provider] = entries.map(entry => {
           if (typeof entry === "string") return entry;
@@ -131,6 +140,7 @@ if (importButton && importFile && importStatus) {
           return { key, ...(entry.label ? { label: entry.label } : {}) };
         });
       }
+      if (Object.keys(providers).length > 32) throw new Error("O JSON não pode conter mais de 32 provedores.");
 
       requestBody = JSON.stringify({ providers });
       importStatus.textContent = "Importando no cofre criptografado…";

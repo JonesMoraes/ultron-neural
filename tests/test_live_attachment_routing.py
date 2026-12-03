@@ -394,6 +394,24 @@ class LiveAttachmentRoutingTests(unittest.TestCase):
         self.assertEqual(body.get("routed"), "text")
         self.assertEqual(body.get("reply"), "Fallback texto: Oi Elo")
 
+    def test_live_active_routes_typed_text_to_live_for_spoken_reply_even_for_local_shortcuts(self):
+        live, _ = self._start_live_bridge("elo")
+        port = self._start_http_server()
+
+        with patch.object(ws_server, "_get_gemini_chat", side_effect=AssertionError("Live text must not fall back to text chat")):
+            status, body = self._post_chat(
+                port,
+                {"message": "Que horas são?", "persona": "elo", "live_active": True},
+            )
+
+        self.assertEqual(status, 200)
+        self.assertEqual(body.get("routed"), "live")
+        self.assertTrue(live.event.wait(timeout=2), "Typed text must reach the active Live session for an audio response")
+        turns, turn_complete = live.calls[0]
+        self.assertTrue(turn_complete)
+        self.assertEqual(turns[0].role, "user")
+        self.assertIn("Que horas são?", " ".join(getattr(part, "text", "") or "" for part in turns[0].parts))
+
     def test_chat_accepts_payloads_above_20mb_for_20mb_binary_uploads(self):
         port = self._start_http_server()
         self.assertGreaterEqual(ws_server._max_body_for_path("/api/chat"), 27 * 1024 * 1024)

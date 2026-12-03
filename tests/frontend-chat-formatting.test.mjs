@@ -173,6 +173,16 @@ test('sendChatMessage in main.ts avoids duplicate text reply during active Live 
   const setEnd = mainSrc.indexOf('\nconst diaryButtonEl', clearStart);
   const sendStart = mainSrc.indexOf('async function sendChatMessage(');
   const sendEnd = mainSrc.indexOf('\nlet liveWs:', sendStart);
+  const readyStart = mainSrc.indexOf('} else if (data.type === "ready")');
+  const readyEnd = mainSrc.indexOf('} else if (data.type === "turn_complete")', readyStart);
+  const liveReadyBranch = mainSrc.slice(readyStart, readyEnd);
+  assert.match(liveReadyBranch, /chatInputEl\.disabled\s*=\s*false/);
+  assert.match(liveReadyBranch, /sendButtonEl\.disabled\s*=\s*false/);
+  const reconnectStart = mainSrc.indexOf('} else if (data.type === "live_reconnecting")');
+  const reconnectEnd = mainSrc.indexOf('} else if (data.type === "ready")', reconnectStart);
+  const reconnectBranch = mainSrc.slice(reconnectStart, reconnectEnd);
+  assert.match(reconnectBranch, /chatInputEl\.disabled\s*=\s*true/);
+  assert.match(reconnectBranch, /sendButtonEl\.disabled\s*=\s*true/);
 
   const sliceSrc = mainSrc.slice(clearStart, setEnd) + '\n' + mainSrc.slice(sendStart, sendEnd);
   const fnCode = ts.transpileModule(sliceSrc, {
@@ -180,7 +190,7 @@ test('sendChatMessage in main.ts avoids duplicate text reply during active Live 
   }).outputText;
 
   const dom = new JSDOM(
-    '<input id="chat-input" disabled /><button id="voice-button"></button><button id="send-button" disabled></button><button id="attach-button"></button><input id="attach-file-input" /><div id="chat-attachment-preview"></div>'
+    '<input id="chat-input" /><button id="voice-button"></button><button id="send-button"></button><button id="attach-button"></button><input id="attach-file-input" /><div id="chat-attachment-preview"></div>'
   );
   const doc = dom.window.document;
   const chatInputEl = doc.getElementById('chat-input');
@@ -210,6 +220,7 @@ test('sendChatMessage in main.ts avoids duplicate text reply during active Live 
     activeChatProvider: 'gemini',
     personaName: (p) => (p === 'jinx' ? 'Jinx' : 'Elo'),
     liveActive: true,
+    liveServerReady: true,
     liveWs: { readyState: 1 },
     holoWorkspace: { command: () => false },
     personaCommand: () => null,
@@ -243,7 +254,13 @@ test('sendChatMessage in main.ts avoids duplicate text reply during active Live 
   assert.deepEqual(appended.map((m) => m.role), ['user']);
   assert.equal(appended[0].att.name, 'pesquisa.docx');
   assert.equal(states.at(-1), 'listening');
-  assert.equal(sendButtonEl.disabled, true, 'sendButtonEl must remain disabled while liveActive & input disabled');
+  assert.equal(chatInputEl.disabled, false, 'text input remains available after sending during an active Live session');
+  assert.equal(sendButtonEl.disabled, false, 'send button is restored after routing text into the Live session');
+
+  const activeBundle = readFileSync(new URL('../frontend/recovered/assets/index-HTZ7x6qY-painel-v3.js', import.meta.url), 'utf8');
+  assert.ok(activeBundle.includes('if(jl=!0,Kc=0,Qn.disabled=!1,Ru.disabled=!1,'), 'served Live-ready handler must enable typed chat');
+  assert.ok(activeBundle.includes('Ru.disabled=dn&&!canTextSend'), 'served chat handler must restore sending while Live is ready');
+  assert.ok(activeBundle.includes('jl=!1,Qn.disabled=!0,Ru.disabled=!0,xo.length=0'), 'served reconnect handler must pause text while the Live session reconnects');
 
   // Now simulate fallback when backend Live session already closed right before POST arrived
   fakeResponse = { ok: true, json: async () => ({ reply: 'Resumo no chat de texto', routed: 'text' }) };

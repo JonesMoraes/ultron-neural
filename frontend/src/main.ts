@@ -14,6 +14,7 @@ import "./style.css";
 import "./persona-theme.css";
 import "./settings.css";
 import { initSettings } from "./settings.ts";
+import { initFileActionApproval } from "./file-action-approval.ts";
 import { installParticleProjections } from './particle-projections.ts';
 import { installHolographicWorkspace } from './holographic-workspace.ts';
 import {
@@ -8714,7 +8715,9 @@ async function sendChatMessage(text: string): Promise<void> {
     appendMessage("assistant", clearMsg);
   } finally {
     voiceButtonEl.disabled = false;
-    sendButtonEl.disabled = liveActive;
+    const liveCanAcceptText = liveActive && liveServerReady && liveWs?.readyState === WebSocket.OPEN;
+    chatInputEl.disabled = liveActive && !liveCanAcceptText;
+    sendButtonEl.disabled = liveActive && !liveCanAcceptText;
   }
 }
 
@@ -9641,6 +9644,8 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         applyState("executing");
       } else if (data.type === "live_reconnecting") {
         liveServerReady = false;
+        chatInputEl.disabled = true;
+        sendButtonEl.disabled = true;
         connectPreRollPcm.length = 0;
         const nextModel = String((data as { model?: string }).model || "");
         const fallbackFrom = String((data as { fallback_from?: string }).fallback_from || "");
@@ -9657,6 +9662,8 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         voiceButtonEl.classList.remove("is-listening");
       } else if (data.type === "ready") {
         liveServerReady = true;
+        chatInputEl.disabled = false;
+        sendButtonEl.disabled = false;
         liveAutoReconnectAttempts = 0;
         voiceButtonEl.classList.remove("is-connecting");
         voiceButtonEl.classList.add("is-listening");
@@ -11004,3 +11011,4 @@ window.addEventListener("elo:ui-panel-state", (ev: Event) => {
 });
 
 initSettings();
+initFileActionApproval();

@@ -68,7 +68,10 @@ class ActionEffectsBusTests(unittest.TestCase):
                 str(self.desktop / 'notas.txt'),
                 str(self.desktop / 'ata_final.txt'),
             )
-            self.assertIn('Sucesso', res_rename)
+            self.assertIn('confirmação', res_rename.lower())
+            import elo_file_guard
+            pending = elo_file_guard.get_pending_plan()
+            self.assertTrue(elo_file_guard.approve_file_action_plan(pending['id'])['ok'])
 
             res_copy = self.tools.copy_file_or_folder(
                 str(self.desktop / 'ata_final.txt'),
@@ -80,13 +83,17 @@ class ActionEffectsBusTests(unittest.TestCase):
                 str(self.desktop / 'ata_final.txt'),
                 str(self.desktop / 'Projetos_Teste'),
             )
-            self.assertIn('Sucesso', res_move)
+            self.assertIn('confirmação', res_move.lower())
+            pending = elo_file_guard.get_pending_plan()
+            self.assertTrue(elo_file_guard.approve_file_action_plan(pending['id'])['ok'])
 
             res_doc = self.tools.create_document('Resumo Executivo', '# Título\nLinha 1', format='html', open_after=False)
             self.assertIn('DOCUMENTO CRIADO', res_doc)
 
             res_del = self.tools.delete_file_or_folder(str(self.desktop / 'ata_copia.txt'))
-            self.assertIn('Sucesso', res_del)
+            self.assertIn('confirmação', res_del.lower())
+            pending = elo_file_guard.get_pending_plan()
+            self.assertTrue(elo_file_guard.approve_file_action_plan(pending['id'])['ok'])
 
             # Falha: mover origem inexistente
             res_fail = self.tools.move_or_rename(
@@ -99,12 +106,12 @@ class ActionEffectsBusTests(unittest.TestCase):
         summary = [(e.get('event'), e.get('action'), e.get('name')) for e in fx_events]
         self.assertIn(('action.succeeded', 'create_folder', 'Projetos_Teste'), summary)
         self.assertIn(('action.succeeded', 'create_file', 'notas.txt'), summary)
-        self.assertIn(('action.succeeded', 'rename', 'ata_final.txt'), summary)
+        self.assertIn(('action.started', 'rename', 'ata_final.txt'), summary)
         self.assertIn(('action.succeeded', 'copy', 'ata_final.txt'), summary)
-        self.assertIn(('action.succeeded', 'move', 'ata_final.txt'), summary)
+        self.assertIn(('action.started', 'move', 'ata_final.txt'), summary)
         self.assertIn(('action.started', 'create_document', 'resumo_executivo.html'), summary)
         self.assertIn(('action.succeeded', 'create_document', 'resumo_executivo.html'), summary)
-        self.assertIn(('action.succeeded', 'delete', 'ata_copia.txt'), summary)
+        self.assertIn(('action.started', 'delete', 'ata_copia.txt'), summary)
         self.assertIn(('action.failed', 'move', 'nao_existe.txt'), summary)
 
         rename_ev = next(e for e in fx_events if e.get('action') == 'rename')

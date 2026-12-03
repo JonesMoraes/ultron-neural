@@ -7,6 +7,7 @@ const { JSDOM } = require('jsdom');
 const ts = require('typescript');
 const html = readFileSync(new URL('../frontend/index.html', import.meta.url), 'utf8');
 const source = readFileSync(new URL('../frontend/src/settings.ts', import.meta.url), 'utf8');
+const capabilitySource = readFileSync(new URL('../frontend/recovered/settings-capabilities.js', import.meta.url), 'utf8');
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const cfg = {
   has_api_key: false, api_key_masked: '', user_name: 'Comprador', agent_name: 'Orion',
@@ -137,6 +138,80 @@ test('invalid provider JSON never sends or echoes the credential text', async t 
   assert.doesNotMatch(doc.getElementById('provider-keys-status').textContent, new RegExp(secret));
   assert.equal(doc.getElementById('provider-keys-json').value, '');
   assert.equal(posts, 0);
+});
+
+test('provider JSON import accepts root provider lists and Google Gemini alias', async t => {
+  const { doc, window } = await setup(t);
+  const imported = { ...cfg, provider_api_key_banks: { kimi: { total: 1, keys: [
+    { id: 'kimi-1', label: 'Kimi', masked: 'sk-k••••2222', active: true, status: 'untested' },
+  ] } } };
+  let request;
+  window.fetch = async (url, options) => {
+    if (String(url) === '/api/config/provider-keys/import') {
+      request = JSON.parse(options.body);
+      return { ok: true, status: 200, json: async () => ({ ok: true, added: 2, duplicates: 0, config: imported }) };
+    }
+    if (options?.method === 'POST') return { ok: true, json: async () => ({ ok: true, config: imported }) };
+    return { ok: true, status: 200, json: async () => structuredClone(cfg) };
+  };
+  const file = { name: 'APIs JONES.json', size: 128, text: async () => JSON.stringify({
+    google_gemini: ['AIzaSyFakeRootGeminiKey1111'],
+    kimi: ['sk-kimi-FakeRootProviderKey2222'],
+  }) };
+  Object.defineProperty(doc.getElementById('provider-keys-json'), 'files', { configurable: true, value: [file] });
+  doc.getElementById('provider-keys-import-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.deepEqual(Object.keys(request.providers).sort(), ['gemini', 'kimi']);
+  assert.equal(request.providers.gemini[0], 'AIzaSyFakeRootGeminiKey1111');
+  assert.match(doc.getElementById('provider-keys-status').textContent, /2 adicionada\(s\)/);
+  assert.match(doc.getElementById('provider-key-banks').textContent, /Kimi/);
+  assert.doesNotMatch(doc.getElementById('provider-keys-status').textContent, /FakeRoot/);
+});
+
+test('tool capability catalog loads, filters, and renders tool descriptions as text', async t => {
+  const dom = new JSDOM(`<!doctype html><details id="tool-capability-catalog"><input id="tool-capability-search"><button id="tool-capability-refresh"></button><p id="tool-capability-status"></p><div id="tool-capability-list"></div></details>`, { runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  dom.window.AbortSignal.timeout ||= () => undefined;
+  let loads = 0;
+  dom.window.fetch = async () => {
+    loads += 1;
+    return { ok: true, json: async () => ({ ok: true, total: 2, tools: [
+      { name: 'read_file', group: 'files', group_label: 'Arquivos', state: 'denied', description: '<img src=x onerror=alert(1)>' },
+      { name: 'get_current_time', group: 'local', group_label: 'Funções locais', state: 'available', description: 'Consulta o relógio.' },
+    ] }) };
+  };
+  dom.window.eval(capabilitySource);
+  const details = dom.window.document.getElementById('tool-capability-catalog');
+  details.open = true;
+  details.dispatchEvent(new dom.window.Event('toggle'));
+  await new Promise(resolve => setTimeout(resolve, 25));
+  const list = dom.window.document.getElementById('tool-capability-list');
+  assert.match(list.textContent, /read_file/);
+  assert.equal(list.querySelectorAll('img').length, 0);
+  assert.match(list.textContent, /Bloqueada pela permissão/);
+  const search = dom.window.document.getElementById('tool-capability-search');
+  search.value = 'relógio';
+  search.dispatchEvent(new dom.window.Event('input'));
+  assert.match(list.textContent, /get_current_time/);
+  assert.doesNotMatch(list.textContent, /read_file/);
+  dom.window.document.getElementById('tool-capability-refresh').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(loads, 2);
+});
+
+test('TypeScript settings catalog reflects the permission diagnostics endpoint', async t => {
+  const { doc, window } = await setup(t);
+  window.AbortSignal.timeout ||= () => undefined;
+  window.fetch = async url => String(url) === '/api/tool-policy/catalog'
+    ? { ok: true, status: 200, json: async () => ({ ok: true, total: 1, tools: [
+      { name: 'read_file', group: 'files', group_label: 'Arquivos', state: 'denied', description: 'Lê um arquivo.' },
+    ] }) }
+    : { ok: true, status: 200, json: async () => structuredClone(cfg) };
+  assert.equal(doc.getElementById('tool-capability-search').value, '');
+  doc.getElementById('tool-capability-refresh').click();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.match(doc.getElementById('tool-capability-list').textContent, /read_file/, doc.getElementById('tool-capability-status').textContent);
+  assert.match(doc.getElementById('tool-capability-status').textContent, /1 de 1 funções/);
 });
 
 test('settings save sends both personas and explicit permissions without exposing stored key', async t => {

@@ -433,16 +433,28 @@ def _migrate_legacy_provider_keys_locked(secret: dict) -> bool:
 
 
 def import_provider_api_keys(payload: dict) -> dict:
-    """Validate and atomically import Gemini, OpenAI and Anthropic keys into the vault."""
-    if not isinstance(payload, dict) or not isinstance(payload.get('providers'), dict):
-        raise ValueError('O JSON precisa conter um objeto "providers".')
-    raw_providers = payload['providers']
-    unknown = set(raw_providers) - {'gemini', *_EXTERNAL_KEY_PROVIDERS}
-    if unknown:
-        raise ValueError('O JSON contém um provedor não suportado.')
+    """Validate and atomically import provider keys into the encrypted vault."""
+    if not isinstance(payload, dict):
+        raise ValueError('O JSON precisa ser um objeto de provedores.')
+    raw_providers = payload.get('providers', payload)
+    if not isinstance(raw_providers, dict) or not raw_providers:
+        raise ValueError('O JSON precisa listar os provedores na raiz ou em "providers".')
+    aliases = {'google_gemini': 'gemini', 'google-gemini': 'gemini'}
+    normalized_providers: dict[str, list] = {}
+    for raw_name, entries in raw_providers.items():
+        if not isinstance(raw_name, str):
+            raise ValueError('Nome de provedor inválido.')
+        provider = aliases.get(raw_name.strip().lower(), raw_name.strip().lower())
+        if re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', provider) is None:
+            raise ValueError('Nome de provedor inválido.')
+        if provider in normalized_providers:
+            raise ValueError('O JSON repete um provedor por meio de nomes equivalentes.')
+        normalized_providers[provider] = entries
+    if len(normalized_providers) > 32:
+        raise ValueError('O JSON não pode conter mais de 32 provedores.')
 
     prepared: dict[str, list[dict[str, str]]] = {}
-    for provider, raw_entries in raw_providers.items():
+    for provider, raw_entries in normalized_providers.items():
         if not isinstance(raw_entries, list):
             raise ValueError('Cada provedor deve conter uma lista de chaves.')
         parsed: list[dict[str, str]] = []
@@ -538,7 +550,7 @@ def import_provider_api_keys(payload: dict) -> dict:
 
 
 def activate_provider_api_key(provider: str, key_id: str) -> dict:
-    if provider not in _EXTERNAL_KEY_PROVIDERS:
+    if not isinstance(provider, str) or provider == 'gemini' or re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', provider) is None:
         raise ValueError('Provedor inválido.')
     with LOCK:
         secret = read_secrets()
@@ -551,7 +563,7 @@ def activate_provider_api_key(provider: str, key_id: str) -> dict:
 
 
 def remove_provider_api_key(provider: str, key_id: str) -> dict:
-    if provider not in _EXTERNAL_KEY_PROVIDERS:
+    if not isinstance(provider, str) or provider == 'gemini' or re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', provider) is None:
         raise ValueError('Provedor inválido.')
     with LOCK:
         secret = read_secrets()
@@ -571,7 +583,7 @@ def remove_provider_api_key(provider: str, key_id: str) -> dict:
 
 
 def get_provider_api_key(provider: str, key_id: str | None = None) -> str:
-    if provider not in _EXTERNAL_KEY_PROVIDERS:
+    if not isinstance(provider, str) or provider == 'gemini' or re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', provider) is None:
         return ''
     with LOCK:
         try:
@@ -585,7 +597,7 @@ def get_provider_api_key(provider: str, key_id: str | None = None) -> str:
 
 
 def set_provider_api_key_status(provider: str, key_id: str, status: str) -> dict:
-    if provider not in _EXTERNAL_KEY_PROVIDERS or status not in _KEY_STATUSES:
+    if not isinstance(provider, str) or provider == 'gemini' or re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', provider) is None or status not in _KEY_STATUSES:
         raise ValueError('Provedor ou estado da chave inválido.')
     with LOCK:
         secret = read_secrets()
@@ -656,6 +668,12 @@ def get_config(mask_secrets=True):
         if _migrate_legacy_provider_keys_locked(secret):
             write_secrets(secret)
         bank = _public_api_key_bank(secret)
+        provider_key_banks = {}
+        for provider in sorted(secret.get('provider_api_keys', {})):
+            if not isinstance(provider, str) or re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', provider) is None:
+                continue
+            entries, active_id = _sync_external_provider_key_bank_locked(secret, provider)
+            provider_key_banks[provider] = _public_provider_key_bank(entries, active_id)
         has_key = bool(secret.get('google_key'))
         reasoning = public_settings(secret.get('reasoning', {}))
         for provider in _EXTERNAL_KEY_PROVIDERS:
@@ -673,6 +691,7 @@ def get_config(mask_secrets=True):
         return {**meta, 'app_settings': copy.deepcopy(meta), 'has_api_key':has_key,
                 'api_key_masked':MASK if has_key else '',
                 'api_key_bank': bank,
+                'provider_api_key_banks': provider_key_banks,
                 'reasoning': reasoning,
                 'available_voices':OFFICIAL_VOICES,
                 'location':_location_update(DEFAULTS['location'], cfg.get('location', {})),

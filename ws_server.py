@@ -2360,6 +2360,14 @@ def _handle_api_status(handler: http.server.BaseHTTPRequestHandler) -> None:
     handler.wfile.write(body)
 
 
+def _handle_api_tool_policy_catalog(handler: http.server.BaseHTTPRequestHandler) -> None:
+    try:
+        import tool_policy
+        _json_response(handler, 200, {'ok': True, **tool_policy.get_capability_catalog()})
+    except Exception as exc:
+        _api_failure(handler, 'api/tool-policy/catalog', exc)
+
+
 def _handle_api_ui_state(handler: http.server.BaseHTTPRequestHandler, is_post: bool = False) -> None:
     import elo_tools
 
@@ -2730,13 +2738,14 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
         except RuntimeError:
             reasoning = {}
         provider = reasoning.get('chat_provider', 'gemini')
-        local_reply = _local_chat_reply(text) if not attachment and provider == 'gemini' else None
+        live_requested = bool(payload.get('live_active'))
+        live_session_active = live_requested and has_active_live_session(persona)
+        local_reply = _local_chat_reply(text) if not attachment and provider == 'gemini' and not live_session_active else None
         if local_reply is not None:
             _json_response(handler, 200, {"reply": local_reply, "routed": "text"})
             return
 
         _observe_memory_fact(text, persona)
-        live_requested = bool(payload.get('live_active'))
         music_state = payload.get("music_state")
         if isinstance(music_state, dict):
             try:
@@ -2750,7 +2759,7 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
             except Exception:
                 pass
 
-        if live_requested and has_active_live_session(persona):
+        if live_session_active:
             from google.genai import types
             import elo_memory
             from chatbot_gemini_text import prepare_live_attachment_parts
@@ -4403,6 +4412,34 @@ def _handle_api_config(handler: http.server.BaseHTTPRequestHandler) -> None:
         _api_failure(handler, 'api/config/read', exc)
 
 
+def _handle_api_file_actions(handler: http.server.BaseHTTPRequestHandler, action: str = 'status') -> None:
+    try:
+        import elo_file_guard
+        if action == 'status':
+            _json_response(handler, 200, {
+                'ok': True,
+                'pending': elo_file_guard.get_pending_plan(),
+                'history': elo_file_guard.get_recent_history(limit=8),
+            })
+            return
+        body = _read_json_body(handler) or {}
+        if not isinstance(body, dict):
+            raise ValueError('Pedido de operação de arquivo inválido.')
+        if action == 'approve':
+            result = elo_file_guard.approve_file_action_plan(str(body.get('plan_id') or ''), approved_by='ui_button')
+        elif action == 'cancel':
+            result = elo_file_guard.cancel_file_action_plan(str(body.get('plan_id') or ''))
+        elif action == 'undo':
+            result = elo_file_guard.undo_file_operation(str(body.get('operation_id') or ''))
+        else:
+            raise ValueError('Ação de arquivo inválida.')
+        _json_response(handler, 200 if result.get('ok') else 400, result)
+    except ValueError as exc:
+        _json_response(handler, 400, {'ok': False, 'error': str(exc)})
+    except Exception as exc:
+        _api_failure(handler, f'api/file-actions/{action}', exc)
+
+
 def _handle_api_reasoning_test_key(handler: http.server.BaseHTTPRequestHandler) -> None:
     from elo_reasoning import PROVIDERS, test_provider_key
     from secret_store import read_secrets
@@ -4452,7 +4489,7 @@ def _handle_api_provider_key_action(handler: http.server.BaseHTTPRequestHandler,
         body = _read_json_body(handler) or {}
         provider = body.get('provider')
         key_id = body.get('id') or body.get('key_id')
-        if not isinstance(provider, str) or provider not in ('openai', 'anthropic'):
+        if not isinstance(provider, str):
             raise ValueError('Provedor inválido.')
         if not isinstance(key_id, str) or not key_id.strip():
             raise ValueError('Informe uma chave do banco.')
@@ -4463,6 +4500,8 @@ def _handle_api_provider_key_action(handler: http.server.BaseHTTPRequestHandler,
             config = elo_config.remove_provider_api_key(provider, key_id.strip())
             result = {'ok': True, 'config': config}
         else:
+            if provider not in __import__('elo_reasoning').PROVIDERS:
+                raise ValueError('O teste de conexão ainda não está disponível para este provedor.')
             key = elo_config.get_provider_api_key(provider, key_id.strip())
             status, tested = __import__('elo_reasoning').test_provider_key(provider, key)
             key_status = 'available' if status == 200 else ('invalid' if status in (401, 403) else ('rate_limit' if status == 429 else 'untested'))
@@ -5205,6 +5244,12 @@ def _serve_http() -> None:
             if self.path.split("?", 1)[0] == "/api/status":
                 _handle_api_status(self)
                 return
+            if self.path.split("?", 1)[0] == "/api/tool-policy/catalog":
+                _handle_api_tool_policy_catalog(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/file-actions/status":
+                _handle_api_file_actions(self, 'status')
+                return
             if self.path.split("?", 1)[0] == "/api/ui/state":
                 _handle_api_ui_state(self, is_post=False)
                 return
@@ -5268,6 +5313,10 @@ def _serve_http() -> None:
             super().do_HEAD()
 
         def do_POST(self):
+            for action in ('approve', 'cancel', 'undo'):
+                if self.path.split("?", 1)[0] == f"/api/file-actions/{action}":
+                    _handle_api_file_actions(self, action)
+                    return
             if self.path.split("?", 1)[0] == "/api/update/apply":
                 _handle_api_update_apply(self)
                 return

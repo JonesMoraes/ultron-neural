@@ -56,6 +56,7 @@ export interface EloConfig {
     mode: 'auto' | 'lite' | 'balanced' | 'high';
   };
   reasoning?: Record<string, any> & { chat_provider?: 'gemini' | 'openai' | 'anthropic' };
+  provider_api_key_banks?: Record<string, ApiKeyBankSummary>;
 }
 
 export interface McpServerItem {
@@ -219,6 +220,89 @@ export function initSettings() {
   const permissionNames = ['files', 'internet', 'browser', 'computer', 'terminal', 'media'];
   const permissionInputs = permissionNames.map(name => ({ name,
     input: document.getElementById(`permission-${name}`) as HTMLInputElement | null }));
+  const capabilityCatalog = document.getElementById('tool-capability-catalog') as HTMLDetailsElement | null;
+  const capabilitySearch = document.getElementById('tool-capability-search') as HTMLInputElement | null;
+  const capabilityRefresh = document.getElementById('tool-capability-refresh') as HTMLButtonElement | null;
+  const capabilityStatus = document.getElementById('tool-capability-status') as HTMLParagraphElement | null;
+  const capabilityList = document.getElementById('tool-capability-list') as HTMLDivElement | null;
+  let capabilityData: any = null;
+  let capabilityLoading = false;
+  const capabilityStateLabels: Record<string, string> = {
+    allowed: 'Permitida', denied: 'Bloqueada pela permissão',
+    available: 'Disponível nesta sessão', external: 'Controlada pelo servidor MCP',
+    blocked: 'Bloqueada: sem categoria de permissão',
+  };
+  const renderCapabilityCatalog = () => {
+    if (!capabilityList || !capabilityData) return;
+    const query = capabilitySearch?.value.trim().toLocaleLowerCase('pt-BR') || '';
+    const groups: Record<string, any[]> = Object.create(null);
+    for (const tool of capabilityData.tools || []) {
+      const searchText = `${tool.name} ${tool.description || ''} ${tool.group_label}`.toLocaleLowerCase('pt-BR');
+      if (query && !searchText.includes(query)) continue;
+      const label = typeof tool.group_label === 'string' ? tool.group_label : 'Outras funções';
+      (groups[label] ||= []).push(tool);
+    }
+    const fragment = document.createDocumentFragment();
+    for (const [label, tools] of Object.entries(groups)) {
+      const section = document.createElement('section');
+      section.className = 'tool-capability-group';
+      const heading = document.createElement('h4');
+      heading.textContent = `${label} · ${tools.length}`;
+      section.appendChild(heading);
+      const list = document.createElement('ul');
+      for (const tool of tools) {
+        const item = document.createElement('li');
+        const name = document.createElement('strong');
+        name.textContent = tool.name;
+        const state = document.createElement('span');
+        state.className = `tool-capability-state is-${tool.state}`;
+        state.textContent = capabilityStateLabels[tool.state] || 'Estado desconhecido';
+        item.append(name, state);
+        if (tool.description) {
+          const description = document.createElement('p');
+          description.textContent = tool.description;
+          item.appendChild(description);
+        }
+        list.appendChild(item);
+      }
+      section.appendChild(list);
+      fragment.appendChild(section);
+    }
+    capabilityList.replaceChildren(fragment);
+    if (!Object.keys(groups).length) {
+      const empty = document.createElement('p');
+      empty.className = 'settings-desc';
+      empty.textContent = 'Nenhuma função encontrada para essa busca.';
+      capabilityList.appendChild(empty);
+    }
+    const visible = Object.values(groups).reduce((sum, tools) => sum + tools.length, 0);
+    if (capabilityStatus) capabilityStatus.textContent = `${visible} de ${capabilityData.total} funções exibidas${query ? ` para “${query}”` : ''}. As permissões são verificadas antes da chamada; MCPs também dependem do servidor estar habilitado.`;
+  };
+  const loadCapabilityCatalog = async () => {
+    if (capabilityLoading) return;
+    capabilityLoading = true;
+    if (capabilityRefresh) capabilityRefresh.disabled = true;
+    if (capabilityStatus) capabilityStatus.textContent = 'Verificando funções e permissões…';
+    try {
+      const response = await fetch('/api/tool-policy/catalog', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+      const result = await parseJsonSafe(response);
+      if (!response.ok || result.data?.ok === false || !Array.isArray(result.data?.tools)) {
+        throw new Error(result.data?.error || `Falha HTTP ${response.status}.`);
+      }
+      capabilityData = result.data;
+      renderCapabilityCatalog();
+    } catch (error: any) {
+      if (capabilityStatus) capabilityStatus.textContent = error?.message || 'Não foi possível carregar o catálogo de funções.';
+    } finally {
+      capabilityLoading = false;
+      if (capabilityRefresh) capabilityRefresh.disabled = false;
+    }
+  };
+  capabilityCatalog?.addEventListener('toggle', () => {
+    if (capabilityCatalog.open && !capabilityData) void loadCapabilityCatalog();
+  });
+  capabilitySearch?.addEventListener('input', renderCapabilityCatalog);
+  capabilityRefresh?.addEventListener('click', () => void loadCapabilityCatalog());
   const cityInput = document.getElementById("setting-city") as HTMLInputElement | null;
   const stateInput = document.getElementById("setting-state") as HTMLInputElement | null;
   const countryInput = document.getElementById("setting-country") as HTMLInputElement | null;
@@ -2677,13 +2761,18 @@ export function initSettings() {
   function renderProviderKeyBanks(cfg: EloConfig) {
     if (!providerKeyBanks) return;
     providerKeyBanks.replaceChildren();
+    const banks = { ...(cfg.provider_api_key_banks || {}) };
     for (const provider of ['openai', 'anthropic']) {
-      const settings = cfg.reasoning?.[provider] || {};
-      const bank = settings.key_bank || { total: 0, keys: [] };
+      banks[provider] ||= cfg.reasoning?.[provider]?.key_bank || { total: 0, keys: [] };
+    }
+    const testableProviders = new Set(['openai', 'anthropic', 'deepseek', 'huggingface', 'nvidia', 'vercel', 'openrouter', 'groq']);
+    const providerOrder = ['openai', 'anthropic', ...Object.keys(banks).filter(provider => !['openai', 'anthropic'].includes(provider)).sort()];
+    for (const provider of providerOrder) {
+      const bank = banks[provider] || { total: 0, keys: [] };
       const section = document.createElement('section');
       section.className = 'provider-key-bank';
       const heading = document.createElement('h4');
-      heading.textContent = provider === 'openai' ? 'OpenAI' : 'Anthropic';
+      heading.textContent = provider.replace(/[_-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
       const summary = document.createElement('span');
       summary.className = 'api-key-bank-summary';
       summary.textContent = `${Number(bank.total) || 0} chave(s) cadastrada(s)`;
@@ -2723,7 +2812,7 @@ export function initSettings() {
           row.appendChild(button);
         };
         if (!entry.active) action('Ativar', 'activate', 'Chave ativada.');
-        action('Testar', 'test', 'Chave validada.');
+        if (testableProviders.has(provider)) action('Testar', 'test', 'Chave validada.');
         action('Remover', 'remove', 'Chave removida.');
         section.appendChild(row);
       }
@@ -2746,13 +2835,19 @@ export function initSettings() {
     let requestBody = '';
     try {
       const parsed = JSON.parse(await file.text());
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !parsed.providers || typeof parsed.providers !== 'object' || Array.isArray(parsed.providers)) {
-        throw new Error('O JSON precisa conter um objeto providers.');
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('O JSON precisa ser um objeto de provedores.');
+      }
+      const sourceProviders = parsed.providers ?? parsed;
+      if (!sourceProviders || typeof sourceProviders !== 'object' || Array.isArray(sourceProviders)) {
+        throw new Error('O JSON precisa listar os provedores na raiz ou em "providers".');
       }
       const normalized: Record<string, Array<string | { key: string; label?: string }>> = {};
-      for (const provider of ['gemini', 'openai', 'anthropic']) {
-        if (!(provider in parsed.providers)) continue;
-        const entries = parsed.providers[provider];
+      for (const [rawProvider, entries] of Object.entries(sourceProviders)) {
+        const provider = rawProvider.toLowerCase() === 'google_gemini' || rawProvider.toLowerCase() === 'google-gemini'
+          ? 'gemini' : rawProvider.toLowerCase();
+        if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(provider)) throw new Error('Nome de provedor inválido.');
+        if (Object.prototype.hasOwnProperty.call(normalized, provider)) throw new Error('O JSON repete um provedor por meio de nomes equivalentes.');
         if (!Array.isArray(entries)) throw new Error(`A lista de chaves ${provider} está inválida.`);
         normalized[provider] = entries.map((entry: any) => {
           if (typeof entry === 'string') return entry;
@@ -2762,7 +2857,7 @@ export function initSettings() {
           return { key, ...(entry.label ? { label: entry.label } : {}) };
         });
       }
-      if (Object.keys(parsed.providers).some((provider: string) => !['gemini', 'openai', 'anthropic'].includes(provider))) throw new Error('O JSON contém um provedor não suportado.');
+      if (Object.keys(normalized).length > 32) throw new Error('O JSON não pode conter mais de 32 provedores.');
       requestBody = JSON.stringify({ providers: normalized });
       if (providerKeysStatus) providerKeysStatus.textContent = 'Importando no cofre criptografado...';
       const response = await fetch('/api/config/provider-keys/import', {

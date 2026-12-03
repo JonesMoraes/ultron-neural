@@ -623,6 +623,7 @@
                   </label>
                 </div>
                 <label class="settings-label" for="provider-keys-json">Importar chaves de vários provedores (arquivo JSON, até 1 MiB)</label>
+                <p class="settings-desc">Aceita provedores na raiz ou dentro de <code>providers</code>. As chaves ficam no cofre local criptografado e são exibidas mascaradas.</p>
                 <div class="settings-input-row">
                   <input id="provider-keys-json" class="settings-input" type="file" accept=".json,application/json" />
                   <button id="provider-keys-import-btn" class="settings-btn-inline settings-btn-primary-soft" type="button">Importar chaves</button>
@@ -680,6 +681,16 @@
                 <label class="settings-label" for="setting-allowed-paths">Pastas autorizadas (uma por linha)</label>
                 <textarea id="setting-allowed-paths" class="settings-textarea" rows="3" style="min-height:100px" spellcheck="false" placeholder="Informe o caminho completo de cada pasta"></textarea>
               </div>
+              <details class="settings-fold" id="tool-capability-catalog">
+                <summary class="settings-section-title">Catálogo completo de funções do ULTRON</summary>
+                <p class="settings-desc">Veja o que cada permissão controla e quais funções estão livres, bloqueadas ou dependem de um servidor MCP. O diagnóstico verifica o cadastro e a política de acesso; não executa ações do computador.</p>
+                <div class="settings-input-row">
+                  <input class="settings-input" id="tool-capability-search" type="search" placeholder="Buscar função" aria-label="Buscar função do ULTRON" />
+                  <button class="settings-btn-inline" id="tool-capability-refresh" type="button">Atualizar lista</button>
+                </div>
+                <p class="settings-desc" id="tool-capability-status" role="status" aria-live="polite">Abra esta seção para carregar as funções.</p>
+                <div id="tool-capability-list" class="tool-capability-list"></div>
+              </details>
               <h3 class="settings-section-title">Efeitos Visuais de Ações (Arquivos e Pastas)</h3>
               <p class="settings-desc">Micro-animações suaves em arco ao redor do Orbe quando arquivos, documentos ou pastas forem criados ou organizados.</p>
               <div class="settings-form-group">

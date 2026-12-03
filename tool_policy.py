@@ -1,4 +1,5 @@
 """Opt-in de capacidades. Não é sandbox para terminal ou MCP de terceiros."""
+import inspect
 from pathlib import Path
 
 SAFE_LOCAL = {
@@ -13,6 +14,7 @@ SAFE_LOCAL = {
     'reset_orb_to_normal', 'get_projection_catalog',
     'control_holographic_workspace', 'project_visualization',
     'get_latest_uploaded_document',
+    'get_file_action_status', 'cancel_file_action_plan',
     'open_settings_panel', 'close_settings_panel', 'update_panel_settings', 'get_ui_panel_state', 'consult_elo_manual', 'run_elo_doctor',
     'schedule_agenda_reminder', 'manage_agenda_reminder', 'manage_agenda_tasks', 'manage_user_list',
     'list_agenda_overview', 'open_agenda_panel', 'control_microphone_mute', 'toggle_mic_anti_return', 'toggle_chat_panel',
@@ -22,7 +24,7 @@ SAFE_LOCAL = {
 GROUPS = {
     'files': {'preview_and_open_local_file', 'create_file', 'create_document', 'create_presentation', 'trim_video_clip',
               'create_folder', 'move_or_rename', 'copy_file_or_folder',
-              'delete_file_or_folder', 'delete_file', 'list_desktop',
+              'delete_file_or_folder', 'delete_file', 'undo_file_operation', 'list_desktop',
               'get_desktop_path', 'read_file', 'write_file', 'replace_in_file',
               'list_directory', 'rollback_checkpoint', 'list_checkpoints', 'criar_planilha_excel', 'editar_planilha_excel', 'juntar_pdfs', 'separar_paginas_pdf', 'extrair_tabelas_pdf_para_excel', 'iniciar_plano_tarefa',
               'atualizar_plano_tarefa', 'retomar_plano_tarefa', 'converter_office_para_pdf',
@@ -58,6 +60,60 @@ AUTONOMOUS_READ_ONLY = {
     'get_pc_hardware_telemetry', 'list_checkpoints', 'list_cron_jobs',
     'get_telegram_gateway_status', 'get_ui_panel_state', 'list_agenda_overview',
 }
+
+GROUP_LABELS = {
+    'files': 'Arquivos',
+    'internet': 'Internet e pesquisa',
+    'browser': 'Navegador',
+    'computer': 'Controle do computador',
+    'terminal': 'Terminal e código',
+    'media': 'Mídia local',
+    'local': 'Funções locais',
+    'mcp': 'Servidores MCP externos',
+    'blocked': 'Sem permissão mapeada',
+}
+
+
+def get_capability_catalog(permissions=None):
+    """Return registered ULTRON tools with their permission group and current state."""
+    if permissions is None:
+        import elo_config
+        permissions = elo_config._read_config_json().get('permissions', {})
+    from elo_tools import get_all_tools
+
+    catalog = []
+    for tool in get_all_tools():
+        name = getattr(tool, '__name__', str(tool))
+        if name in ('mcp_list_tools', 'mcp_call_tool'):
+            group = 'mcp'
+            state = 'external'
+        elif name in SAFE_LOCAL:
+            group = 'local'
+            state = 'available'
+        else:
+            group = ('browser' if name.startswith('browser_') else
+                     'computer' if name.startswith('computer_') else
+                     next((key for key, names in GROUPS.items() if name in names), None))
+            state = 'allowed' if group and permissions.get(group) is True else ('denied' if group else 'blocked')
+        doc = inspect.getdoc(tool) or ''
+        description = next((line.strip() for line in doc.splitlines() if line.strip()), '')[:240]
+        catalog.append({
+            'name': name,
+            'group': group or 'blocked',
+            'group_label': GROUP_LABELS[group or 'blocked'],
+            'state': state,
+            'description': description,
+        })
+    catalog.sort(key=lambda item: (item['group_label'], item['name']))
+    counts = {}
+    for item in catalog:
+        counts[item['group']] = counts.get(item['group'], 0) + 1
+    return {
+        'total': len(catalog),
+        'counts': counts,
+        'permissions': {name: permissions.get(name) is True for name in GROUPS},
+        'tools': catalog,
+    }
 
 
 def evaluate_tool(name, autonomous=False):

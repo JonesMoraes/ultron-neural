@@ -84,11 +84,27 @@ class ProviderKeyBankTests(unittest.TestCase):
         self.assertEqual(bank['total'], 2)
         self.assertEqual(bank['active_id'], active_id)
 
-    def test_import_rejects_unknown_provider_without_writing_any_key(self):
+    def test_import_accepts_root_schema_and_stores_additional_providers_masked(self):
+        gemini = 'AIzaSyRootGeminiImportKey1111'
+        kimi = 'sk-kimi-RootProviderKey2222'
+        result = self.config.import_provider_api_keys({
+            'google_gemini': [gemini],
+            'kimi': [kimi],
+        })
+
+        self.assertEqual(result['added'], 2)
+        public = json.dumps(result['config'])
+        self.assertNotIn(gemini, public)
+        self.assertNotIn(kimi, public)
+        self.assertEqual(result['config']['api_key_bank']['total'], 1)
+        self.assertEqual(result['config']['provider_api_key_banks']['kimi']['total'], 1)
+        self.assertEqual(self.config.get_provider_api_key('kimi'), kimi)
+
+    def test_import_rejects_invalid_provider_name_without_writing_any_key(self):
         with patch.object(self.config, 'write_secrets', wraps=self.config.write_secrets) as write:
-            with self.assertRaisesRegex(ValueError, 'provedor'):
+            with self.assertRaisesRegex(ValueError, 'Nome de provedor'):
                 self.config.import_provider_api_keys({
-                    'providers': {'unknown': [{'key': 'sk-unknown-key-123456789'}]},
+                    'bad provider name': [{'key': 'sk-unknown-key-123456789'}],
                 })
 
         write.assert_not_called()

@@ -965,6 +965,9 @@ def _infer_panel_guidance_from_failure(tool_name: str, message: str) -> Optional
 
 
 _TOOL_EFFECT_ACTION_MAP: dict[str, tuple[str, bool]] = {
+    "get_file_action_status": ("read_file", False),
+    "cancel_file_action_plan": ("delete", False),
+    "undo_file_operation": ("move", False),
     "converter_office_para_pdf": ("create_document", False),
     "criar_planilha_excel": ("create_document", False),
     "editar_planilha_excel": ("edit_file", False),
@@ -2802,91 +2805,37 @@ def move_or_rename(source_path: str, destination_path: str, overwrite: bool = Tr
         _emit_file_action_effect("action.failed", "move", src.name, is_folder=True)
         return f"Erro de segurança: não é permitido mover ou renomear a pasta base do sistema '{src}'."
 
+    if _paths_refer_to_same_entry(src, dst):
+        if src.name == dst.name:
+            return f"Aviso: Origem e destino apontam para o mesmo item '{src}'. Nenhuma alteração foi feita."
+        target = dst
+    else:
+        target = dst / src.name if dst.exists() and dst.is_dir() else dst
+    if src.is_dir() and _is_same_or_descendant(target, src):
+        _emit_file_action_effect("action.failed", "move", src.name, is_folder=True)
+        return f"Erro: Não é possível mover a pasta '{src.name}' para dentro dela mesma."
+    if target.exists() and _paths_refer_to_same_entry(src, target):
+        return f"Aviso: '{src.name}' já está no destino. Nenhuma alteração foi feita."
+    if target.exists() and _is_protected_directory(target):
+        _emit_file_action_effect("action.failed", "move", target.name, is_folder=target.is_dir())
+        return f"Erro de segurança: não é permitido substituir o item protegido '{target}'."
+    if target.exists() and not overwrite:
+        _emit_file_action_effect("action.failed", "move", target.name, is_folder=src.is_dir())
+        return f"Erro: O destino '{target}' já existe."
     try:
-        src_is_dir = src.is_dir()
-
-        # Proteção contra auto-destruição: origem e destino são exatamente o mesmo item (inclui rename só de caixa no Windows)
-        if dst.exists() and _paths_refer_to_same_entry(src, dst):
-            if src.name == dst.name:
-                return f"Aviso: Origem e destino apontam para o mesmo item '{src}'. Nenhuma alteração foi feita."
-            src.rename(dst)
-            _emit_file_action_effect("action.succeeded", "rename", dst.name, old_name=src.name, is_folder=src_is_dir)
-            if _on_file_action_hud:
-                try:
-                    _on_file_action_hud("organize_folder", {
-                        "action": "rename",
-                        "item": dst.name,
-                        "source": str(src),
-                        "destination": str(dst),
-                    })
-                except Exception:
-                    pass
-            return f"Sucesso: '{src}' renomeado para '{dst}'."
-
-        if src_is_dir and _is_same_or_descendant(dst, src):
-            _emit_file_action_effect("action.failed", "move", src.name, is_folder=True)
-            return f"Erro: Não é possível mover a pasta '{src.name}' para dentro dela mesma."
-
-        if dst.exists() and dst.is_dir():
-            target_file = dst / src.name
-            if target_file.exists():
-                if _paths_refer_to_same_entry(src, target_file):
-                    return f"Aviso: '{src.name}' já está localizado na pasta '{dst}'. Nenhuma alteração foi feita."
-                if not overwrite:
-                    _emit_file_action_effect("action.failed", "move", src.name, is_folder=src_is_dir)
-                    return f"Erro: O arquivo de destino '{target_file}' já existe."
-                if target_file.is_file():
-                    target_file.unlink()
-                else:
-                    shutil.rmtree(target_file)
-            shutil.move(str(src), str(dst))
-            _emit_file_action_effect("action.succeeded", "move", src.name, is_folder=src_is_dir)
-
-            if _on_file_action_hud:
-                try:
-                    _on_file_action_hud("organize_folder", {
-                        "action": "move",
-                        "item": src.name,
-                        "source": str(src),
-                        "destination": str(dst),
-                    })
-                except Exception:
-                    pass
-
-            return f"Sucesso: '{src.name}' movido para a pasta '{dst}'."
-
-        is_rename = (src.parent.resolve() == dst.parent.resolve()) and (src.name != dst.name)
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        if dst.exists():
-            if not overwrite:
-                _emit_file_action_effect("action.failed", "move", dst.name, is_folder=src_is_dir)
-                return f"Erro: O destino '{dst}' já existe."
-            if dst.is_file():
-                dst.unlink()
-            else:
-                shutil.rmtree(dst)
-
-        shutil.move(str(src), str(dst))
-        if is_rename:
-            _emit_file_action_effect("action.succeeded", "rename", dst.name, old_name=src.name, is_folder=src_is_dir)
-        else:
-            _emit_file_action_effect("action.succeeded", "move", dst.name, is_folder=src_is_dir)
-
-        if _on_file_action_hud:
-            try:
-                _on_file_action_hud("organize_folder", {
-                    "action": "rename" if is_rename else "move_rename",
-                    "item": dst.name if is_rename else src.name,
-                    "source": str(src),
-                    "destination": str(dst),
-                })
-            except Exception:
-                pass
-
-        return f"Sucesso: '{src}' movido/renomeado para '{dst}'."
+        import elo_file_guard
+        plan = elo_file_guard.queue_file_operations([{
+            'action': 'move', 'source': str(src), 'destination': str(target), 'overwrite': overwrite is True,
+        }], title='Mover ou renomear arquivo', summary=f'{src.name} → {target}')
+        if not plan.get('ok'):
+            return f"Erro ao preparar a movimentação: {plan.get('error', 'operação inválida')}"
+        effect_action = 'rename' if src.parent == target.parent else 'move'
+        _emit_file_action_effect('action.started', effect_action, target.name, is_folder=src.is_dir(),
+            old_name=src.name if effect_action == 'rename' else '')
+        return f"A movimentação de '{src.name}' está aguardando sua confirmação no cartão de arquivos."
     except Exception as exc:
-        _emit_file_action_effect("action.failed", "move", destination_path or source_path)
-        return f"Erro ao mover/renomear de '{source_path}' para '{destination_path}': {exc}"
+        _emit_file_action_effect("action.failed", "move", target.name, is_folder=src.is_dir())
+        return f"Erro ao preparar a movimentação: {exc}"
 
 
 @_tool_hook
@@ -2937,6 +2886,8 @@ def copy_file_or_folder(source_path: str, destination_path: str) -> str:
             if dst.exists() and _paths_refer_to_same_entry(src, dst):
                 _emit_file_action_effect("action.failed", "copy", src.name, is_folder=False)
                 return f"Erro: Origem e destino apontam para o mesmo arquivo '{src}'."
+            if dst.exists():
+                return f"Erro: O destino '{dst}' já existe. Escolha outro nome para preservar o arquivo atual."
             shutil.copy2(str(src), str(dst))
             _emit_file_action_effect("action.succeeded", "copy", src.name, is_folder=False)
             return f"Sucesso: Arquivo '{src.name}' copiado para '{dst}'."
@@ -2967,34 +2918,16 @@ def delete_file_or_folder(path: str) -> str:
         return f"Aviso: O item '{target}' não existe."
 
     try:
-        is_folder = target.is_dir()
-        item_name = target.name
-        ext = target.suffix.lower().lstrip(".") if not is_folder else "PASTA"
-
-        if is_folder:
-            shutil.rmtree(target)
-            msg = f"Sucesso: Pasta '{target}' e todo seu conteúdo foram excluídos."
-        else:
-            target.unlink()
-            msg = f"Sucesso: Arquivo '{target}' excluído."
-
-        _emit_file_action_effect("action.succeeded", "delete", item_name, is_folder=is_folder)
-
-        if _on_file_action_hud:
-            try:
-                _on_file_action_hud("delete_item", {
-                    "item_name": item_name,
-                    "is_folder": is_folder,
-                    "extension": ext.upper() if ext else "DEL",
-                    "path": str(target),
-                })
-            except Exception:
-                pass
-
-        return msg
+        import elo_file_guard
+        plan = elo_file_guard.queue_file_operations([{'action': 'delete', 'source': str(target)}],
+            title='Excluir arquivo ou pasta', summary=f'Enviar {target.name} para a área de recuperação do ULTRON')
+        if not plan.get('ok'):
+            return f"Erro ao preparar a exclusão: {plan.get('error', 'operação inválida')}"
+        _emit_file_action_effect('action.started', 'delete', target.name, is_folder=target.is_dir())
+        return f"A exclusão de '{target.name}' está aguardando sua confirmação no cartão de arquivos. O item poderá ser restaurado depois."
     except Exception as exc:
-        _emit_file_action_effect("action.failed", "delete", path)
-        return f"Erro ao excluir '{path}': {exc}"
+        _emit_file_action_effect("action.failed", "delete", target.name, is_folder=target.is_dir())
+        return f"Erro ao preparar a exclusão: {exc}"
 
 
 @_tool_hook
@@ -3348,6 +3281,10 @@ def _kill_process_tree(pid: int) -> None:
 def _run_powershell_impl(command: str, timeout_seconds: int = 60) -> str:
     if not command or not command.strip():
         return "Erro: Comando vazio fornecido."
+    import elo_file_guard
+    blocked = elo_file_guard.inspect_shell_command(command)
+    if blocked:
+        return f"Erro de segurança: {blocked}"
 
     try:
         bounded_timeout = max(1, min(int(timeout_seconds or 60), 90))
@@ -3567,6 +3504,10 @@ def run_python_code(code: str, timeout_seconds: int = 60) -> str:
         return "Erro: Nenhum código Python fornecido."
 
     clean_code = code.strip()
+    import elo_file_guard
+    blocked = elo_file_guard.inspect_python_code(clean_code)
+    if blocked:
+        return f"Erro de segurança: {blocked}"
     if getattr(sys, "frozen", False):
         py_exe = _find_external_python_executable()
         if not py_exe:
@@ -12118,6 +12059,42 @@ def computer_crop(window: str = "", x: int = 0, y: int = 0, width: int = 100, he
     )
 
 
+# ── Revisão de operações de arquivos ────────────────────────────────────────
+
+@_tool_hook
+def get_file_action_status() -> str:
+    """Mostra operações de arquivos aguardando confirmação e ações recentes reversíveis."""
+    import elo_file_guard
+    pending = elo_file_guard.get_pending_plan()
+    recent = elo_file_guard.get_recent_history(limit=5)
+    if not pending and not recent:
+        return "Não há operações de arquivos aguardando confirmação nem ações recentes para desfazer."
+    parts = []
+    if pending:
+        operations = "; ".join(f"{op['action']}: {op['source']}" for op in pending['operations'])
+        parts.append(f"Plano aguardando confirmação no painel: {operations}. A aprovação deve ser feita no cartão da interface.")
+    reversible = [item for item in recent if not item.get('undone')]
+    if reversible:
+        parts.append("Ações reversíveis: " + "; ".join(f"{item['id']} ({item['action']}: {item['label']})" for item in reversible))
+    return " ".join(parts)
+
+
+@_tool_hook
+def cancel_file_action_plan() -> str:
+    """Cancela o plano de arquivos pendente sem alterar os itens no disco."""
+    import elo_file_guard
+    result = elo_file_guard.cancel_file_action_plan()
+    return result.get('message') or result.get('error', 'Não foi possível cancelar o plano.')
+
+
+@_tool_hook
+def undo_file_operation(operation_id: str) -> str:
+    """Desfaz uma operação de arquivo aprovada pelo usuário, quando o destino original está livre."""
+    import elo_file_guard
+    result = elo_file_guard.undo_file_operation(operation_id)
+    return result.get('message') or result.get('error', 'Não foi possível desfazer a operação.')
+
+
 # ── Dicionário de Ferramentas e Lista Exportada ──────────────────────────────
 
 TOOL_REGISTRY: dict[str, Callable[..., Any]] = {
@@ -12170,6 +12147,9 @@ TOOL_REGISTRY: dict[str, Callable[..., Any]] = {
     "copy_file_or_folder": copy_file_or_folder,
     "delete_file_or_folder": delete_file_or_folder,
     "delete_file": delete_file,
+    "get_file_action_status": get_file_action_status,
+    "cancel_file_action_plan": cancel_file_action_plan,
+    "undo_file_operation": undo_file_operation,
     "list_desktop": list_desktop,
     "get_desktop_path": get_desktop_path,
     "run_command": run_command,
