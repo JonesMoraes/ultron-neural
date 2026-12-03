@@ -1163,7 +1163,7 @@ def test_api_key(api_key=None, key_id=None):
     try:
         from google import genai
         meta = _read_config_json()['app_settings']
-        text_model = meta.get('text_model') or 'gemini-3.7-flash'
+        text_model = meta.get('text_model') or 'gemini-3.8-flash'
         live_model = meta.get('live_model') or 'gemini-3.8-live'
         http_opts = {'api_version': 'v1beta', 'timeout': 12000, 'retry_options': {'attempts': 1}}
         with genai.Client(http_options=http_opts, api_key=key) as client:

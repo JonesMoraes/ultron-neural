@@ -7,9 +7,10 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 ## 1. Regras de Ouro (Invariantes que a IA NUNCA Deve Quebrar)
 
 1. **Modelos Google Gemini e Versão da API (`v1beta`):**
-   - **Voz em Tempo Real (Live WebSocket `bidiGenerateContent`):** Use **sempre `gemini-3.8-live`** (variável `ELO_GEMINI_MODEL` / `live_model` em `elo_config.py` e `ws_server.py`) com `http_options={'api_version': 'v1beta'}`.
-   - **Chamadas HTTP de Texto (`generateContent`):** Use **`gemini-3.7-flash`** como primário e fallback automático para **`gemini-3.8-flash`** e **`gemini-3.6-flash`** em `text_model` (`elo_config.py`, `chatbot_gemini_text.py`, `elo_memory.py`). **Nota técnica:** O endpoint `gemini-3.8-live` é exclusivo para WebSocket `bidiGenerateContent` e retorna `404` se chamado em `generateContent` HTTP.
-   - **NUNCA utilize modelos legados abaixo de 3.6** (como `gemini-3.5-*`, `gemini-2.5-*`, `gemini-2.0-*` ou `gemini-1.5-*`). Os modelos oficiais e vigentes são estritamente 3.6 Flash, 3.7 Flash, 3.8 Flash e 3.8 Live.
+   - **Voz em Tempo Real (Live WebSocket `bidiGenerateContent`):** Use **sempre `gemini-3.8-live`** (centralizado em `gemini_models.py`; exposto por `elo_config.py` e usado em `ws_server.py`) com `http_options={'api_version': 'v1beta'}`.
+   - **Chamadas HTTP de Texto (`generateContent`):** Use os IDs definidos em `gemini_models.py`: **`gemini-3.8-flash`** como primário e fallback automático para **`gemini-3.6-flash`**. O endpoint `gemini-3.8-live` é exclusivo para WebSocket `bidiGenerateContent` e não deve ser usado em `generateContent` HTTP.
+   - **Verificação de modelos:** Antes de cada release, confira os IDs e o estado dos modelos na [lista oficial da Gemini API](https://ai.google.dev/gemini-api/docs/models) e atualize `gemini_models.py`, os testes e esta regra juntos. Última conferência: 2026-12-03. A lista atual não apresenta Gemini 3.7 Flash; mantenha IDs fora dela apenas durante migração explícita.
+   - **NUNCA utilize modelos legados abaixo de 3.6** (como `gemini-3.5-*`, `gemini-2.5-*`, `gemini-2.0-*` ou `gemini-1.5-*`). Os modelos adotados pelo ULTRON são 3.6 Flash, 3.8 Flash e 3.8 Live; confira a lista oficial antes de cada release.
 2. **Fluxo de Trabalho (Código-Fonte Primeiro):**
    - Sempre edite os arquivos do código-fonte primeiro (`*.py` na raiz e `frontend/src/*.ts` / `frontend/src/*.css`).
    - Sempre que alterar qualquer arquivo dentro de `frontend/src/` ou `frontend/index.html`, execute `cd frontend && npm run build` para atualizar `frontend/dist/`, pois o servidor Python (`ws_server.py`) e o executável (`ultron.spec`) servem os arquivos compilados de `frontend/dist/`.
@@ -28,7 +29,7 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 ### Backend Python (Raiz do Projeto)
 | Arquivo | Responsabilidade |
 |---|---|
-| `web_gemini_server.py` | Ponto de entrada principal da aplicação (`ultron.spec` / `INICIAR-ELO.cmd`). Inicializa o backend, logging de falhas (`faulthandler`) e a janela dedicada da interface. |
+| `web_gemini_server.py` | Ponto de entrada principal da aplicação (`ultron.spec` / `INICIAR-ULTRON.cmd`). Inicializa o backend, logging de falhas (`faulthandler`) e a janela dedicada da interface. |
 | `elo_desktop_app.py` | Orquestrador desktop que gerencia os servidores locais, abre a janela dedicada do Chrome/Edge/Chromium em modo `--app` e encerra processos filhos ao fechar. |
 | `ws_server.py` | Coração da comunicação: servidor HTTP/REST (`13000` / `8765`), proxy WebSocket do Gemini Live (`18765` / `8766`) e barramento WebSocket de eventos holográficos (`18766` / `8767`). Conecta os callbacks de HUD de `elo_tools.py` para enviar eventos JSON em tempo real ao frontend. |
 | `elo_tools.py` | Registro central de mais de 85 ferramentas (`TOOL_REGISTRY` e `get_all_tools()`) que o Elo e a Jinx podem chamar durante a conversa por voz ou texto (incluindo `computer_move_window`, previsão meteorológica multi-dias, Mapa Planetário 3D + Satélite e `open_chrome_chatgpt_extension`). |
@@ -37,6 +38,9 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 | `elo_agenda.py` & `elo_google_bridge.py` | Agenda Interna compartilhada entre Elo & Jinx + ponte OAuth 2.0 Loopback com PKCE para Google Calendar. |
 | `elo_doctor.py` & `elo_manual.py` | Sistema de autodiagnóstico (Elo Doctor) e índice interativo do Manual do Usuário. |
 | `elo_quota_sentinel.py` & `elo_subagent_engine.py` | Sentinela inteligente de cotas/chaves Gemini e motor de orquestração de subagentes (`specs/`). |
+| `elo_heartbeat.py`, `elo_checkpoints.py` e `elo_daemon_24h.py` | Coleta autônoma opcional, checkpoints SQLite com TTL e daemon separado com limite de cota e aprovação humana. |
+| `elo_whatsapp_bridge.py` & `elo_meta_bridge.py` | Webhooks externos opcionais para Evolution API e Meta; autenticados e conectados ao checkpoint de aprovação. |
+| `espn_scores.py` & `elo_sports_tool.py` | Consulta ESPN e integração da ferramenta de placares com Google grounding e HUD, reexportada por `elo_tools.py`. |
 | `elo_preference_cards.py` & `elo_process_watchdog.py` | Cartões de preferências do usuário e watchdog de processos em segundo plano. |
 | `elo_music.py` | Motor musical local (`AC DC - Highway to Hell.mp3`, indexação de pastas) e controle universal de mídia do Windows. |
 | `elo_memory.py` | Memória persistente separada por persona (`elo` / `jinx`), recuperação de contexto e auto-compactação com Gemini. |
@@ -53,7 +57,7 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 | `tools/computer-use/` | Motor nativo de visão e automação desktop no Windows (`SendInput`, UI Automation, `SetWindowPos`, captura DWM). |
 | `tools/browser-agent/` | Ponte de automação do navegador Google Chrome via extensão ChatGPT / Codex (`hehggadaopoacecdllhhajmbjkdcmajg`). |
 | `tools/codex-bridge/` | Servidor MCP de integração direta com o OpenAI Codex CLI / Desktop. |
-| `ultron.spec` & `installer.iss` | Especificações do PyInstaller (`Elo.exe`) e Inno Setup (`Instalar_Elo_v2.8.1_final.exe`). |
+| `ultron.spec` & `packaging/ultron.iss` | Especificações do PyInstaller (`dist/ULTRON/ULTRON.exe`) e Inno Setup. `installer.iss` na raiz é legado. |
 
 ### Frontend TypeScript / Three.js (`frontend/`)
 | Arquivo | Responsabilidade |
@@ -143,3 +147,5 @@ node --test tests/*.test.mjs
 # 4. (Se o usuário pedir para atualizar o executável):
 .\.venv\Scripts\pyinstaller.exe --noconfirm --clean ultron.spec
 ```
+
+O daemon autônomo é opt-in e separado do desktop; consulte [`docs/DAEMON-24H.md`](docs/DAEMON-24H.md) antes de habilitar serviços ou webhooks. Não configure credenciais reais em arquivos versionados.

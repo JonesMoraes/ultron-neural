@@ -24,7 +24,7 @@ class TestFallbackAndLiveResilience(unittest.TestCase):
         chatbot_gemini_text.reset_model_cooldowns()
 
     def test_text_model_chain_uses_only_supported_models(self):
-        expected = ["gemini-3.7-flash", "gemini-3.8-flash", "gemini-3.6-flash"]
+        expected = ["gemini-3.8-flash", "gemini-3.6-flash"]
         for primary in (None, "gemini-3.5-flash", "gemini-3.8-live"):
             self.assertEqual(chatbot_gemini_text._build_text_model_chain(primary), expected)
         self.assertEqual(list(elo_config.SUPPORTED_TEXT_MODELS), expected)
@@ -51,7 +51,7 @@ class TestFallbackAndLiveResilience(unittest.TestCase):
                             class FakeSession:
                                 def send_message(self_s, contents):
                                     tried_models.append(model)
-                                    if model in ("gemini-3.7-flash", "gemini-3.8-flash"):
+                                    if model == "gemini-3.8-flash":
                                         raise RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
                                     return SimpleNamespace(text="Resposta via 3.6 Flash!")
                             return FakeSession()
@@ -67,7 +67,7 @@ class TestFallbackAndLiveResilience(unittest.TestCase):
                     self.assertEqual(reply, "Resposta via 3.6 Flash!")
                     self.assertEqual(
                         tried_models,
-                        ["gemini-3.7-flash", "gemini-3.8-flash", "gemini-3.6-flash"],
+                        ["gemini-3.8-flash", "gemini-3.6-flash"],
                     )
                     self.assertEqual(chat.text_model, "gemini-3.6-flash")
                 finally:

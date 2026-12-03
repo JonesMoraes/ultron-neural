@@ -930,7 +930,7 @@ class GeminiTextChat:
         current_key = getattr(self, 'api_key', '') or ''
         seen_keys: set[str] = {current_key} if current_key else set()
         can_rebuild_session = hasattr(getattr(self, "client", None), "chats") and hasattr(getattr(getattr(self, "client", None), "chats", None), "create")
-        primary_model = getattr(self, "primary_text_model", getattr(self, "text_model", "gemini-3.7-flash"))
+        primary_model = getattr(self, "primary_text_model", getattr(self, "text_model", "gemini-3.8-flash"))
         model_chain = _order_chain_with_cooldown(_build_text_model_chain(primary_model))
         current_model = getattr(self, "text_model", model_chain[0])
         if (

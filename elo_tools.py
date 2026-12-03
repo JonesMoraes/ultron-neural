@@ -6785,6 +6785,10 @@ def _fetch_espn_sports_scoreboard(query: str = "") -> dict[str, Any]:
     return _query_espn_scoreboard(query, fetcher=_fetch_espn_raw_scoreboard)
 
 
+def _log_sports_hud_failure() -> None:
+    logger.error("Falha ao projetar placar ESPN; resultado textual preservado.")
+
+
 @_tool_hook
 def get_sports_scoreboard(query: str = "") -> str:
     """Consulta jogos, próximos confrontos e placares (ESPN + Google Search) e projeta o card esportivo na tela.
@@ -6800,57 +6804,18 @@ def get_sports_scoreboard(query: str = "") -> str:
     Returns:
         Times, placar/horário, competição, fonte e cobertura consultada.
     """
-    clean_query = (query or "").strip()
-    data = _fetch_espn_sports_scoreboard(clean_query)
-    allow_past = bool(data.get("allow_past")) or _espn_wants_past_scores(clean_query)
-    ref_date = str(data.get("reference_date") or datetime.datetime.now(_ESPN_BRT).strftime("%d/%m/%Y"))
-    wants_google = "google" in clean_query.lower()
+    from elo_sports_tool import get_sports_scoreboard as _get_sports_scoreboard
 
-    needs_google = wants_google or not data.get("matches") or data.get("outcome") in ("not_found", "unavailable")
-    if needs_google and clean_query:
-        from tool_policy import check_tool
-        if check_tool("search_web") is None:
-            if allow_past:
-                g_query = (
-                    f"{clean_query} placar resultado final futebol data competição "
-                    f"(consulta sobre jogo passado/atrasado solicitada em {ref_date})"
-                )
-            else:
-                g_query = (
-                    f"próximos jogos agenda calendário {clean_query} a partir de {ref_date} em diante "
-                    f"(mostrar SOMENTE jogos a partir de {ref_date} em diante; ignorar jogos passados ou encerrados)"
-                )
-            grounding = _google_search_grounding(g_query, max_sources=4)
-            if grounding and (grounding.get("summary") or grounding.get("sources")):
-                data = dict(data)
-                data["google_summary"] = str(grounding.get("summary") or "").strip()
-                g_sources = [s.get("link", "") for s in (grounding.get("sources") or []) if s.get("link")]
-                data["sources"] = list(dict.fromkeys((data.get("sources") or []) + g_sources))
-                if data.get("matches"):
-                    data["source_label"] = "ESPN + GOOGLE"
-                else:
-                    data["source_label"] = "GOOGLE"
-                    data["league"] = f"{data.get('league') or 'Esportes'} • Busca Google"
-                    data["outcome"] = "ok"
-                    data["message"] = (
-                        f"Consulta via API Google Search a partir de {ref_date} em diante."
-                        if not allow_past
-                        else "Resultado de jogo passado/atrasado consultado via API Google Search."
-                    )
-
-    if _on_sports_hud:
-        try:
-            _on_sports_hud({**data, "matches": list(data.get("matches") or [])[:4]})
-        except Exception:
-            logger.error("Falha ao projetar placar ESPN; resultado textual preservado.")
-
-    text_out = _format_espn_scoreboard(data)
-    if data.get("google_summary"):
-        src_lines = [f"  Fonte Google: {u}" for u in (data.get("sources") or [])[:3] if "espn.com" not in u.lower()]
-        text_out = text_out + "\n\n[Busca Google Search]:\n" + data["google_summary"]
-        if src_lines:
-            text_out += "\n" + "\n".join(src_lines)
-    return text_out
+    return _get_sports_scoreboard(
+        query,
+        fetch_scoreboard=_fetch_espn_sports_scoreboard,
+        wants_past_scores=_espn_wants_past_scores,
+        reference_timezone=_ESPN_BRT,
+        format_scoreboard=_format_espn_scoreboard,
+        google_search=_google_search_grounding,
+        on_hud=_on_sports_hud,
+        log_hud_failure=_log_sports_hud_failure,
+    )
 
 
 # ── Projeção Visual Multimodal: Imagens, Notícias e Mídia Local ──────────────
