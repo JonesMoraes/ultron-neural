@@ -145,7 +145,7 @@ class MusicSecurityTests(unittest.TestCase):
         self.assertIsNotNone(found)
         self.assertEqual(found['filename'],'Cantor - Minha Cancao.mp3')
 
-    def test_bundled_consciencia_digital_seeds_with_moreira_labs_artist_and_matches_queries(self):
+    def test_bundled_consciencia_digital_seeds_with_jones_moraes_artist_and_matches_queries(self):
         self.enable()
         seeded_fav = self.music.seed_favorite_track()
         self.assertIsNotNone(seeded_fav)
@@ -158,12 +158,12 @@ class MusicSecurityTests(unittest.TestCase):
 
         cd = by_name['Consciência Digital.mp3']
         self.assertEqual(cd['title'], 'Consciência Digital')
-        self.assertEqual(cd['artist'], 'Moreira Labs')
+        self.assertEqual(cd['artist'], 'Jones Moraes')
         self.assertFalse(cd['is_favorite'])
 
         self.assertEqual(self.music.find_matching_track('Consciência Digital')['filename'], 'Consciência Digital.mp3')
         self.assertEqual(self.music.find_matching_track('consciencia')['filename'], 'Consciência Digital.mp3')
-        self.assertEqual(self.music.find_matching_track('Moreira Labs')['filename'], 'Consciência Digital.mp3')
+        self.assertEqual(self.music.find_matching_track('Jones Moraes')['filename'], 'Consciência Digital.mp3')
         self.assertEqual(self.music.find_matching_track('homem de ferro')['filename'], 'AC DC - Highway to Hell.mp3')
 
     def test_current_song_info_reports_actual_playing_track_after_skip_and_stop(self):
@@ -191,9 +191,9 @@ class MusicSecurityTests(unittest.TestCase):
         elo_tools.control_music(action='next')
         skipped_reply = elo_tools.get_current_song_info()
         self.assertIn('Consciência Digital', skipped_reply)
-        self.assertIn('Moreira Labs', skipped_reply)
+        self.assertIn('Jones Moraes', skipped_reply)
         self.assertEqual(title_events[-1]['title'], 'Consciência Digital')
-        self.assertEqual(title_events[-1]['artist'], 'Moreira Labs')
+        self.assertEqual(title_events[-1]['artist'], 'Jones Moraes')
 
         # Stop playback: must clear active song and NOT fall back to Highway to Hell
         elo_tools.control_music(action='stop')

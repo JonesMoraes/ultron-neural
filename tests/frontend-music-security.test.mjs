@@ -94,7 +94,7 @@ test('word projection treats accessibility label and animated characters as text
 });
 
 test('music HUD supports free screen dragging, preserves position across re-renders, ignores buttons, and resets on dblclick', t => {
-  const w = setup(t, { title: 'Consciência Digital', artist: 'Moreira Labs', is_favorite: false });
+  const w = setup(t, { title: 'Consciência Digital', artist: 'Jones Moraes', is_favorite: false });
   Object.defineProperty(w, 'innerWidth', { value: 1280, configurable: true });
   Object.defineProperty(w, 'innerHeight', { value: 720, configurable: true });
   const hud = w.hudMusicContainer;
@@ -216,7 +216,7 @@ test('clicking close X stops and unloads audio in both Player and Browser views 
   const track2 = {
     filename: 'Consciência Digital.mp3',
     title: 'Consciência Digital',
-    artist: 'Moreira Labs',
+    artist: 'Jones Moraes',
     is_favorite: false,
     path: 'C:/musicas/Consciência Digital.mp3',
   };
@@ -278,7 +278,7 @@ test('idle tab unload does not wipe backend playback state, whereas active tab a
   const track2 = {
     filename: 'Consciência Digital.mp3',
     title: 'Consciência Digital',
-    artist: 'Moreira Labs',
+    artist: 'Jones Moraes',
     is_favorite: false,
     path: 'C:/musicas/Consciência Digital.mp3',
   };

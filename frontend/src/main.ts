@@ -5261,7 +5261,7 @@ function showHolographicQuotaTelemetry(data: QuotaTelemetryHudData): void {
     <div class="hud-quota-footer">
       <div class="hud-quota-footer-pulse">
         <span class="hud-quota-dot is-healthy" style="animation: pulse 1.8s infinite;"></span>
-        <span>Sentinela de Cotas Ativo · Monitoramento Atômico Moreira Labs</span>
+        <span>Sentinela de Cotas Ativo · Monitoramento Atômico Jones Moraes</span>
       </div>
     </div>
   `;
@@ -5404,7 +5404,7 @@ function _renderSubagentCardContent(card: HTMLElement, data: SubagentHudData): v
         <span class="hud-subagent-spec-path" title="${data.plan_path}">specs/${specFilename}</span>
       </div>
       <div class="hud-subagent-footer-engine">
-        <span>ULTRON Neural Engine &bull; Moreira Labs</span>
+        <span>ULTRON Neural Engine &bull; Jones Moraes</span>
       </div>
     </div>
   `;

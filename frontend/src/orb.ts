@@ -1,6 +1,6 @@
 /**
- * Moreira Labs — ULTRON Neural Quantum Engine
- * Propriedade de Moreira Labs — https://moreiralabs.com.br
+ * Jones Moraes — ULTRON Neural Quantum Engine
+ * Propriedade de Jones Moraes — https://github.com/JonesMoraes/ultron-neural
  *
  * Motor neural holográfico e visualizador 3D quântico acelerado por GPU (WebGL).
  *

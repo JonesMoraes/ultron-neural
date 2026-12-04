@@ -154,7 +154,7 @@
     find.addEventListener("click", search);
     field("location-weather-default").addEventListener("click", () => {
       const identity = field("setting-weather-identity");
-      identity.value = "ULTRON-Neural/2.8.1 (Moreira Labs; https://moreiralabs.com.br)";
+      identity.value = "ULTRON-Neural/2.8.1 (Jones Moraes; https://github.com/JonesMoraes/ultron-neural)";
       identity.dispatchEvent(new Event("input", { bubbles: true }));
       status.textContent = "Identificação preenchida. Salve esta aba para aplicar.";
     });

@@ -34,7 +34,7 @@ BUNDLED_EXTRA_TRACKS: tuple[dict[str, str], ...] = (
     {
         "filename": "Consciência Digital.mp3",
         "title": "Consciência Digital",
-        "artist": "Moreira Labs",
+        "artist": "Jones Moraes",
     },
 )
 

@@ -4588,8 +4588,8 @@ URL_SHORTCUTS: dict[str, str] = {
     "globo": "https://www.globo.com",
     "g1": "https://g1.globo.com",
     "espn": "https://www.espn.com.br",
-    "moreira labs": "https://moreiralabs.com.br",
-    "moreiralabs": "https://moreiralabs.com.br",
+    "jones moraes": "https://github.com/JonesMoraes/ultron-neural",
+    "jonesmoraes": "https://github.com/JonesMoraes/ultron-neural",
 }
 
 
@@ -4959,7 +4959,7 @@ def _is_protected_elo_window(hwnd: int) -> bool:
             user32.GetWindowTextW(hwnd, buff, length + 1)
             title = buff.value.strip().lower()
 
-        if any(p in title for p in ("elo neural", "jinx neural", "moreira labs", "sol 2.0")) or bool(re.search(r"(?:^|[\s\-–—|])(?:ultron|jinx|elo|jinx)(?:$|[\s\-–—|])", title)):
+        if any(p in title for p in ("elo neural", "jinx neural", "Jones Moraes", "sol 2.0")) or bool(re.search(r"(?:^|[\s\-–—|])(?:ultron|jinx|elo|jinx)(?:$|[\s\-–—|])", title)):
             return True
 
         pid = wintypes.DWORD()
@@ -5065,7 +5065,7 @@ def close_application(app_name: str = "") -> str:
             clean_app = recent_app.title()
     low = clean_app.lower()
 
-    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx", "jinx neural", "moreira labs", "sol 2.0")):
+    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx neural", "jones moraes", "sol 2.0")):
         return "Aviso de proteção: O ULTRON Neural não pode encerrar a si mesmo por este comando. A conversa continua 100% ativa! Para desligar a chamada, diga 'Pode desligar, ULTRON' ou 'Até mais, ULTRON'. 💙"
 
     closed = False
@@ -9424,12 +9424,12 @@ def play_music(song_name: str = "", favorite: bool = False, folder_path: str = "
 
     Quando o usuário der um comando direto e claro de música no player interno:
     - 'ULTRON, toca a sua música favorita' ou 'toca sua música favorita' -> TOQUE SEMPRE 'Highway to Hell' do AC/DC!
-    - 'ULTRON, toca no seu player [música]', 'toca AC/DC no seu player', 'toca Consciência Digital', 'toca Moreira Labs';
+    - 'ULTRON, toca no seu player [música]', 'toca AC/DC no seu player', 'toca Consciência Digital', 'toca Jones Moraes';
     - 'ULTRON, toca [música] da minha playlist pessoal' ou 'toca [música] da pasta X';
     - 'ULTRON, toca [música] no volume 50%' ou 'toca [música] no volume 100%'.
 
     Args:
-        song_name: Nome da música ou artista (ex: 'Highway to Hell', 'AC/DC', 'Consciência Digital', 'Moreira Labs'). Se vazio ou se contiver 'favorita', toca a música favorita oficial.
+        song_name: Nome da música ou artista (ex: 'Highway to Hell', 'AC/DC', 'Consciência Digital', 'Jones Moraes'). Se vazio ou se contiver 'favorita', toca a música favorita oficial.
         favorite: Se True, força a execução da música favorita oficial do ULTRON ('Highway to Hell' do AC/DC).
         folder_path: Opcional, nome ou caminho da pasta de onde puxar ou carregar a música (ex: 'playlist pessoal', '5 PLAYLIST PESSOAL', 'D:\\5 PLAYLIST PESSOAL').
         volume_percent: Opcional, porcentagem de volume de 1 a 100 se o usuário pedir para tocar em determinado volume.

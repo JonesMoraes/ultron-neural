@@ -1,61 +1,43 @@
-# ULTRON Neural — APK Android (Companion do PC)
+# ULTRON Neural — APK Android
 
-## Arquitetura
+## Migração independente do Windows
 
-O APK é um shell nativo (Kotlin + WebView) que carrega a mesma interface servida pelo PC
-via Tailscale Funnel (`https://<pc>.<tailnet>.ts.net`). O cérebro (Gemini, memória, agenda,
-ferramentas do Windows) continua no PC.
+O APK abre um frontend móvel empacotado e não precisa conectar ao servidor do Windows para iniciar. O usuário pode guardar sua chave Gemini neste aparelho, conversar por texto e voz via internet, e manter conversa, memórias e diário no armazenamento local cifrado com AES-GCM e chave Android Keystore.
 
-## Pré-requisitos
+O primeiro fluxo Android já está implementado, mas a migração total do ULTRON continua em andamento. A voz usa token efêmero Gemini de uso único, restrito à configuração Live, e uma conexão WebSocket nativa. A chave Gemini permanente permanece no código nativo e não é enviada ao JavaScript.
 
-- JDK 17+
-- Android Studio (SDK 35, platform-tools, build-tools)
-- Tailscale instalado no PC e no celular (opcional no celular — o Funnel é público)
-- `tailscale funnel --bg 13028` ativo no PC
+## Build debug
 
-## Build do APK
+Pré-requisitos verificados: JDK 17, Android SDK com Platform 35, Node.js/npm e Gradle 8.7 pelo wrapper do projeto.
 
 ```powershell
-cd android
+cd frontend
+npm run build
+cd ..\android
 .\gradlew.bat assembleDebug
-# APK em app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Release (assinado):
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-```powershell
-cd android
-.\gradlew.bat assembleRelease
-# APK em app/build/outputs/apk/release/app-release.apk
-```
+O Gradle copia `frontend/dist` para os assets do APK e falha com uma mensagem clara se `frontend/dist/index.html` não existir. O build atual pode mostrar um aviso do AGP 8.5.2, testado oficialmente até `compileSdk 34`, enquanto o projeto usa 35; o aviso não bloqueia a compilação.
 
-AAB para a Play Store:
+## Fluxos disponíveis
 
-```powershell
-cd android
-.\gradlew.bat bundleRelease
-```
+- **Chave Gemini:** entrada em diálogo Android protegido, armazenamento `EncryptedSharedPreferences` com Android Keystore, indicador sem expor o valor e remoção no mesmo diálogo.
+- **Chat:** chamada HTTPS nativa para os modelos de texto configurados no projeto; mantém as últimas 20 mensagens como contexto.
+- **Voz Live:** permissão de microfone pedida somente ao iniciar; token efêmero `uses=1`; `gemini-3.8-live` por `v1beta`; áudio PCM de entrada 16 kHz e saída 24 kHz; parar ao sair da tela/app.
+- **Conversa, memórias e diário:** dados cifrados no armazenamento privado Android; criação, edição e exclusão de memórias/diário; chat local reabre junto com o histórico. A agenda já tem categoria de armazenamento local, mas ainda não ganhou tela Android.
+- **Uso:** contador local mensal de tokens (usa `usageMetadata` do Gemini, com estimativa de reserva quando não vem no retorno) e segundos de voz. Limites de tokens/minutos são opcionais e definidos pelo usuário; alerta em 80%, bloqueio em 100%. A contagem é uma estimativa de controle do app, não substitui a medição/fatura do provedor.
+- **Rede:** Gemini é acessado diretamente pelo aparelho. O Windows pode permanecer desligado. Sem internet ou chave válida, a UI local e os dados continuam acessíveis, mas chamadas ao Gemini não.
 
-## Pareamento
+## Verificação e limite de validação
 
-1. No PC, abra o Painel de Controle → Acesso remoto → selecione "Tailscale Funnel" → Gerar QR Code.
-2. No APK, toque em "Escanear QR Code" e aponte para o código.
-3. O APK envia o token; o PC mostra "Permitir novo dispositivo?" → confirme.
-4. A sessão dura 30 dias e pode ser revogada no painel do PC.
+Na verificação mais recente, os testes Node passaram (206/206), os testes unitários Kotlin passaram e os testes instrumentados passaram (6/6). O APK foi instalado e aberto no emulador; a navegação da aba Uso, os contadores e os campos de limite mensal foram conferidos visualmente. O fluxo de registros locais e a persistência cifrada entre instâncias do repositório também foram exercitados. Os testes Live verificam o protocolo e a configuração do token; uma conversa real por texto ou voz ainda precisa ser validada com uma chave Gemini do proprietário e conexão de internet, credenciais que não ficam no repositório.
 
-## Permissões
+## Ainda não migrado
 
-- Microfone e câmera (concedidas no WebView via `WebChromeClient.onPermissionRequest`).
-- O app não acessa armazenamento local; anexos usam o seletor de arquivos do sistema.
+- UI Android para agenda e ferramentas móveis adicionais, matriz completa de paridade e encaminhamento autenticado ao Windows.
+- Login, pareamento e sincronização na nuvem, que são marcos posteriores.
+- Build de release e assinatura. A keystore de publicação deve pertencer ao responsável, ficar fora do Git e ser configurada separadamente.
 
-## Limitações conhecidas
-
-- O PC precisa estar ligado e com o ULTRON (ou o Modo Servidor) ativo.
-- Visualização da tela do PC depende de `screenEnabled` no painel.
-- `getDisplayMedia` não existe no WebView do Android; a visão de tela é feita por polling.
-- Funnel tem limites de banda não divulgados (uso pessoal).
-
-## Modo Demonstração (revisão da Play Store)
-
-O app inclui uma tela "Ver demonstração" no pareamento que carrega uma UI local
-sem exigir PC, para que a Google possa revisar o app.
+Não trate este APK como substituto completo do desktop até esses itens serem concluídos. Recursos exclusivos do Windows continuarão exigindo um PC ligado e autorizado.

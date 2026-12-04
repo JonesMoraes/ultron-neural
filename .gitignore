@@ -19,6 +19,8 @@ elo_runtime.pid
 
 # Build e empacotamento
 /build/
+/android/.gradle/
+/android/app/build/
 /dist/
 /dist_packages/
 /instaladores/

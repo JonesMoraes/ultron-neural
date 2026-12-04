@@ -1,6 +1,6 @@
 /**
  * 3D Holographic Planetary Map HUD
- * Moreira Labs - ULTRON Neural
+ * Jones Moraes - ULTRON Neural
  * 
  * Features:
  * - Interactive 3D Earth Globe rendered natively via Three.js WebGL.

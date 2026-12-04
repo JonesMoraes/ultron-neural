@@ -1,4 +1,4 @@
--keep class br.com.moreiralabs.ultron.WebAppBridge { *; }
--keepclassmembers class br.com.moreiralabs.ultron.WebAppBridge { @android.webkit.JavascriptInterface <methods>; }
+-keep class br.com.jonesmoraes.ultron.WebAppBridge { *; }
+-keepclassmembers class br.com.jonesmoraes.ultron.WebAppBridge { @android.webkit.JavascriptInterface <methods>; }
 -keep class androidx.webkit.** { *; }
 -dontwarn com.google.mlkit.**
