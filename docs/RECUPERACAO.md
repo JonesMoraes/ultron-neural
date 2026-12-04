@@ -1,12 +1,16 @@
 # ULTRON Neural 2.8.1 recuperado
 
+## Estado atual da interface
+
+O código-fonte ativo fica em `frontend/index.html`, `frontend/src/` e `frontend/public/`. `npm --prefix frontend run build` executa TypeScript e Vite e atualiza `frontend/dist/`, que é servido pelo backend e usado no empacotamento. A cópia recuperada abaixo é apenas o histórico da recuperação e não participa do build atual.
+
 Esta pasta combina o ZIP oficial com o código e os recursos da instalação atual. A instalação e o ZIP oficial foram preservados.
 
 ## Origem dos arquivos
 
 - O código Python, os testes das modificações e o arquivo do PyInstaller vieram de `.ultron-office-build`. Os 38 módulos Python distintos encontrados nessa pasta e presentes no executável instalado foram comparados com o bytecode compilado. Todos coincidiram. O `ultron.spec` usa os recursos desta pasta para permitir o build fora da instalação.
-- `frontend/recovered/` contém os 59 arquivos da interface instalada, conferidos por SHA-256. `npm --prefix frontend run build` prepara `frontend/dist/` a partir dessa cópia.
-- `frontend/src/`, `frontend/index.html` e `frontend/public/` vêm do ZIP oficial. Os arquivos TypeScript das alterações da interface ainda precisam ser recuperados ou reconstruídos. `npm --prefix frontend run dev` serve a interface oficial, e `npm --prefix frontend run build:official` gera essa versão em `frontend/dist-official/`.
+- Durante a recuperação inicial, `frontend/recovered/` preservava os 59 arquivos da interface instalada conferidos por SHA-256. Essa cópia deixou de ser entrada do build após a migração do aplicativo para `frontend/src/`.
+- `frontend/src/`, `frontend/index.html` e `frontend/public/` foram reconstruídos e migrados para a interface ativa. `npm --prefix frontend run dev` serve essa interface e `npm --prefix frontend run build` gera o bundle de produção em `frontend/dist/`.
 - `mcp-bundle/`, `skills/`, `packaging/` e os recursos instalados foram incorporados. Conferimos os 18.476 arquivos recuperados do pacote MCP e as 12 skills por SHA-256. Arquivos de sessão, caches Python e dados locais de usuários ficaram fora da recuperação.
 - `docs/build-recuperado/` contém scripts e arquivos intermediários encontrados na pasta de build anterior. Os scripts antigos foram preservados como referência. Use `GERAR-ULTRON.ps1` para gerar o pacote nesta pasta.
 

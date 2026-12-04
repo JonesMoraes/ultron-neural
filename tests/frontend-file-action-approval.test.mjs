@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 const requireFrontend = createRequire(new URL('../frontend/package.json', import.meta.url));
 const { JSDOM } = requireFrontend('jsdom');
+const ts = requireFrontend('typescript');
 
 test('approval card renders paths as text and sends explicit approve action', async () => {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://127.0.0.1/' });
@@ -19,8 +20,11 @@ test('approval card renders paths as text and sends explicit approve action', as
     return { json: async () => data };
   };
   try {
-    const source = await readFile(new URL('../frontend/recovered/file-action-approval.js', import.meta.url), 'utf8');
-    await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}#${Date.now()}`);
+    const source = await readFile(new URL('../frontend/src/file-action-approval.ts', import.meta.url), 'utf8');
+    const code = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    }).outputText;
+    dom.window.eval('var exports = {};\n' + code + '\nexports.initFileActionApproval();');
     await new Promise(resolve => setTimeout(resolve, 0));
     const card = dom.window.document.querySelector('#file-action-approval');
     assert.ok(card);

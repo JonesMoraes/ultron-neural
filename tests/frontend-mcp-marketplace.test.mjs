@@ -1,4 +1,4 @@
-// Testes do Marketplace MCP do frontend (settings.ts + marketplace.js).
+// Testes do Marketplace MCP ativo do frontend (settings.ts).
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -13,11 +13,6 @@ const settingsSource = readFileSync(new URL('../frontend/src/settings.ts', impor
 const settingsCode = ts.transpileModule(settingsSource, {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText;
-
-const marketplaceHtml = readFileSync(
-  new URL('../frontend/recovered/index.html', import.meta.url), 'utf8');
-const marketplaceSource = readFileSync(
-  new URL('../frontend/recovered/assets/marketplace.js', import.meta.url), 'utf8');
 
 const cfg = {
   has_api_key: false, api_key_masked: '', user_name: 'Comprador', agent_name: 'Orion',
@@ -43,119 +38,98 @@ const PRESETS = [
   },
 ];
 
-async function setupSettings(t) {
+async function setupSettings(t, overrides = {}) {
   const dom = new JSDOM(settingsHtml, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
   t.after(() => dom.window.close());
   const writes = [];
+  const registrySearches = [];
+  const registryPages = overrides.registryPages || [];
   dom.window.fetch = async (url, options) => {
-    if (String(url).includes('/api/mcp/presets')) {
-      return { ok: true, json: async () => ({ presets: structuredClone(PRESETS) }) };
+    const path = String(url);
+    if (path.startsWith('/api/mcp/registry/search')) {
+      registrySearches.push(path);
+      const page = registryPages[registrySearches.length - 1] || { servers: [], next_cursor: '' };
+      return { ok: true, status: 200, json: async () => structuredClone(page) };
     }
     if (options?.method === 'POST') {
-      writes.push(JSON.parse(options.body));
-      return { ok: true, json: async () => ({ ok: true, config: cfg }) };
+      writes.push({ url: path, body: JSON.parse(options.body) });
+      return { ok: true, status: 200, json: async () => ({ ok: true, config: cfg, requires_env: [] }) };
     }
-    return { ok: true, json: async () => structuredClone(cfg) };
+    if (path === '/api/mcp/presets') return { ok: true, status: 200, json: async () => ({ presets: structuredClone(overrides.presets || PRESETS) }) };
+    return { ok: true, status: 200, json: async () => structuredClone(cfg) };
   };
   dom.window.eval('var exports={};\n' + settingsCode + '\nexports.initSettings();');
   await new Promise(resolve => setTimeout(resolve, 30));
-  return { window: dom.window, doc: dom.window.document, writes };
-}
-
-async function setupMarketplace(t, overrides = {}) {
-  const dom = new JSDOM(marketplaceHtml, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
-  t.after(() => dom.window.close());
-  const posts = [];
-  const registrySearches = [];
-  const getPayload = { presets: structuredClone(PRESETS), ...overrides };
-  dom.window.fetch = async (url, options) => {
-    if (String(url).startsWith('/api/mcp/registry/search')) {
-      registrySearches.push(String(url));
-      const pages = overrides.registryPages || [];
-      return { ok: true, status: 200, json: async () => structuredClone(pages[registrySearches.length - 1] || { servers: [], next_cursor: '' }) };
-    }
-    if (String(url) === '/api/config') return { ok: true, status: 200, json: async () => structuredClone(cfg) };
-    if (options?.method === 'POST') {
-      posts.push({ url: String(url), body: JSON.parse(options.body) });
-      return { ok: true, json: async () => ({ ok: true, requires_env: [] }) };
-    }
-    return { ok: true, json: async () => structuredClone(getPayload) };
-  };
-  // O módulo é avaliado dentro da janela do JSDOM para que `document`
-  // e `fetch` resolvam para o DOM de teste.
-  const source = marketplaceSource.replace(/^export\s+/gm, '');
-  dom.window.eval(source);
-  dom.window.initMarketplace();
-  await new Promise(resolve => setTimeout(resolve, 30));
-  return { window: dom.window, doc: dom.window.document, posts, registrySearches };
+  return { window: dom.window, doc: dom.window.document, writes, posts: writes, registrySearches };
 }
 
 
 test('marketplace renders curated cards with verified tool counts', async t => {
-  const { doc } = await setupMarketplace(t);
-  const grid = doc.getElementById('marketplace-grid');
+  const { doc } = await setupSettings(t);
+  const grid = doc.getElementById('mcp-repo-grid');
   assert.ok(grid, 'grid do marketplace ausente');
-  const cards = grid.querySelectorAll('.mkt-card');
+  const cards = grid.querySelectorAll('.mcp-repo-card');
   assert.equal(cards.length, 2);
-  const badge = cards[0].querySelector('.mkt-tools-badge').textContent;
-  assert.match(badge, /46 tools/);
+  assert.match(cards[0].querySelector('.mcp-repo-tools').textContent, /46 ferramentas/);
 });
 
 test('marketplace escapes dynamic text instead of injecting raw HTML', async t => {
-  const { doc } = await setupMarketplace(t, {
+  const { doc } = await setupSettings(t, {
     presets: [{ ...PRESETS[0], name: '<img src=x onerror=alert(1)>' }],
   });
-  const grid = doc.getElementById('marketplace-grid');
+  const grid = doc.getElementById('mcp-repo-grid');
   assert.equal(grid.querySelectorAll('img').length, 0, 'HTML do preset não pode ser injetado');
   assert.match(grid.textContent, /<img src=x onerror=alert\(1\)>/);
 });
 
 test('marketplace filters by category and by free-text search', async t => {
-  const { doc } = await setupMarketplace(t);
-  const search = doc.getElementById('marketplace-search');
+  const { doc } = await setupSettings(t);
+  const search = doc.getElementById('mcp-marketplace-search');
   search.value = 'filesystem';
   search.dispatchEvent(new doc.defaultView.Event('input'));
   await new Promise(resolve => setTimeout(resolve, 20));
-  let cards = doc.getElementById('marketplace-grid').querySelectorAll('.mkt-card');
+  let cards = doc.getElementById('mcp-repo-grid').querySelectorAll('.mcp-repo-card');
   assert.equal(cards.length, 1);
   assert.match(cards[0].textContent, /Filesystem/);
 
   search.value = '';
   search.dispatchEvent(new doc.defaultView.Event('input'));
-  const chip = doc.querySelector('[data-mkt-category="Repositórios & Código"]');
-  chip.dispatchEvent(new doc.defaultView.MouseEvent('click', { bubbles: true }));
+  const category = doc.getElementById('mcp-marketplace-category');
+  category.value = 'Repositórios & Código';
+  category.dispatchEvent(new doc.defaultView.Event('change'));
   await new Promise(resolve => setTimeout(resolve, 20));
-  cards = doc.getElementById('marketplace-grid').querySelectorAll('.mkt-card');
+  cards = doc.getElementById('mcp-repo-grid').querySelectorAll('.mcp-repo-card');
   assert.equal(cards.length, 1);
   assert.match(cards[0].textContent, /GitHub/);
 });
 
 test('marketplace asks for credentials before installing a server that needs them', async t => {
-  const { doc, posts } = await setupMarketplace(t);
-  const card = doc.querySelector('.mkt-card[data-preset-id="github-mcp"]');
-  card.querySelector('.mkt-install-btn').click();
+  const { doc, posts } = await setupSettings(t);
+  const card = doc.querySelector('.mcp-repo-card[data-preset-id="github-mcp"]');
+  card.querySelector('[data-install-preset]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
-  const dialog = doc.getElementById('marketplace-install-dialog');
+  const dialog = doc.getElementById('mcp-install-dialog');
   assert.equal(dialog.classList.contains('is-closed'), false, 'o modal de credenciais deve abrir');
-  const field = doc.querySelector('#marketplace-install-fields input[data-env-name]');
+  const field = doc.querySelector('#mcp-install-fields input[data-env-name]');
   assert.ok(field, 'o campo da credencial deve ser criado');
   assert.equal(field.type, 'password', 'a credencial não pode ser exibida em texto puro');
-  assert.equal(posts.length, 0, 'não deve instalar antes de receber a credencial');
+  assert.equal(posts.filter(post => post.url.endsWith('/api/mcp/presets/install')).length, 0, 'não deve instalar antes de receber a credencial');
 });
 
 test('marketplace installs a server after the credential is confirmed', async t => {
-  const { doc, posts } = await setupMarketplace(t);
-  const card = doc.querySelector('.mkt-card[data-preset-id="github-mcp"]');
-  card.querySelector('.mkt-install-btn').click();
+  const { doc, posts } = await setupSettings(t);
+  const card = doc.querySelector('.mcp-repo-card[data-preset-id="github-mcp"]');
+  card.querySelector('[data-install-preset]').click();
   await new Promise(resolve => setTimeout(resolve, 20));
-  const field = doc.querySelector('#marketplace-install-fields input[data-env-name]');
+  const field = doc.querySelector('#mcp-install-fields input[data-env-name]');
   field.value = 'token-de-teste';
-  doc.getElementById('marketplace-install-confirm').click();
+  doc.getElementById('mcp-install-confirm').click();
   await new Promise(resolve => setTimeout(resolve, 60));
   assert.ok(posts.length >= 1, 'a instalação deve chamar a API do backend');
-  assert.equal(posts[0].url.endsWith('/api/mcp/presets/install'), true);
-  assert.equal(posts[0].body.id, 'github-mcp');
-  assert.equal(posts[0].body.env.GITHUB_PERSONAL_ACCESS_TOKEN, 'token-de-teste');
+  const install = posts.find(post => post.url.endsWith('/api/mcp/presets/install'));
+  assert.ok(install);
+  assert.equal(install.body.id, 'github-mcp');
+  assert.equal(install.body.env.GITHUB_PERSONAL_ACCESS_TOKEN, 'token-de-teste');
 });
 
 test('settings panel exposes the marketplace toolbar and install dialog', async t => {
@@ -169,7 +143,7 @@ test('settings panel exposes the marketplace toolbar and install dialog', async 
 
 test('Registry directory requires three characters and renders unverified results safely', async t => {
   const malicious = '<img src=x onerror=alert(1)>';
-  const { doc, registrySearches } = await setupMarketplace(t, { registryPages: [{
+  const { doc, registrySearches } = await setupSettings(t, { registryPages: [{
     servers: [
       { id: 'mcp-registry-supported', name: 'io.github.demo/server', version: '1.0.0', description: malicious,
         category: 'Dados', source_label: 'Diretório oficial · não verificado pelo ULTRON', transport: 'stdio',
@@ -205,7 +179,7 @@ test('Registry directory keeps its cursor and installs only after explicit crede
     package: '@demo/one', package_version: '1.0.0', args: [], url: '', required_env: ['DEMO_TOKEN'],
     secret_env: ['DEMO_TOKEN'], install_supported: true, unsupported_reason: '' };
   const second = { ...first, id: 'mcp-registry-two', name: 'io.github.demo/two', version: '2.0.0', package: '@demo/two' };
-  const { doc, posts, registrySearches } = await setupMarketplace(t, { registryPages: [
+  const { doc, posts, registrySearches } = await setupSettings(t, { registryPages: [
     { servers: [first], next_cursor: 'next-2' }, { servers: [second], next_cursor: '' },
   ] });
   const search = doc.getElementById('mcp-registry-search');
@@ -219,12 +193,12 @@ test('Registry directory keeps its cursor and installs only after explicit crede
   assert.equal(doc.getElementById('mcp-registry-grid').querySelectorAll('.mcp-registry-card').length, 2);
 
   doc.querySelector('[data-registry-id="mcp-registry-one"] button').click();
-  assert.match(doc.getElementById('marketplace-install-review').textContent, /não verificado pelo ULTRON/);
-  const credential = doc.querySelector('#marketplace-install-fields input');
+  assert.match(doc.getElementById('mcp-install-review').textContent, /não verificado pelo ULTRON/);
+  const credential = doc.querySelector('#mcp-install-fields input');
   assert.ok(credential);
   assert.equal(credential.type, 'password');
   credential.value = 'registry-secret-test';
-  doc.getElementById('marketplace-install-confirm').click();
+  doc.getElementById('mcp-install-confirm').click();
   await new Promise(resolve => setTimeout(resolve, 40));
   const install = posts.find(post => post.url === '/api/mcp/registry/install');
   assert.equal(install.body.name, first.name);

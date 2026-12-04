@@ -55,8 +55,9 @@ function hasSkillChanges() {
 }
 
 function updateSave() {
+  if (!saveButton) return;
   saveButton.disabled = saving || (!serviceDirty && !hasSkillChanges());
-  if (!saveButton.disabled) status.textContent = "Há alterações para salvar.";
+  if (!saveButton.disabled && status) status.textContent = "Há alterações para salvar.";
 }
 
 export function markIntegrationChange() {
@@ -71,7 +72,7 @@ export function hasServiceDraft() {
 export function clearIntegrationDraft(message = "") {
   serviceDirty = false;
   for (const changes of Object.values(pendingSkills)) changes.clear();
-  status.textContent = message;
+  if (status) status.textContent = message;
   updateSave();
 }
 
@@ -80,26 +81,26 @@ export function bindIntegrationSave(save) {
     if (saving) return false;
     if (!serviceDirty && !hasSkillChanges()) return true;
     saving = true;
-    serviceContent.inert = true;
-    skillsPanel.inert = true;
+    if (serviceContent) serviceContent.inert = true;
+    if (skillsPanel) skillsPanel.inert = true;
     updateSave();
-    status.textContent = "Salvando integrações…";
+    if (status) status.textContent = "Salvando integrações…";
     try {
       await save({ services: serviceDirty, skills: hasSkillChanges() });
       clearIntegrationDraft("Integrações salvas.");
       return true;
     } catch (error) {
-      status.textContent = error.message;
+      if (status) status.textContent = error.message;
       return false;
     } finally {
       saving = false;
-      serviceContent.inert = false;
-      skillsPanel.inert = false;
+      if (serviceContent) serviceContent.inert = false;
+      if (skillsPanel) skillsPanel.inert = false;
       saveButton.disabled = !serviceDirty && !hasSkillChanges();
       renderSkills();
     }
   }
-  saveButton.addEventListener("click", run);
+  saveButton?.addEventListener("click", run);
   return run;
 }
 
@@ -124,10 +125,13 @@ function selectTab(name) {
   }
   byId("integration-panel-" + name).append(serviceContent);
   const [title, description] = descriptions[name];
-  byId("integration-service-title").textContent = title;
-  byId("integration-service-description").textContent = description;
-  byId("integration-plugin-catalog").hidden = name !== "plugins";
-  byId("tab-panel-mcp").dispatchEvent(new Event("integration-category-changed"));
+  const serviceTitle = byId("integration-service-title");
+  const serviceDescription = byId("integration-service-description");
+  const pluginCatalog = byId("integration-plugin-catalog");
+  if (serviceTitle) serviceTitle.textContent = title;
+  if (serviceDescription) serviceDescription.textContent = description;
+  if (pluginCatalog) pluginCatalog.hidden = name !== "plugins";
+  byId("tab-panel-mcp")?.dispatchEvent(new Event("integration-category-changed"));
 }
 
 tabs.forEach((tab, index) => {
@@ -307,7 +311,7 @@ let resultKey = "";
 function searchEntries() {
   const entries = [...byId("mcp-connected-list").querySelectorAll("[data-id]")].map(card => ({
     id: card.dataset.id,
-    category: card.dataset.integrationCategory,
+    category: integrationCategory(card.dataset.id || ""),
     name: card.querySelector(".mcp-card-name").textContent,
     detail: card.querySelector(".integration-access-note")?.textContent || "",
   }));
@@ -318,6 +322,14 @@ function searchEntries() {
       name: card.querySelector(".mcp-repo-name").textContent,
       detail: card.querySelector(".mcp-repo-desc").textContent,
       preset: true,
+    });
+  }
+  for (const card of byId("mcp-registry-grid")?.querySelectorAll("[data-registry-id]") || []) {
+    entries.push({
+      id: card.dataset.registryId,
+      category: "mcp",
+      name: card.querySelector(".mkt-card-name")?.textContent || card.dataset.registryId,
+      detail: card.querySelector(".mkt-card-desc")?.textContent || "",
     });
   }
   for (const skill of installedSkills) {
@@ -346,7 +358,7 @@ function showSearchEntry(entry) {
     try {
       if (!Array.isArray(JSON.parse(byId("setting-mcp").value))) throw new Error();
     } catch {
-      status.textContent = "Corrija o JSON avançado antes de abrir um resultado de servidor.";
+      if (status) status.textContent = "Corrija o JSON avançado antes de abrir um resultado de servidor.";
       byId("setting-mcp").focus();
       return;
     }
@@ -364,7 +376,7 @@ function showSearchEntry(entry) {
       target = focusMarketplacePreset(entry.id);
     } else {
       const filter = byId("mcp-attention-only");
-      if (filter.checked && !entry.preset) filter.click();
+      if (filter?.checked && !entry.preset) filter.click();
       const list = byId(entry.preset ? "mcp-repo-grid" : "mcp-connected-list");
       const dataKey = entry.preset ? "presetId" : "id";
       target = [...list.querySelectorAll(entry.preset ? "[data-preset-id]" : "[data-id]")].find(card => card.dataset[dataKey] === entry.id);
@@ -446,9 +458,9 @@ export function connectorAccess(server, health) {
       }
       return ["verify", "Acesso Google a confirmar", "Peça ao ULTRON: Liste minhas agendas do Google."];
     case "second-brain":
-      return has("SECOND_BRAIN_GITHUB_TOKEN") && server.args.length === 3
-        ? ["configured", "Repositório vinculado", "Use a aba Segundo cérebro para sincronizar as memórias."]
-        : ["missing", "Vínculo pendente", "Vincule o repositório privado na aba Segundo cérebro."];
+      return server.url === "https://mcp.notion.com/mcp"
+        ? ["configured", "Notion · OAuth", "Use a aba Segundo cérebro para gerenciar a autorização e sincronizar memórias."]
+        : ["missing", "Conexão pendente", "Conecte sua conta Notion pela aba Segundo cérebro."];
     case "github-mcp":
       return has("GITHUB_PERSONAL_ACCESS_TOKEN")
         ? ["configured", "Token configurado", "Consulte um repositório privado para confirmar o acesso."]

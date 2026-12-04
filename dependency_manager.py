@@ -257,12 +257,12 @@ class DependencyManager:
                 errors.append("Instale Node.js com npm e execute a operação novamente.")
 
         if by_name.get("Interface", {}).get("ok") is False:
-            node = shutil.which("node")
-            if node:
-                run_step([node, self.frontend / "build-recovered.mjs"], self.frontend,
+            npm = self.npm()
+            if npm:
+                run_step([*npm, "run", "build"], self.frontend,
                          "Não foi possível gerar os arquivos da interface.")
             else:
-                errors.append("Node.js é necessário para gerar os arquivos da interface.")
+                errors.append("Node.js com npm é necessário para gerar os arquivos da interface.")
         if action == "repair" and by_name.get("Conectores MCP", {}).get("ok") is False:
             errors.extend(self.repair_mcp_binaries())
         return errors

@@ -15,6 +15,14 @@ import "./persona-theme.css";
 import "./settings.css";
 import { initSettings } from "./settings.ts";
 import { initFileActionApproval } from "./file-action-approval.ts";
+import "./second-brain.js";
+import "./ultron-remote-panel.js";
+import "./settings-capabilities.js";
+import "./settings-background.js";
+import "./settings-personalization.js";
+import "./settings-integration.js";
+import { refreshExternalKeySummaries } from "./provider-key-bank.js";
+import { startupPersona as getStartupPersona } from "./startup-persona.js";
 import { installParticleProjections } from './particle-projections.ts';
 import { installHolographicWorkspace } from './holographic-workspace.ts';
 import {
@@ -8181,8 +8189,8 @@ const holoWorkspace=installHolographicWorkspace(value=>orb.setLandscapeIntensity
 installParticleProjections();
 const actionEffects = installActionEffectsLayer();
 (window as unknown as { actionEffects: typeof actionEffects }).actionEffects = actionEffects;
-let activePersona:Persona='elo';
-let activeChatProvider: 'gemini' | 'openai' | 'anthropic' = 'gemini';
+let activePersona:Persona=getStartupPersona();
+let activeChatProvider = 'gemini';
 let personaSwitching=false;
 function showPersona(persona:Persona) {
   const changed = persona !== activePersona;
@@ -8190,7 +8198,7 @@ function showPersona(persona:Persona) {
   if (typeof actionEffects !== 'undefined') actionEffects.setFaceMode(false);
   if (changed) {
     clearAllHuds();
-    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent !== "undefined") {
       window.dispatchEvent(new CustomEvent("elo:close-all-huds", { detail: { target: "all", reason: "persona_switch" } }));
     }
     if (typeof actionEffects !== 'undefined') actionEffects.clear();
@@ -8213,6 +8221,7 @@ function showPersona(persona:Persona) {
     }
   }
   document.documentElement.dataset.persona=persona;
+  if (typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("elo:persona-switch", { detail: { persona } }));
   const label=document.getElementById('assistant-label');
   if(label) label.textContent=`${personaName(persona).toUpperCase()} NEURAL`;
   document.title=`${personaName(persona)} Neural`;
@@ -8254,7 +8263,8 @@ function applyPerformanceConfig(cfg: unknown): void {
 }
 window.addEventListener('elo:config-updated', (event) => {
   const detail = (event as CustomEvent).detail;
-  if (['gemini', 'openai', 'anthropic'].includes(detail?.reasoning?.chat_provider)) {
+  refreshExternalKeySummaries(detail);
+  if (typeof detail?.reasoning?.chat_provider === 'string') {
     activeChatProvider = detail.reasoning.chat_provider;
   }
   configurePersonaNames(detail);
@@ -8264,7 +8274,8 @@ window.addEventListener('elo:config-updated', (event) => {
 });
 fetch('/api/config').then(response => response.ok ? response.json() : null).then(cfg => {
   if (cfg) {
-    if (['gemini', 'openai', 'anthropic'].includes(cfg?.reasoning?.chat_provider)) {
+    refreshExternalKeySummaries(cfg);
+    if (typeof cfg?.reasoning?.chat_provider === 'string') {
       activeChatProvider = cfg.reasoning.chat_provider;
     }
     configurePersonaNames(cfg);
@@ -8299,7 +8310,7 @@ async function activatePersona(persona:Persona) {
   } finally {personaSwitching=false;}
 }
 Object.assign(window, { activatePersona });
-const startupPersona: Persona = new URLSearchParams(location.search).get('persona') === 'jinx' ? 'jinx' : 'elo';
+const startupPersona: Persona = getStartupPersona();
 if (startupPersona === 'jinx') showPersona(startupPersona);
 if (personaToggleLabelEl) personaToggleLabelEl.textContent = personaName(startupPersona);
 if (personaToggleButtonEl) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { inviteQrDataURL } from '../recovered/assets/ultron-remote-qr.js';
+import { inviteQrDataURL } from '../frontend/src/ultron-remote-qr.js';
 
 const token = 'A'.repeat(43);
 const invite = 'https://ultron-example.trycloudflare.com/remote/pair#' + token;
@@ -21,4 +21,3 @@ test('rejects links outside the existing private pairing flow', () => {
     assert.throws(() => inviteQrDataURL(url));
   }
 });
-

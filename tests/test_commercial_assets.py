@@ -71,7 +71,7 @@ class CommercialAssetsTests(unittest.TestCase):
         self.assertTrue(ico_path.is_file(), "Missing root ultron.ico for executable build")
         self._assert_valid_windows_ico(ico_path.read_bytes())
 
-    def test_recovered_build_uses_ultron_and_jinx_icons_without_startup_tutorial(self):
+    def test_production_build_uses_ultron_and_jinx_icons_without_startup_tutorial(self):
         for folder, count in (("ultron-icons", 11), ("jinx-icons", 10)):
             files = sorted((FRONTEND / "dist" / folder).glob("*.ico"))
             self.assertEqual(len(files), count)

@@ -257,11 +257,6 @@ test('sendChatMessage in main.ts avoids duplicate text reply during active Live 
   assert.equal(chatInputEl.disabled, false, 'text input remains available after sending during an active Live session');
   assert.equal(sendButtonEl.disabled, false, 'send button is restored after routing text into the Live session');
 
-  const activeBundle = readFileSync(new URL('../frontend/recovered/assets/index-HTZ7x6qY-painel-v3.js', import.meta.url), 'utf8');
-  assert.ok(activeBundle.includes('if(jl=!0,Kc=0,Qn.disabled=!1,Ru.disabled=!1,'), 'served Live-ready handler must enable typed chat');
-  assert.ok(activeBundle.includes('Ru.disabled=dn&&!canTextSend'), 'served chat handler must restore sending while Live is ready');
-  assert.ok(activeBundle.includes('jl=!1,Qn.disabled=!0,Ru.disabled=!0,xo.length=0'), 'served reconnect handler must pause text while the Live session reconnects');
-
   // Now simulate fallback when backend Live session already closed right before POST arrived
   fakeResponse = { ok: true, json: async () => ({ reply: 'Resumo no chat de texto', routed: 'text' }) };
   ctx.liveActive = false;

@@ -438,6 +438,8 @@
               </span>
               <span>Geral & Chave</span>
             </button>
+            <button class="settings-tab-btn" data-tab="personalization" type="button"><span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg></span><span>Personalização</span></button>
+            <button class="settings-tab-btn" data-tab="system" type="button"><span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h5m5 0h8M3 17h10m5 0h3"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></span><span>Sistema</span></button>
             <button class="settings-tab-btn" data-tab="voice" type="button">
               <span class="tab-icon">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -492,6 +494,22 @@
                 </svg>
               </span>
               <span>Cotas &amp; Consumo IA</span>
+            </button>
+            <button class="settings-tab-btn" data-tab="second-brain" type="button">
+              <span class="tab-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 5a4 4 0 0 0-7 3 4 4 0 0 0 0 8 4 4 0 0 0 7 3m0-14a4 4 0 0 1 7 3 4 4 0 0 1 0 8 4 4 0 0 1-7 3M12 5v14M5 8h3m8 8h3"/>
+                </svg>
+              </span>
+              <span>Segundo cérebro</span>
+            </button>
+            <button class="settings-tab-btn" data-tab="remote-access" type="button">
+              <span class="tab-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-3-10 2 2 4-4"/>
+                </svg>
+              </span>
+              <span>Acesso remoto</span>
             </button>
             <button class="settings-tab-btn" data-tab="updates" type="button">
               <span class="tab-icon">
@@ -631,6 +649,144 @@
                 <div id="provider-keys-status" role="status" aria-live="polite" class="provider-keys-status"></div>
                 <div id="provider-key-banks" class="provider-key-banks"></div>
               </section>
+
+
+              <details class="settings-fold" data-provider-keys="openrouter">
+                <summary class="settings-section-title">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="7.5" cy="15.5" r="5.5"/>
+                  <path d="m21 2-9.6 9.6"/>
+                  <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+                </svg>
+                  <span class="provider-heading">
+                    <span>Chaves do OpenRouter</span>
+                    <span class="provider-key-summary" data-key-summary="openrouter" aria-live="polite">
+                      <span class="provider-key-identity">Carregando chave…</span>
+                      <span class="provider-key-test" hidden></span>
+                    </span>
+                  </span>
+                </summary>
+                <p class="settings-desc">Adicione ou teste uma chave para usar o OpenRouter no raciocínio externo.</p>
+                <div class="settings-gemini-links-row">
+                <a
+                  id="settings-openrouter-link"
+                  href="https://openrouter.ai/settings/keys"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="settings-pill-link settings-pill-link-primary"
+                  title="Abrir OpenRouter no navegador para criar uma chave de API"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="7.5" cy="15.5" r="5.5"/>
+                    <path d="m21 2-9.6 9.6"/>
+                    <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+                  </svg>
+                  <span>Gerar chave grátis no OpenRouter</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M7 17 17 7"/>
+                    <path d="M7 7h10v10"/>
+                  </svg>
+                </a>
+                </div>
+                <div class="settings-form-group">
+                  <label class="settings-label" for="setting-openrouter-key">Adicionar chave OpenRouter</label>
+                  <div class="settings-input-row">
+                    <input id="setting-openrouter-key" class="settings-input" type="password" maxlength="1000" placeholder="Cole sua chave OpenRouter aqui..." autocomplete="off" />
+                    <input id="setting-openrouter-label" class="settings-input settings-key-label-input" type="text" placeholder="Apelido opcional (ex: Principal)" aria-label="Apelido da chave OpenRouter" maxlength="60" autocomplete="off" />
+                    <button id="setting-openrouter-save-key" class="settings-btn-inline settings-btn-primary-soft" type="button">Salvar chave</button>
+                    <button id="setting-openrouter-test-key" class="settings-btn-inline" type="button">Testar chave</button>
+                  </div>
+                  <div id="setting-openrouter-test-status" role="status" aria-live="polite" style="font-size:0.8rem; margin-top:6px;"></div>
+                  <div class="api-key-bank-box">
+                    <div class="api-key-bank-header">
+                      <span class="api-key-bank-title">Chaves salvas</span>
+                      <span id="setting-openrouter-bank-summary" class="api-key-bank-summary">Carregando banco...</span>
+                    </div>
+                    <div id="setting-openrouter-bank-list" class="api-key-bank-list"></div>
+                  </div>
+                </div>
+                <div class="settings-form-group">
+                  <label class="settings-label" for="setting-openrouter-model">Modelo OpenRouter</label>
+                  <input id="setting-openrouter-model" class="settings-input" type="text" maxlength="200" />
+                  <select id="setting-openrouter-models" class="settings-input" aria-label="Selecionar modelo OpenRouter" hidden></select>
+                </div>
+              </details>
+              <details class="settings-fold" data-provider-keys="groq">
+                <summary class="settings-section-title">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="7.5" cy="15.5" r="5.5"/>
+                  <path d="m21 2-9.6 9.6"/>
+                  <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+                </svg>
+                  <span class="provider-heading">
+                    <span>Chaves do Groq</span>
+                    <span class="provider-key-summary" data-key-summary="groq" aria-live="polite">
+                      <span class="provider-key-identity">Carregando chave…</span>
+                      <span class="provider-key-test" hidden></span>
+                    </span>
+                  </span>
+                </summary>
+                <p class="settings-desc">Adicione ou teste uma chave para usar o Groq no raciocínio externo.</p>
+                <div class="settings-gemini-links-row">
+                <a
+                  id="settings-groq-link"
+                  href="https://console.groq.com/keys"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="settings-pill-link settings-pill-link-primary"
+                  title="Abrir GroqCloud no navegador para criar uma chave de API"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="7.5" cy="15.5" r="5.5"/>
+                    <path d="m21 2-9.6 9.6"/>
+                    <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+                  </svg>
+                  <span>Gerar chave grátis no GroqCloud</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M7 17 17 7"/>
+                    <path d="M7 7h10v10"/>
+                  </svg>
+                </a>
+                </div>
+                <div class="settings-form-group">
+                  <label class="settings-label" for="setting-groq-key">Adicionar chave Groq</label>
+                  <div class="settings-input-row">
+                    <input id="setting-groq-key" class="settings-input" type="password" maxlength="1000" placeholder="Cole sua chave Groq aqui..." autocomplete="off" />
+                    <input id="setting-groq-label" class="settings-input settings-key-label-input" type="text" placeholder="Apelido opcional (ex: Principal)" aria-label="Apelido da chave Groq" maxlength="60" autocomplete="off" />
+                    <button id="setting-groq-save-key" class="settings-btn-inline settings-btn-primary-soft" type="button">Salvar chave</button>
+                    <button id="setting-groq-test-key" class="settings-btn-inline" type="button">Testar chave</button>
+                  </div>
+                  <div id="setting-groq-test-status" role="status" aria-live="polite" style="font-size:0.8rem; margin-top:6px;"></div>
+                  <div class="api-key-bank-box">
+                    <div class="api-key-bank-header">
+                      <span class="api-key-bank-title">Chaves salvas</span>
+                      <span id="setting-groq-bank-summary" class="api-key-bank-summary">Carregando banco...</span>
+                    </div>
+                    <div id="setting-groq-bank-list" class="api-key-bank-list"></div>
+                  </div>
+                </div>
+                <div class="settings-form-group">
+                  <label class="settings-label" for="setting-groq-model">Modelo Groq</label>
+                  <input id="setting-groq-model" class="settings-input" type="text" maxlength="200" />
+                  <select id="setting-groq-models" class="settings-input" aria-label="Selecionar modelo Groq" hidden></select>
+                </div>
+              </details>
+              <details class="settings-fold">
+                <summary class="settings-section-title">Configurar raciocínio externo</summary>
+                <label class="settings-label">
+                  <input id="setting-reasoning-enabled" type="checkbox" />
+                  Usar raciocínio externo automaticamente em tarefas complexas
+                </label>
+                <p>O Gemini envia o contexto necessário ao provedor escolhido. Se houver falha ou limite de cota, tenta os demais provedores configurados. Requer permissão de internet.</p>
+                <label class="settings-label" for="setting-reasoning-priority">Provedor prioritário</label>
+                <select id="setting-reasoning-priority" class="settings-input">
+                  <option value="openrouter">OpenRouter</option>
+                  <option value="groq">Groq</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="anthropic">Anthropic</option>
+                </select>
+              </details>
+
 
               <div class="settings-form-group">
                 <label class="settings-label" for="setting-user-name">Seu Nome (Como o ULTRON deve te chamar)</label>
@@ -981,6 +1137,8 @@
                 <!-- Select oculto para sincronização e compatibilidade de formulários -->
                 <select id="setting-jinx-voice" class="settings-input" style="display:none;" aria-label="Voz da Jinx"></select>
               </div>
+
+              <fieldset class="settings-form-group app-icon-fieldset"><legend class="settings-label">Efeitos de voz</legend><label class="settings-label" for="voice-effect-elo">ULTRON <span id="voice-effect-elo-value">0%</span></label><input id="voice-effect-elo" type="range" min="0" max="100" value="0" /><label class="settings-label" for="voice-effect-jinx">JINX <span id="voice-effect-jinx-value">0%</span></label><input id="voice-effect-jinx" type="range" min="0" max="100" value="0" /></fieldset>
             </div>
 
             <!-- Tab 3: Localização & Clima -->
@@ -1068,6 +1226,20 @@
 
             <!-- Tab 5: Conexões MCP -->
             <div id="tab-panel-mcp" class="settings-tab-panel">
+              <form id="integration-search-form" class="integration-search" role="search">
+                <label class="settings-label" for="integration-search">Buscar nas integrações</label>
+                <div class="settings-input-row"><input id="integration-search" class="settings-input" type="search" placeholder="Ex.: GitHub, Notion ou pesquisa" autocomplete="off" aria-controls="integration-search-results" /></div>
+                <div id="integration-search-results" class="integration-search-results" hidden><p id="integration-search-summary" class="settings-desc" role="status"></p><ul id="integration-search-list"></ul></div>
+              </form>
+              <div class="integration-tabs" role="tablist" aria-label="Tipos de integração">
+                <button id="integration-tab-mcp" class="settings-tab-btn is-active" type="button" role="tab" data-integration-tab="mcp" aria-controls="integration-panel-mcp" aria-selected="true" tabindex="0">MCPs</button>
+                <button id="integration-tab-connectors" class="settings-tab-btn" type="button" role="tab" data-integration-tab="connectors" aria-controls="integration-panel-connectors" aria-selected="false" tabindex="-1">Conectores</button>
+                <button id="integration-tab-plugins" class="settings-tab-btn" type="button" role="tab" data-integration-tab="plugins" aria-controls="integration-panel-plugins" aria-selected="false" tabindex="-1">Plugins</button>
+                <button id="integration-tab-skills" class="settings-tab-btn" type="button" role="tab" data-integration-tab="skills" aria-controls="integration-panel-skills" aria-selected="false" tabindex="-1">Habilidades</button>
+              </div>
+              <section id="integration-panel-mcp" role="tabpanel" aria-labelledby="integration-tab-mcp">
+                <div id="integration-service-content">
+
               <div class="mcp-panel-header">
                 <div>
                   <h3 class="settings-section-title" style="margin:0;">
@@ -1077,11 +1249,11 @@
                       <line x1="9" y1="2" x2="9" y2="6"/>
                       <line x1="15" y1="2" x2="15" y2="6"/>
                     </svg>
-                    <span>Motores & Ferramentas MCP</span>
+                    <span id="integration-service-title">Servidores MCP</span>
                   </h3>
-                  <p class="settings-desc" style="margin:4px 0 0 0;">Conecte ferramentas, automações e motores do ecossistema ULTRON Neural via servidores MCP configurados.</p>
+                  <p id="integration-service-description" class="settings-desc" style="margin:4px 0 0 0;">Ferramentas externas conectadas por servidores MCP.</p>
                 </div>
-                <div class="mcp-header-actions">
+                <div id="integration-manual-actions" class="mcp-header-actions">
                   <button id="mcp-btn-add" class="settings-btn-inline" type="button">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
                       <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -1105,13 +1277,16 @@
               <div id="mcp-cards-view" class="mcp-cards-view">
                 <p class="settings-desc">Clique em Testar no cartão para salvar a configuração atual e validar a conexão MCP.</p>
                 <div class="mcp-section-subheader">
-                  <span class="mcp-section-label">Servidores MCP conectados</span>
+                  <span id="integration-installed-label" class="mcp-section-label">Integrações instaladas</span>
                   <span id="mcp-connected-count" class="mcp-count-badge">0</span>
                 </div>
+                <label class="settings-desc"><input type="checkbox" id="mcp-attention-only" /> Mostrar apenas itens que precisam de atenção</label>
+                <p id="mcp-overview" class="integration-overview" role="status" aria-live="polite"></p>
 
                 <div id="mcp-connected-list" class="mcp-list-container">
                   <!-- Dynamic cards injected via settings.ts -->
                 </div>
+                <p id="integration-service-empty" class="settings-desc" hidden></p>
 
                 <!-- Repositório de MCPs Populares / Ecossistema ULTRON -->
                 <div class="mcp-repo-wrapper">
@@ -1183,7 +1358,18 @@
                 <p class="settings-desc">Edição avançada em JSON bruto dos servidores MCP do motor ULTRON:</p>
                 <textarea id="setting-mcp" class="settings-textarea" spellcheck="false" placeholder='{\n  "servers": [\n    ...\n  ]\n}'></textarea>
               </div>
-            </div>
+
+                </div>
+              </section>
+              <section id="integration-panel-connectors" role="tabpanel" aria-labelledby="integration-tab-connectors" hidden></section>
+              <section id="integration-panel-plugins" role="tabpanel" aria-labelledby="integration-tab-plugins" hidden></section>
+              <section id="integration-panel-skills" role="tabpanel" aria-labelledby="integration-tab-skills" hidden>
+                <div class="settings-form-group integration-persona"><label class="settings-label" for="integration-skill-persona">Habilidades de</label><select id="integration-skill-persona" class="settings-input"><option value="elo">ULTRON</option><option value="jinx">JINX</option></select></div>
+                <p class="settings-desc">As habilidades orientam como o agente responde e executa tarefas.</p>
+                <div id="integration-skills-summary" class="integration-overview" role="status" aria-live="polite"></div><div id="integration-skills-list" class="mcp-list-container"></div>
+              </section>
+              <div class="integration-save-row"><p id="integration-save-status" class="settings-desc" role="status" aria-live="polite"></p><button id="integration-save" class="settings-btn-save" type="button" disabled>Salvar integrações</button></div>
+</div>
 
             <!-- Tab 6: Conatus & Emoções (Monitor Somente Leitura) -->
             <div id="tab-panel-conatus" class="settings-tab-panel">
@@ -1227,6 +1413,79 @@
             </div>
 
             <!-- Tab 7: Cotas & Telemetria de IA -->
+
+            <div id="tab-panel-personalization" class="settings-tab-panel">
+              <h3 class="settings-section-title">Personalização do agente</h3>
+              <div class="settings-form-group"><label class="settings-label" for="setting-startup-persona">Agente ao iniciar</label><select id="setting-startup-persona" class="settings-input"><option value="elo">ULTRON</option><option value="jinx">JINX</option></select><p id="startup-persona-hint" class="settings-desc">A escolha vale para a próxima abertura do aplicativo.</p></div>
+              <fieldset class="settings-form-group app-icon-fieldset"><legend class="settings-label">Ícone do ULTRON</legend><div id="setting-app-icons" class="app-icon-options"></div></fieldset>
+              <fieldset class="settings-form-group app-icon-fieldset"><legend class="settings-label">Ícone da JINX</legend><div id="setting-jinx-icons" class="app-icon-options"></div></fieldset>
+              <div class="settings-form-group"><label class="settings-label" for="wake-phrase">Frase para ativação por voz no navegador</label><input id="wake-phrase" class="settings-input" type="text" maxlength="80" value="ULTRON" /><div class="settings-input-row"><button id="wake-toggle" class="settings-btn-inline" type="button" aria-pressed="false">Ativar escuta local</button><span id="wake-listening-indicator" hidden aria-live="polite">Escuta local ativa</span></div><p id="wake-status" class="settings-desc" role="status" aria-live="polite">A escuta usa o reconhecimento de fala do navegador enquanto esta tela estiver aberta.</p></div>
+            </div>
+            <div id="tab-panel-system" class="settings-tab-panel">
+              <h3 class="settings-section-title">Tarefas, rotinas e memória</h3>
+              <fieldset class="settings-form-group app-icon-fieldset"><legend class="settings-label">Tarefas em segundo plano</legend><label class="settings-label" for="task-queue-query">Pesquisar na memória da persona ativa</label><input id="task-queue-query" class="settings-input" type="text" maxlength="200" placeholder="Digite um termo de busca" /><button id="task-queue-start" class="settings-btn-inline" type="button">Iniciar pesquisa</button><p id="task-queue-status" class="settings-desc" role="status"></p><div id="task-queue-list"></div></fieldset>
+              <fieldset class="settings-form-group app-icon-fieldset"><legend class="settings-label">Rotinas de pesquisa</legend><label class="settings-label" for="routine-name">Nome da rotina</label><input id="routine-name" class="settings-input" maxlength="80" type="text" /><label class="settings-label" for="routine-query">Termo para pesquisar na memória</label><input id="routine-query" class="settings-input" maxlength="200" type="text" /><label class="settings-label" for="routine-schedule">Horário diário (opcional)</label><input id="routine-schedule" class="settings-input" type="time" /><p class="settings-desc">O horário é o do computador. As rotinas agendadas rodam com o aplicativo aberto.</p><button id="routine-create" class="settings-btn-inline" type="button">Salvar rotina</button><p id="routine-status" class="settings-desc" role="status"></p><div id="routine-list"></div></fieldset>
+              <fieldset id="settings-memory-facts" class="settings-form-group app-icon-fieldset"><legend class="settings-label">Propostas de memória</legend><button id="memory-facts-refresh" class="settings-btn-inline" type="button">Atualizar propostas</button><p id="memory-facts-status" class="settings-desc" role="status"></p><div id="memory-facts-list"></div></fieldset>
+              <details class="settings-fold" open><summary class="settings-section-title">Atalhos e instalador</summary><div class="settings-form-group"><button id="settings-desktop-shortcut" class="settings-btn-inline" type="button">Criar atalho na área de trabalho</button><p id="settings-desktop-shortcut-status" class="settings-desc" role="status"></p><button id="settings-installer-generate" class="settings-btn-inline" type="button">Gerar instalador</button><button id="settings-installer-folder" class="settings-btn-inline" type="button" hidden>Abrir pasta do instalador</button><p id="settings-installer-status" class="settings-desc" role="status"></p></div></details>
+            </div>
+<div id="tab-panel-second-brain" class="settings-tab-panel">
+              <h3 class="settings-section-title">Segundo cérebro no Notion</h3>
+              <p class="settings-desc">Vincule seu workspace pelo navegador. As memórias aprovadas do ULTRON e da JINX ficam em uma página compartilhada no Notion.</p>
+              <form id="second-brain-form" class="settings-form-group">
+                <p class="settings-desc">Ao conectar, o ULTRON abre o Notion no navegador para você autorizar. A autorização fica protegida no cofre local do Windows.</p>
+                <label class="settings-label"><input id="second-brain-auto" type="checkbox" /> Sincronizar memórias aprovadas enquanto o aplicativo estiver aberto</label>
+                <p class="settings-desc">A sincronização preserva as memórias que já estão no Notion e acrescenta fatos aprovados no ULTRON.</p>
+                <div class="settings-input-row">
+                  <button id="second-brain-connect" class="settings-btn-inline settings-btn-primary-soft" type="button">Conectar ao Notion</button>
+                  <button id="second-brain-pull" class="settings-btn-inline" type="button" disabled>Importar memórias</button>
+                  <button id="second-brain-sync" class="settings-btn-inline" type="button" disabled>Sincronizar agora</button>
+                  <button id="second-brain-disconnect" class="settings-btn-inline" type="button" disabled>Desvincular</button>
+                </div>
+                <p id="second-brain-status" class="settings-desc" role="status" aria-live="polite"></p>
+              </form>
+            </div>
+
+            <div id="tab-panel-remote-access" class="settings-tab-panel">
+              <h3 class="settings-section-title">Acesso remoto pelo navegador</h3>
+              <section id="ultron-remote-computer" class="settings-form-group">
+                <p class="settings-desc">Abra o ULTRON pelo navegador do celular usando um QR Code e um código recebido por e-mail.</p>
+                <p id="ultron-remote-host-status" class="settings-desc" role="status" aria-live="polite">Verificando o acesso remoto…</p>
+                <label class="settings-label" for="ultron-remote-provider">Transporte</label>
+                <select class="settings-input" id="ultron-remote-provider">
+                  <option value="funnel" selected>Tailscale Funnel (gratis, sem dominio)</option>
+                  <option value="cloudflare">Cloudflare Quick Tunnel (temporario)</option>
+                </select>
+                <label class="settings-label" for="ultron-remote-email">E-mail autorizado (so Cloudflare)</label>
+                <input class="settings-input" id="ultron-remote-email" type="email" maxlength="254" autocomplete="email" />
+                <label class="settings-label"><input id="ultron-remote-screen-allow" type="checkbox" /> Permitir ver a tela do computador</label>
+                <div class="settings-input-row">
+                  <button id="ultron-remote-refresh" class="settings-btn-inline" type="button">Atualizar</button>
+                  <button id="ultron-remote-pair" class="settings-btn-inline settings-btn-primary-soft" type="button" disabled>Gerar QR Code</button>
+                  <button id="ultron-remote-revoke" class="settings-btn-inline" type="button" disabled>Revogar acesso</button>
+                </div>
+                <div id="ultron-remote-invite-form" hidden>
+                  <figure id="ultron-remote-qr-preview" hidden style="margin: 1rem 0;">
+                    <img id="ultron-remote-qr-image" alt="QR Code para vincular o celular ao ULTRON" width="245" height="245" style="display:block; width:min(100%,245px); height:auto;" />
+                    <figcaption class="settings-desc">Aponte a câmera do celular para o QR Code. Confirme seu e-mail ao abrir o convite.</figcaption>
+                  </figure>
+                  <label class="settings-label" for="ultron-remote-invite-url">Link do aparelho autorizado</label>
+                  <div class="settings-input-row">
+                    <input id="ultron-remote-invite-url" class="settings-input" type="text" readonly autocomplete="off" spellcheck="false" />
+                    <button id="ultron-remote-copy" class="settings-btn-inline" type="button">Copiar</button>
+                  </div>
+                  <p class="settings-desc">O convite vale por 10 minutos e funciona uma vez. Gerar outro encerra a sessão anterior.</p>
+                </div>
+              </section>
+              <section id="ultron-remote-mobile" class="settings-form-group" hidden>
+                <p id="ultron-remote-mobile-status" class="settings-desc" role="status" aria-live="polite"></p>
+                <div class="settings-input-row">
+                  <button id="ultron-remote-watch" class="settings-btn-inline settings-btn-primary-soft" type="button">Ver tela do computador</button>
+                  <button id="ultron-remote-logout" class="settings-btn-inline" type="button">Desvincular este navegador</button>
+                </div>
+                <img id="ultron-remote-frame" alt="Tela do computador onde o ULTRON está aberto" hidden />
+              </section>
+            </div>
+
             <div id="tab-panel-telemetry" class="settings-tab-panel">
               <div class="mcp-panel-header">
                 <div>

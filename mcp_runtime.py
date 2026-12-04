@@ -50,10 +50,15 @@ class MCPRuntime:
             token = env.get(auth_env, '') if auth_env else ''
             if token:
                 headers['Authorization'] = f'Bearer {token}'
+            auth = None
+            if server.get('auth_mode') == 'oauth' and server.get('id') == 'second-brain':
+                import elo_notion_brain
+                auth = await elo_notion_brain.oauth_provider(
+                    interactive=elo_notion_brain.authorize_interactively())
 
             @asynccontextmanager
             async def remote_transport():
-                async with httpx2.AsyncClient(headers=headers) as http_client:
+                async with httpx2.AsyncClient(headers=headers, auth=auth) as http_client:
                     async with streamable_http_client(url, http_client=http_client) as streams:
                         yield streams
 

@@ -3113,146 +3113,44 @@ def _handle_api_memory_import(handler: http.server.BaseHTTPRequestHandler) -> No
         _api_failure(handler, "api/memory/import", exc)
 
 
-def _second_brain_credentials() -> tuple[str, str]:
-    """Retorna (repo, token) do MCP segundo cérebro, ou levanta ValueError."""
-    import elo_config
-    from secret_store import read_secrets
-    cfg = elo_config._read_config_json()
-    server = next((s for s in cfg.get("mcp_servers") or [] if s.get("id") == "second-brain"), None)
-    if not server or not server.get("enabled") or len(server.get("args") or []) < 3:
-        raise ValueError("O MCP Segundo cérebro não está vinculado.")
-    repo = str(server["args"][1])
+def _handle_api_second_brain_status(handler: http.server.BaseHTTPRequestHandler) -> None:
+    import elo_notion_brain
+    _json_response(handler, 200, elo_notion_brain.status())
+
+
+def _handle_api_second_brain_connect(handler: http.server.BaseHTTPRequestHandler) -> None:
     try:
-        secrets = read_secrets()
-    except RuntimeError:
-        secrets = {}
-    token = str(secrets.get("mcp_env", {}).get("second-brain", {}).get("SECOND_BRAIN_GITHUB_TOKEN") or "")
-    if not token:
-        raise ValueError("Token do segundo cérebro não encontrado no cofre. Vincule novamente.")
-    return repo, token
-
-
-def _github_sb(token: str, repo: str, suffix: str = "", body: dict | None = None) -> dict | None:
-    """Chama a API do GitHub para o segundo cérebro. Retorna dict ou None (404)."""
-    import urllib.request, urllib.error
-    url = "https://api.github.com/repos/" + repo + suffix
-    data = json.dumps(body).encode() if body else None
-    headers = {"Accept": "application/vnd.github+json", "Authorization": "Bearer " + token, "User-Agent": "ULTRON-Neural"}
-    if body:
-        headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, headers=headers, method="PUT" if body else "GET")
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            return json.loads(resp.read().decode())
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404 and not body:
-            return None
-        raise ValueError(f"GitHub retornou HTTP {exc.code}.") from None
-    except Exception:
-        raise ValueError("Não foi possível contatar o GitHub.") from None
-
-
-def _gh_device_request(client_id: str) -> dict:
-    """Inicia o GitHub Device Flow. Retorna {device_code, user_code, verification_uri, interval}."""
-    import urllib.request, urllib.parse
-    data = urllib.parse.urlencode({"client_id": client_id, "scope": "repo"}).encode()
-    req = urllib.request.Request("https://github.com/login/device/code", data=data,
-        headers={"Accept": "application/json", "User-Agent": "ULTRON-Neural", "Content-Type": "application/x-www-form-urlencoded"})
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            return json.loads(resp.read().decode())
-    except Exception:
-        raise ValueError("Não foi possível iniciar a autenticação com o GitHub.") from None
-
-
-def _gh_device_poll(client_id: str, device_code: str) -> dict:
-    """Verifica o status do Device Flow. Retorna {status, token?}."""
-    import urllib.request, urllib.parse
-    data = urllib.parse.urlencode({"client_id": client_id, "device_code": device_code, "grant_type": "urn:ietf:params:oauth:grant-type:device_code"}).encode()
-    req = urllib.request.Request("https://github.com/login/oauth/access_token", data=data,
-        headers={"Accept": "application/json", "User-Agent": "ULTRON-Neural", "Content-Type": "application/x-www-form-urlencoded"})
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            result = json.loads(resp.read().decode())
-        if "access_token" in result:
-            return {"status": "authorized", "token": result["access_token"]}
-        err = result.get("error", "")
-        if err == "authorization_pending":
-            return {"status": "pending"}
-        if err == "slow_down":
-            return {"status": "slow_down"}
-        if err == "expired_token":
-            return {"status": "expired"}
-        if err == "access_denied":
-            return {"status": "denied"}
-        return {"status": "error", "error": err or "unknown"}
-    except Exception:
-        raise ValueError("Não foi possível verificar a autenticação com o GitHub.") from None
-
-
-def _handle_api_second_brain_device_start(handler: http.server.BaseHTTPRequestHandler) -> None:
-    """Inicia o fluxo de autenticação via navegador (GitHub Device Flow)."""
-    try:
-        payload = _read_json_body(handler)
-        client_id = str(payload.get("client_id") or "").strip()
-        if not client_id:
-            raise ValueError("Informe o Client ID do GitHub OAuth.")
-        result = _gh_device_request(client_id)
-        _json_response(handler, 200, {"ok": True, **result})
-    except ValueError as exc:
-        _json_response(handler, 400, {"error": str(exc)})
+        import elo_notion_brain
+        if elo_config.get_config().get("permissions", {}).get("internet") is False:
+            raise ValueError("Habilite Pesquisa e acesso à internet em Sistema para conectar o Notion.")
+        result = elo_notion_brain.start_connection()
+        _json_response(handler, 200, result)
     except Exception as exc:
-        _api_failure(handler, "api/second-brain/device-start", exc)
+        _api_failure(handler, "api/second-brain/connect", exc)
 
 
-def _handle_api_second_brain_device_poll(handler: http.server.BaseHTTPRequestHandler) -> None:
-    """Verifica o status da autenticação via navegador e salva o token se autorizado."""
-    try:
-        payload = _read_json_body(handler)
-        client_id = str(payload.get("client_id") or "").strip()
-        device_code = str(payload.get("device_code") or "").strip()
-        repo = str(payload.get("repo") or "").strip()
-        if not client_id or not device_code:
-            raise ValueError("Informe client_id e device_code.")
-        result = _gh_device_poll(client_id, device_code)
-        if result.get("status") == "authorized" and result.get("token"):
-            from secret_store import read_secrets, write_secrets
-            secrets = read_secrets()
-            secrets.setdefault("mcp_env", {}).setdefault("second-brain", {})["SECOND_BRAIN_GITHUB_TOKEN"] = result["token"]
-            write_secrets(secrets)
-            result.pop("token", None)
-        _json_response(handler, 200, {"ok": True, **result})
-    except ValueError as exc:
-        _json_response(handler, 400, {"error": str(exc)})
-    except Exception as exc:
-        _api_failure(handler, "api/second-brain/device-poll", exc)
+def _handle_api_second_brain_oauth_callback(handler: http.server.BaseHTTPRequestHandler) -> None:
+    import html as html_module
+    import elo_notion_brain
+    status, message = elo_notion_brain.receive_callback(handler.path.partition("?")[2])
+    body = ("<!doctype html><html lang='pt-BR'><meta charset='utf-8'><title>ULTRON · Notion</title>"
+            "<body style='font:16px system-ui;background:#10131d;color:#fff;padding:3rem'>"
+            f"<h2>{html_module.escape(message)}</h2></body></html>").encode("utf-8")
+    handler.send_response(status)
+    handler.send_header("Content-Type", "text/html; charset=utf-8")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.send_header("Cache-Control", "no-store")
+    handler.end_headers()
+    handler.wfile.write(body)
 
 
 def _handle_api_second_brain_pull(handler: http.server.BaseHTTPRequestHandler) -> None:
-    """Puxa memórias do repositório GitHub vinculado e importa para a memória local."""
     try:
-        import base64, re
-        import elo_memory
-        repo, token = _second_brain_credentials()
-        managed = "<!-- ultron:approved-memory -->\n"
-        imported = updated = skipped = 0
-        for persona, agent in [["elo", "ultron"], ["jinx", "jinx"]]:
-            old = _github_sb(token, repo, "/contents/memorias/" + agent + ".md")
-            if not old or old.get("type") != "file" or old.get("encoding") != "base64":
-                continue
-            previous = base64.b64decode(old["content"]).decode("utf-8", "ignore")
-            if not previous.startswith(managed):
-                continue
-            items = [{"label": m.group(1).replace("\\", "").strip(), "value": m.group(2).replace("\\", "").strip()}
-                     for m in re.finditer(r"^-\s*\*\*(.+?):\*\*\s*(.+)$", previous, re.MULTILINE)]
-            if not items:
-                continue
-            with elo_memory.persona_scope(persona):
-                result = elo_memory.import_facts(items)
-            imported += result["imported"]
-            updated += result["updated"]
-            skipped += result["skipped"]
-        _json_response(handler, 200, {"ok": True, "imported": imported, "updated": updated, "skipped": skipped})
+        import elo_notion_brain
+        if elo_config.get_config().get("permissions", {}).get("internet") is False:
+            raise ValueError("Habilite Pesquisa e acesso à internet em Sistema para usar o Notion.")
+        result = elo_notion_brain.pull()
+        _json_response(handler, 200, {"ok": True, **result})
     except ValueError as exc:
         _json_response(handler, 400, {"error": str(exc)})
     except Exception as exc:
@@ -3260,49 +3158,24 @@ def _handle_api_second_brain_pull(handler: http.server.BaseHTTPRequestHandler) -
 
 
 def _handle_api_second_brain_sync(handler: http.server.BaseHTTPRequestHandler) -> None:
-    """Sincroniza memórias aprovadas locais para o GitHub (append, nunca sobrescreve)."""
     try:
-        import base64, re
-        import elo_memory
-        repo, token = _second_brain_credentials()
-        managed = "<!-- ultron:approved-memory -->\n"
-        updated = skipped = 0
-        for persona, agent in [["elo", "ultron"], ["jinx", "jinx"]]:
-            with elo_memory.persona_scope(persona):
-                approved = elo_memory._approved_facts()
-            existing = []
-            old = _github_sb(token, repo, "/contents/memorias/" + agent + ".md")
-            if old and old.get("type") == "file" and old.get("encoding") == "base64":
-                prev = base64.b64decode(old["content"]).decode("utf-8", "ignore")
-                if prev.startswith(managed):
-                    existing = [{"label": m.group(1).replace("\\", "").strip(), "value": m.group(2).replace("\\", "").strip()}
-                                for m in re.finditer(r"^-\s*\*\*(.+?):\*\*\s*(.+)$", prev, re.MULTILINE)]
-            merged = list(existing)
-            seen = {it["label"].casefold() for it in existing}
-            for label, row in approved.items():
-                if label.casefold() in seen:
-                    continue
-                seen.add(label.casefold())
-                merged.append({"label": label, "value": row.get("value", "")})
-            lines = [managed + "# Memórias aprovadas · " + agent.upper() +
-                "\n\nCópia das memórias aprovadas no ULTRON Neural.\n\n"]
-            for it in merged:
-                lines.append("- **" + it["label"].replace("*", "\\*") + ":** " + it["value"].replace("*", "\\*"))
-            text = "\n".join(lines) + "\n"
-            if len(text.encode("utf-8")) > 90_000:
-                skipped += 1
-                continue
-            body = {"message": "Sincronizar memórias de " + agent.upper(),
-                    "content": base64.b64encode(text.encode()).decode()}
-            if old:
-                body["sha"] = old["sha"]
-            _github_sb(token, repo, "/contents/memorias/" + agent + ".md", body)
-            updated += 1
-        _json_response(handler, 200, {"ok": True, "updated": updated, "skipped": skipped})
+        import elo_notion_brain
+        if elo_config.get_config().get("permissions", {}).get("internet") is False:
+            raise ValueError("Habilite Pesquisa e acesso à internet em Sistema para usar o Notion.")
+        result = elo_notion_brain.sync()
+        _json_response(handler, 200, {"ok": True, **result})
     except ValueError as exc:
         _json_response(handler, 400, {"error": str(exc)})
     except Exception as exc:
         _api_failure(handler, "api/second-brain/sync", exc)
+
+
+def _handle_api_second_brain_disconnect(handler: http.server.BaseHTTPRequestHandler) -> None:
+    try:
+        import elo_notion_brain
+        _json_response(handler, 200, elo_notion_brain.disconnect())
+    except Exception as exc:
+        _api_failure(handler, "api/second-brain/disconnect", exc)
 
 
 def _handle_api_memory_recent(handler: http.server.BaseHTTPRequestHandler) -> None:
@@ -4897,9 +4770,11 @@ class _LocalSecurityMixin:
         origins = self.headers.get_all('Origin', [])
         authorities = _local_authorities(self.server.server_port)
         allowed_origins = {'http://' + host for host in authorities}
+        is_notion_oauth_return = (self.command == 'GET' and
+                                  self.path.split('?', 1)[0] == '/api/second-brain/oauth-callback')
         if (len(hosts) != 1 or hosts[0] not in authorities or len(origins) > 1
-                or (origins and origins[0] not in allowed_origins)
-                or self.headers.get('Sec-Fetch-Site') == 'cross-site'
+                or (origins and origins[0] not in allowed_origins and not is_notion_oauth_return)
+                or (self.headers.get('Sec-Fetch-Site') == 'cross-site' and not is_notion_oauth_return)
                 or (self.command == 'POST' and not origins)):
             self.send_error(403, 'Origem local obrigatoria.')
             self.close_connection = True
@@ -4956,6 +4831,12 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] == "/api/second-brain/status":
+            _handle_api_second_brain_status(self)
+            return
+        if self.path.split("?", 1)[0] == "/api/second-brain/oauth-callback":
+            _handle_api_second_brain_oauth_callback(self)
+            return
         if self.path.split("?", 1)[0] == "/api/update/check":
             _handle_api_update_check(self)
             return
@@ -5046,6 +4927,18 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path.split("?", 1)[0] == "/api/second-brain/connect":
+            _handle_api_second_brain_connect(self)
+            return
+        if self.path.split("?", 1)[0] == "/api/second-brain/pull":
+            _handle_api_second_brain_pull(self)
+            return
+        if self.path.split("?", 1)[0] == "/api/second-brain/sync":
+            _handle_api_second_brain_sync(self)
+            return
+        if self.path.split("?", 1)[0] == "/api/second-brain/disconnect":
+            _handle_api_second_brain_disconnect(self)
+            return
         if self.path.split("?", 1)[0] == "/api/update/apply":
             _handle_api_update_apply(self)
             return
@@ -5151,18 +5044,6 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
         if self.path.split("?", 1)[0] == "/api/memory/import":
             _handle_api_memory_import(self)
             return
-        if self.path.split("?", 1)[0] == "/api/second-brain/pull":
-            _handle_api_second_brain_pull(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/second-brain/sync":
-            _handle_api_second_brain_sync(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/second-brain/device-start":
-            _handle_api_second_brain_device_start(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/second-brain/device-poll":
-            _handle_api_second_brain_device_poll(self)
-            return
         if self.path.split("?", 1)[0] == "/api/app/remote-start":
             _handle_api_app_remote_start(self)
             return
@@ -5235,6 +5116,12 @@ def _serve_http() -> None:
             return super().send_head()
 
         def do_GET(self):
+            if self.path.split("?", 1)[0] == "/api/second-brain/status":
+                _handle_api_second_brain_status(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/second-brain/oauth-callback":
+                _handle_api_second_brain_oauth_callback(self)
+                return
             if self.path.split("?", 1)[0] == "/api/update/check":
                 _handle_api_update_check(self)
                 return
@@ -5313,6 +5200,18 @@ def _serve_http() -> None:
             super().do_HEAD()
 
         def do_POST(self):
+            if self.path.split("?", 1)[0] == "/api/second-brain/connect":
+                _handle_api_second_brain_connect(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/second-brain/pull":
+                _handle_api_second_brain_pull(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/second-brain/sync":
+                _handle_api_second_brain_sync(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/second-brain/disconnect":
+                _handle_api_second_brain_disconnect(self)
+                return
             for action in ('approve', 'cancel', 'undo'):
                 if self.path.split("?", 1)[0] == f"/api/file-actions/{action}":
                     _handle_api_file_actions(self, action)
@@ -5426,18 +5325,6 @@ def _serve_http() -> None:
                 return
             if self.path.split("?", 1)[0] == "/api/memory/import":
                 _handle_api_memory_import(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/second-brain/pull":
-                _handle_api_second_brain_pull(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/second-brain/sync":
-                _handle_api_second_brain_sync(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/second-brain/device-start":
-                _handle_api_second_brain_device_start(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/second-brain/device-poll":
-                _handle_api_second_brain_device_poll(self)
                 return
             if self.path.split("?", 1)[0] == "/api/app/remote-start":
                 _handle_api_app_remote_start(self)

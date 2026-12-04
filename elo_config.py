@@ -807,12 +807,17 @@ def save_config(updates):
                 auth_header_env = str(item.get('auth_header_env','')).strip()
                 if auth_header_env and not re.fullmatch(r'[A-Z_][A-Z0-9_]{0,79}', auth_header_env):
                     raise ValueError('Nome de variável de autenticação MCP inválido.')
+                auth_mode = str(item.get('auth_mode') or
+                                ('oauth' if ident == 'second-brain' and remote_url == 'https://mcp.notion.com/mcp' else '')).strip().lower()
+                if auth_mode not in ('', 'oauth') or (auth_mode == 'oauth' and ident != 'second-brain'):
+                    raise ValueError('Modo de autenticação MCP inválido.')
                 envs[ident] = values
                 cleaned.append({'id':ident, 'name':str(item.get('name',ident)),
                                 'enabled':item.get('enabled') is True,
                                 'command':str(item.get('command','')), 'args':args,
                                 'url':remote_url,
-                                'auth_header_env':auth_header_env})
+                                'auth_header_env':auth_header_env,
+                                'auth_mode':auth_mode})
             cfg['mcp_servers'] = cleaned
             secret['mcp_env'] = envs
         if 'reasoning' in updates:

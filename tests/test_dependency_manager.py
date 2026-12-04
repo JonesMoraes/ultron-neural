@@ -58,6 +58,21 @@ class DependencyManagerTests(unittest.TestCase):
         self.assertIn("ci", calls[1][0])
         self.assertIn("--ignore-scripts", calls[1][0])
 
+    def test_interface_repair_runs_the_vite_production_build(self):
+        manager = DependencyManager(self.manager.root, bundled=False)
+        checks = [
+            {"name": "Python", "ok": True},
+            {"name": "Node.js e npm", "ok": True},
+            {"name": "Interface", "ok": False},
+        ]
+        with patch.object(manager, "run", return_value=(0, "")) as execute, patch.object(
+            manager, "npm", return_value=["node", "npm-cli.js"]
+        ):
+            self.assertEqual(manager.install("repair", checks), [])
+        commands = [call.args[0] for call in execute.call_args_list]
+        self.assertIn(["node", "npm-cli.js", "run", "build"], commands)
+        self.assertFalse(any("build-recovered.mjs" in command for command in commands))
+
     def test_remote_mcp_urls_are_not_misreported_as_missing_executables(self):
         with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as data:
             frontend = Path(root) / "frontend" / "dist"

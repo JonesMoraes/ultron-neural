@@ -7,7 +7,7 @@ const { JSDOM } = require('jsdom');
 const ts = require('typescript');
 const html = readFileSync(new URL('../frontend/index.html', import.meta.url), 'utf8');
 const source = readFileSync(new URL('../frontend/src/settings.ts', import.meta.url), 'utf8');
-const capabilitySource = readFileSync(new URL('../frontend/recovered/settings-capabilities.js', import.meta.url), 'utf8');
+const capabilitySource = readFileSync(new URL('../frontend/src/settings-capabilities.js', import.meta.url), 'utf8');
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const cfg = {
   has_api_key: false, api_key_masked: '', user_name: 'Comprador', agent_name: 'Orion',

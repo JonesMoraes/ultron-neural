@@ -57,6 +57,10 @@ export interface EloConfig {
   };
   reasoning?: Record<string, any> & { chat_provider?: 'gemini' | 'openai' | 'anthropic' };
   provider_api_key_banks?: Record<string, ApiKeyBankSummary>;
+  app_icon?: string;
+  jinx_app_icon?: string;
+  voice_effect?: string | number;
+  jinx_voice_effect?: string | number;
 }
 
 export interface McpServerItem {
@@ -149,6 +153,10 @@ export function initSettings() {
   const chatProviderInput = document.getElementById("setting-chat-provider") as HTMLSelectElement | null;
   const openAiModelInput = document.getElementById("setting-openai-model") as HTMLInputElement | null;
   const anthropicModelInput = document.getElementById("setting-anthropic-model") as HTMLInputElement | null;
+  const openRouterModelInput = document.getElementById("setting-openrouter-model") as HTMLInputElement | null;
+  const groqModelInput = document.getElementById("setting-groq-model") as HTMLInputElement | null;
+  const reasoningEnabledInput = document.getElementById("setting-reasoning-enabled") as HTMLInputElement | null;
+  const reasoningPriorityInput = document.getElementById("setting-reasoning-priority") as HTMLSelectElement | null;
   const providerKeysFile = document.getElementById("provider-keys-json") as HTMLInputElement | null;
   const providerKeysImportBtn = document.getElementById("provider-keys-import-btn") as HTMLButtonElement | null;
   const providerKeysStatus = document.getElementById("provider-keys-status") as HTMLDivElement | null;
@@ -167,6 +175,12 @@ export function initSettings() {
   const faceBackdropWavesBtn = document.getElementById("face-backdrop-btn-waves") as HTMLButtonElement | null;
   const faceBackdropMountainsBtn = document.getElementById("face-backdrop-btn-mountains") as HTMLButtonElement | null;
   const thinkingLevelInput = document.getElementById("setting-thinking-level") as HTMLInputElement | null;
+  const voiceEffectElo = document.getElementById("voice-effect-elo") as HTMLInputElement | null;
+  const voiceEffectJinx = document.getElementById("voice-effect-jinx") as HTMLInputElement | null;
+  const voiceEffectEloValue = document.getElementById("voice-effect-elo-value") as HTMLElement | null;
+  const voiceEffectJinxValue = document.getElementById("voice-effect-jinx-value") as HTMLElement | null;
+  voiceEffectElo?.addEventListener("input", () => { if (voiceEffectEloValue) voiceEffectEloValue.textContent = `${voiceEffectElo.value}%`; });
+  voiceEffectJinx?.addEventListener("input", () => { if (voiceEffectJinxValue) voiceEffectJinxValue.textContent = `${voiceEffectJinx.value}%`; });
   const thinkingSelector = document.getElementById("setting-thinking-selector") as HTMLDivElement | null;
   const thinkingBtns = thinkingSelector ? Array.from(thinkingSelector.querySelectorAll<HTMLButtonElement>(".thinking-level-btn")) : [];
 
@@ -1436,6 +1450,130 @@ export function initSettings() {
     return [];
   }
 
+  function renderIntegrationOverview() {
+    const list = document.getElementById("mcp-connected-list");
+    const view = document.getElementById("mcp-overview");
+    if (!list || !view) return;
+    const category = document.querySelector<HTMLElement>("[data-integration-tab].is-active")?.dataset.integrationTab || "mcp";
+    const filter = document.getElementById("mcp-attention-only") as HTMLInputElement | null;
+    const cards = Array.from(list.querySelectorAll<HTMLElement>("[data-id]"));
+    const rank = (card: HTMLElement) => ({ error: 0, pending: 1, stale: 2, ready: 3, off: 4 }[card.dataset.ultronHealth || "pending"] ?? 5);
+    cards.sort((a, b) => rank(a) - rank(b));
+    if (cards.some((card, index) => list.children[index] !== card)) list.append(...cards);
+    for (const card of cards) {
+      const health = card.dataset.ultronHealth || "pending";
+      const attention = ["error", "pending", "stale"].includes(health) || ["missing", "verify"].includes(card.dataset.integrationAccess || "");
+      card.hidden = card.dataset.integrationCategory !== category || Boolean(filter?.checked && !attention);
+    }
+    const visibleCategory = cards.filter(card => card.dataset.integrationCategory === category);
+    const badge = document.getElementById("mcp-connected-count");
+    if (badge) badge.textContent = String(visibleCategory.length);
+    const empty = document.getElementById("integration-service-empty");
+    if (empty) {
+      empty.hidden = visibleCategory.some(card => !card.hidden);
+      empty.textContent = visibleCategory.length ? "Nenhum item precisa de atenção." : "Nenhum item cadastrado nesta seção.";
+    }
+    view.replaceChildren();
+    const summaries = [["error", "Falhas"], ["pending", "Aguardando teste"], ["stale", "Teste antigo"], ["access", "Vínculo pendente"], ["ready", "Teste OK"], ["off", "Desativadas"]];
+    for (const [state, label] of summaries) {
+      const count = visibleCategory.filter(card => state === "access"
+        ? ["missing", "verify"].includes(card.dataset.integrationAccess || "")
+        : card.dataset.ultronHealth === state).length;
+      const chip = document.createElement("span");
+      chip.className = "integration-summary-chip";
+      chip.dataset.state = state;
+      chip.textContent = `${label} ${count}`;
+      view.append(chip);
+    }
+  }
+
+  function integrationCategoryFor(id: string): string {
+    if (["openai-codex", "browser-agent-chrome"].includes(id)) return "plugins";
+    if (["whatsapp-mcp", "whatsapp-lukashaas", "whatsapp-fmflurry", "telegram-mcp", "google_workspace_mcp", "github-mcp", "second-brain", "home-assistant", "android-tv", "windows-bluetooth"].includes(id)) return "connectors";
+    return "mcp";
+  }
+
+  function integrationAccessFor(server: McpServerItem, health: string): [string, string, string] | null {
+    if (!server.enabled || integrationCategoryFor(server.id) !== "connectors") return null;
+    const has = (...fields: string[]) => fields.every(field => Boolean(String(server.env?.[field] ?? "").trim()));
+    switch (server.id) {
+      case "home-assistant": return !has("HOME_ASSISTANT_URL", "HOME_ASSISTANT_TOKEN")
+        ? ["missing", "Configuração pendente", "Cadastre o endereço e o token da central nas configurações do conector."]
+        : health === "ready" ? ["verified", "Central respondeu", "O último teste conseguiu listar as ferramentas da central."]
+          : ["verify", "Conexão com a central a confirmar", "Teste o conector para verificar o acesso à central."];
+      case "google_workspace_mcp": return !has("GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET")
+        ? ["missing", "OAuth pendente", "Configure as credenciais do Google antes de autorizar a conta."]
+        : ["verify", "Acesso Google a confirmar", "Peça ao ULTRON: Liste minhas agendas do Google."];
+      case "second-brain": return server.url === "https://mcp.notion.com/mcp"
+        ? ["configured", "Notion · OAuth", "Use a aba Segundo cérebro para gerenciar a autorização e sincronizar memórias."]
+        : ["missing", "Conexão pendente", "Conecte sua conta Notion pela aba Segundo cérebro."];
+      case "github-mcp": return has("GITHUB_PERSONAL_ACCESS_TOKEN")
+        ? ["configured", "Token configurado", "Consulte um repositório privado para confirmar o acesso."]
+        : ["verify", "Login GitHub a confirmar", "A primeira consulta pode abrir a autorização do GitHub no navegador."];
+      case "telegram-mcp": return has("TELEGRAM_API_ID", "TELEGRAM_API_HASH", "TELEGRAM_SESSION_STRING")
+        ? ["configured", "Sessão configurada", "Peça ao ULTRON: Consulte suas conversas do Telegram."]
+        : ["missing", "Sessão Telegram pendente", "Confira a API e a sessão nas configurações do conector."];
+      case "android-tv": return (server.args || []).length < 2 || !server.args?.[1]?.trim()
+        ? ["missing", "TV sem endereço configurado", "Localize a TV na rede e vincule o aparelho."]
+        : ["verify", "Pareamento da TV a confirmar", "Peça ao ULTRON: Qual é o estado da TV?"];
+      case "windows-bluetooth": return ["on-demand", "Vínculo por aparelho", "Peça ao ULTRON para buscar um aparelho Bluetooth quando precisar."];
+      default: return ["verify", "Sessão a confirmar", "Consulte o serviço; se solicitado, vincule a sessão pelo QR Code."];
+    }
+  }
+
+  function mountIntegrationStatus(card: HTMLElement, server: McpServerItem) {
+    const status = card.querySelector<HTMLElement>(".mcp-status-text");
+    const note = document.createElement("div");
+    note.className = "integration-access-note";
+    const accessBadge = document.createElement("span");
+    accessBadge.className = "integration-access-badge";
+    const accessHint = document.createElement("small");
+    accessHint.className = "settings-desc";
+    note.append(accessBadge, accessHint);
+    const history = document.createElement("p");
+    history.className = "mcp-test-history settings-desc";
+    const actions = card.querySelector(".mcp-card-actions");
+    actions?.insertAdjacentElement("afterend", history);
+    if (actions) actions.insertAdjacentElement("afterend", note);
+    const key = `ultron.mcp.last-test.${server.id}`;
+    let lastTest: any = null;
+    try { lastTest = JSON.parse(localStorage.getItem(key) || "null"); } catch {}
+    const render = () => {
+      const timestamp = new Date(lastTest?.at ?? NaN);
+      const tested = Number.isFinite(timestamp.getTime());
+      const health = !server.enabled ? "off" : !tested ? "pending"
+        : !lastTest.ok ? "error" : Date.now() - timestamp.getTime() > 7 * 86400000 ? "stale" : "ready";
+      const access = integrationAccessFor(server, health);
+      card.dataset.integrationCategory = integrationCategoryFor(server.id);
+      card.dataset.ultronHealth = health;
+      card.dataset.integrationAccess = access?.[0] || "";
+      if (status) status.textContent = health === "error"
+        ? lastTest.detail || "Falhou no teste. Confira comando, argumentos, dependências e credenciais."
+        : ({ off: "Desativada", pending: "Habilitado · Conexão não verificada", ready: "Servidor responde", stale: "Teste antigo · testar de novo" } as Record<string, string>)[health];
+      note.hidden = !access;
+      accessBadge.textContent = access?.[1] || "";
+      accessHint.textContent = access?.[2] || "";
+      history.hidden = !tested || health === "off";
+      if (tested) {
+        const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(timestamp);
+        history.textContent = `Último teste: ${when} · ${lastTest.ok ? `${lastTest.count ?? 0} ferramenta(s) encontradas` : lastTest.detail || "Falha na conexão. Confira comando, argumentos, dependências e credenciais."}`;
+        history.dataset.result = lastTest.ok ? "ok" : "error";
+      }
+      renderIntegrationOverview();
+    };
+    render();
+    return (result?: any) => {
+      if (result) {
+        lastTest = { ...result, at: new Date().toISOString() };
+        try { localStorage.setItem(key, JSON.stringify(lastTest)); } catch {}
+      }
+      render();
+    };
+  }
+
+  document.getElementById("mcp-attention-only")?.addEventListener("change", renderIntegrationOverview);
+  document.getElementById("tab-panel-mcp")?.addEventListener("integration-category-changed", renderIntegrationOverview);
+
   function renderMcpList() {
     const escapeHtml = (text: string) => text.replace(/[&<>"']/g, char => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -1456,7 +1594,9 @@ export function initSettings() {
           Use os botões acima ou escolha um servidor oficial do repositório abaixo para começar.
         </div>
       `;
+
       renderRepoGrid();
+      document.getElementById("tab-panel-mcp")?.dispatchEvent(new Event("integration-category-changed"));
       return;
     }
 
@@ -1507,6 +1647,8 @@ export function initSettings() {
         </div>
       `;
 
+      const updateIntegrationStatus = mountIntegrationStatus(card, srv);
+
       // Gear button click
       const gearBtn = card.querySelector<HTMLButtonElement>(".mcp-btn-gear");
       gearBtn?.addEventListener("click", () => openMcpDialog(srv));
@@ -1533,9 +1675,11 @@ export function initSettings() {
           }
           if (status) status.textContent = `Conectado · ${parsed.data.tool_count} ferramenta(s) · Último teste agora`;
           if (dot) dot.className = "mcp-status-dot is-connected";
+          updateIntegrationStatus({ ok: true, count: parsed.data.tool_count });
         } catch (error: any) {
           if (status) status.textContent = error?.message || "Não foi possível testar este MCP.";
           if (dot) dot.className = "mcp-status-dot is-error";
+          updateIntegrationStatus({ ok: false, detail: error?.message || "Não foi possível testar este MCP." });
         } finally {
           testBtn.disabled = !srv.enabled;
           testBtn.textContent = originalLabel;
@@ -1546,6 +1690,7 @@ export function initSettings() {
       const toggleInput = card.querySelector<HTMLInputElement>("input[type=checkbox]");
       toggleInput?.addEventListener("change", () => {
         srv.enabled = toggleInput.checked;
+        updateIntegrationStatus();
         if (toggleInput.checked) {
           card.classList.remove("is-paused");
           const dot = card.querySelector(".mcp-status-dot");
@@ -1573,6 +1718,7 @@ export function initSettings() {
 
     renderRepoGrid();
     renderRegistryGrid();
+    document.getElementById("tab-panel-mcp")?.dispatchEvent(new Event("integration-category-changed"));
   }
 
   async function persistMcpListNow(): Promise<boolean> {
@@ -2667,15 +2813,25 @@ export function initSettings() {
     renderApiKeyBank(cfg);
     const reasoning = cfg.reasoning || {};
     const savedChatProvider = String(reasoning.chat_provider || '');
-    if (chatProviderInput) chatProviderInput.value = ['gemini', 'openai', 'anthropic'].includes(savedChatProvider) ? savedChatProvider : 'gemini';
+    if (chatProviderInput) chatProviderInput.value = Array.from(chatProviderInput.options).some(option => option.value === savedChatProvider) ? savedChatProvider : 'gemini';
     if (openAiModelInput) openAiModelInput.value = reasoning.openai?.model || 'gpt-4.1-mini';
     if (anthropicModelInput) anthropicModelInput.value = reasoning.anthropic?.model || 'claude-sonnet-4-6';
+    if (openRouterModelInput) openRouterModelInput.value = reasoning.openrouter?.model || '';
+    if (groqModelInput) groqModelInput.value = reasoning.groq?.model || '';
+    if (reasoningEnabledInput) reasoningEnabledInput.checked = reasoning.enabled === true;
+    if (reasoningPriorityInput) reasoningPriorityInput.value = reasoning.priority || 'openrouter';
     renderProviderKeyBanks(cfg);
 
     if (userNameInput) userNameInput.value = cfg.user_name || "usuário";
     if (agentNameInput) agentNameInput.value = cfg.agent_name || "ULTRON";
     if (jinxNameInput) jinxNameInput.value = cfg.jinx_name || "Jinx";
     if (jinxSoulInput) jinxSoulInput.value = cfg.jinx_soul || '';
+    if (voiceEffectElo) voiceEffectElo.value = String(cfg.voice_effect ?? "0");
+    if (voiceEffectJinx) voiceEffectJinx.value = String(cfg.jinx_voice_effect ?? "0");
+    if (voiceEffectEloValue) voiceEffectEloValue.textContent = `${voiceEffectElo?.value || "0"}%`;
+    if (voiceEffectJinxValue) voiceEffectJinxValue.textContent = `${voiceEffectJinx?.value || "0"}%`;
+    document.querySelectorAll<HTMLInputElement>("#setting-app-icons input[type=radio]").forEach(input => { input.checked = input.value === String(cfg.app_icon || "04"); });
+    document.querySelectorAll<HTMLInputElement>("#setting-jinx-icons input[type=radio]").forEach(input => { input.checked = input.value === String(cfg.jinx_app_icon || "default"); });
     if (allowedPathsInput) allowedPathsInput.value = (cfg.allowed_paths || []).join('\n');
     syncThinkingUI(cfg.thinking_level || cfg.app_settings?.thinking_level || "MEDIUM");
     const fxCfg = cfg.action_effects;
@@ -3166,6 +3322,10 @@ export function initSettings() {
         agent_name: agentNameInput?.value.trim() || "ULTRON",
         thinking_level: thinkingLevelInput?.value || "MEDIUM",
         jinx_name: jinxNameInput?.value.trim() || 'Jinx',
+        app_icon: document.querySelector<HTMLInputElement>('#setting-app-icons input:checked')?.value || currentConfig?.app_icon || '04',
+        jinx_app_icon: document.querySelector<HTMLInputElement>('#setting-jinx-icons input:checked')?.value || currentConfig?.jinx_app_icon || 'default',
+        voice_effect: voiceEffectElo?.value || '0',
+        jinx_voice_effect: voiceEffectJinx?.value || '0',
         jinx_voice: selectedJinxVoice || jinxVoiceInput?.value || currentConfig?.jinx_voice || 'Zephyr',
         jinx_soul: jinxSoulInput?.value.trim() || undefined,
         permissions: Object.fromEntries(permissionInputs.map(({ name, input }) => [name, input?.checked === true])),
@@ -3190,8 +3350,12 @@ export function initSettings() {
         reasoning: {
           ...(currentConfig?.reasoning || {}),
           chat_provider: chatProviderInput?.value || 'gemini',
+          enabled: reasoningEnabledInput?.checked === true,
+          priority: reasoningPriorityInput?.value || 'openrouter',
           openai: { ...(currentConfig?.reasoning?.openai || {}), model: openAiModelInput?.value.trim() || 'gpt-4.1-mini' },
           anthropic: { ...(currentConfig?.reasoning?.anthropic || {}), model: anthropicModelInput?.value.trim() || 'claude-sonnet-4-6' },
+          openrouter: { ...(currentConfig?.reasoning?.openrouter || {}), model: openRouterModelInput?.value.trim() || '' },
+          groq: { ...(currentConfig?.reasoning?.groq || {}), model: groqModelInput?.value.trim() || '' },
         },
         soul: soulInput?.value.trim() || undefined,
         mcp_servers: mcpServersPayload,

@@ -21,8 +21,7 @@ O script importa os MCPs ausentes da instalação anterior para o perfil de dese
 | Pasta ou arquivo | Função |
 | --- | --- |
 | `elo_desktop_app.py`, `ws_server.py` e módulos Python na raiz | Aplicativo desktop e backend |
-| `frontend/recovered/` | Interface atual, usada pelo aplicativo e pelo build |
-| `frontend/src/` | TypeScript da interface oficial |
+| `frontend/index.html`, `frontend/src/` e `frontend/public/` | Código-fonte atual da interface, compilado pelo Vite para `frontend/dist/` |
 | `mcp-bundle/`, `tools/`, `skills/` | Conectores, ferramentas e skills incluídos |
 | `scripts/` | Restauração local dos conectores |
 | `tests/` | Testes automatizados |
