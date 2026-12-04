@@ -20,10 +20,14 @@ test('top control labels use sentence case instead of CSS uppercasing', () => {
     assert.ok(rule, `${selector} style missing`);
     assert.doesNotMatch(rule[1], /text-transform:\s*uppercase/i);
   }
-  const sharedControlRule = css.slice(css.lastIndexOf('#mute-button,'));
+  const sharedControlRule = css.slice(css.indexOf('/* Shared font and sentence-case controls'));
   assert.match(sharedControlRule, /#settings-button/);
   assert.match(sharedControlRule, /text-transform:\s*none/);
   assert.match(sharedControlRule, /font-family:\s*var\(--ultron-ui-font\)/);
-  assert.match(html, /id="mute-button"[^>]*>[\s\S]*?Mutar/);
-  assert.match(main, /muted \? "Desmutar" : "Mutar"/);
+  assert.match(html, /id="mute-button"[^>]*>[\s\S]*?id="mute-button-label">Mic ativo/);
+  assert.match(main, /muteLabelEl\.textContent = muted \? "Mic mutado" : "Mic ativo"/);
+  assert.match(html, /id="mic-mode-label">Mic aberto/);
+  assert.match(main, /micModeLabelEl\.textContent = "Anti-eco"/);
+  assert.match(html, /topbar-navigation[\s\S]*topbar-audio/);
+  assert.match(html, /persona-toggle-prefix">Persona:/);
 });

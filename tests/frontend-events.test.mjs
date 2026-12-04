@@ -44,9 +44,30 @@ test('reconnection closes old socket and ignores its queued messages and close c
 test('persona activation changes the event subscription without restarting an inactive live call',async()=>{
   let connected=0;
   const ctx=vm.createContext({personaSwitching:false,activePersona:'elo',liveActive:false,
-    showPersona:p=>{ctx.activePersona=p;},connect:()=>connected++,conversationLogEl:{innerHTML:''},personaToggleLabelEl:{textContent:''},personaToggleButtonEl:{classList:{toggle(){}}},
+    duoCallActive:false,duoCallPanelEl:null,duoCallButtonEl:null,duoCallStatusEl:null,
+    document:{body:{classList:{toggle(){}}}},
+    stopPersonaHandoffPlayback(){},
+    showPersona:p=>{ctx.activePersona=p;},connect:()=>connected++,conversationLogEl:{innerHTML:''},personaToggleLabelEl:{textContent:''},personaToggleButtonEl:{classList:{toggle(){}},setAttribute(){}},
     loadRecentMemory:async()=>{},appendMessage(){},personaName:p=>p});
    ctx.window = ctx;
   vm.runInContext(extract('async function activatePersona(', 'const startupPersona:'), ctx);
   await ctx.activatePersona('jinx');assert.equal(connected,1);
+});
+test('an explicit persona handoff opens the duo call panel',async()=>{
+  let connected=0;
+  const panel={hidden:true,classList:{toggle(){}},querySelector:()=>null};
+  const button={classList:{toggle(){}},setAttribute(){},title:''};
+  const status={textContent:''};
+  const ctx=vm.createContext({personaSwitching:false,activePersona:'elo',liveActive:false,duoCallActive:false,
+    document:{body:{classList:{toggle(){}}}},
+    duoCallPanelEl:panel,duoCallButtonEl:button,duoCallStatusEl:status,
+    stopPersonaHandoffPlayback(){},personaHandoffGreeting:()=> 'O ULTRON chamou a JINX.',speakPersonaHandoffGreeting:async()=>{},
+    showPersona:p=>{ctx.activePersona=p;},connect:()=>connected++,conversationLogEl:{innerHTML:''},personaToggleLabelEl:{textContent:''},personaToggleButtonEl:{classList:{toggle(){}},setAttribute(){}},
+    loadRecentMemory:async()=>{},appendMessage(){},personaName:p=>p});
+  ctx.window=ctx;
+  vm.runInContext(extract('async function activatePersona(', 'const startupPersona:'),ctx);
+  await ctx.activatePersona('jinx','elo');
+  assert.equal(connected,1);
+  assert.equal(ctx.duoCallActive,true);
+  assert.equal(panel.hidden,false);
 });

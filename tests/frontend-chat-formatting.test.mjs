@@ -93,8 +93,10 @@ test('appendMessage in main.ts renders formatted assistant markdown and toggles 
   const ctx = vm.createContext({
     document: dom.window.document,
     conversationLogEl: logEl,
+    activePersona: 'elo',
     finalizeLiveStreaming: () => {},
     maybeTriggerAssistantHeadGesture: () => {},
+    personaName: () => 'ULTRON',
     getAttachmentIcon,
     renderChatMarkdown,
     shouldCollapseChatReply,
@@ -219,6 +221,7 @@ test('sendChatMessage in main.ts avoids duplicate text reply during active Live 
     activePersona: 'elo',
     activeChatProvider: 'gemini',
     personaName: (p) => (p === 'jinx' ? 'Jinx' : 'Elo'),
+    stopPersonaHandoffPlayback: () => {},
     liveActive: true,
     liveServerReady: true,
     liveWs: { readyState: 1 },

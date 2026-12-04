@@ -34,6 +34,8 @@ from gemini_models import LIVE_MODEL, TEXT_MODELS
 SUPPORTED_TEXT_MODELS = TEXT_MODEL_FALLBACK_CHAIN = TEXT_MODELS
 SUPPORTED_LIVE_MODELS = LIVE_MODEL_FALLBACK_CHAIN = (LIVE_MODEL,)
 OFFICIAL_VOICES = json.loads((ROOT / 'voices.json').read_text(encoding='utf-8'))
+OFFICIAL_VOICE_IDS = {voice['id'] for voice in OFFICIAL_VOICES}
+VOICE_FIELDS = ('voice', 'jinx_voice')
 APP_ICON_IDS = {
     'app_icon': {f'{number:02d}' for number in range(1, 12)},
     'jinx_app_icon': {'default', *(f'{number:02d}' for number in range(1, 11))},
@@ -159,6 +161,9 @@ def _read_config_json():
         for field, allowed_icons in APP_ICON_IDS.items():
             icon = app_settings[field]
             if not isinstance(icon, str) or icon not in allowed_icons:
+                app_settings[field] = DEFAULTS['app_settings'][field]
+        for field in VOICE_FIELDS:
+            if app_settings.get(field) not in OFFICIAL_VOICE_IDS:
                 app_settings[field] = DEFAULTS['app_settings'][field]
         for field in VOICE_EFFECT_FIELDS:
             value = str(app_settings[field])
@@ -720,6 +725,8 @@ def save_config(updates):
                     raise ValueError('Nome/modelo/voz vazio ou longo demais.')
                 if name in APP_ICON_IDS and value not in APP_ICON_IDS[name]:
                     raise ValueError('Ícone do aplicativo inválido.')
+                if name in VOICE_FIELDS and value not in OFFICIAL_VOICE_IDS:
+                    raise ValueError('Selecione uma voz oficial do Gemini Live.')
                 if name in VOICE_EFFECT_FIELDS and value not in {str(level) for level in range(101)}:
                     raise ValueError('Informe uma intensidade de efeito entre 0 e 100.')
                 cfg['app_settings'][name] = value

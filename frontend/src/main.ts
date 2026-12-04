@@ -57,6 +57,10 @@ const micModeButtonEl = document.getElementById("mic-mode-button") as HTMLButton
 const micModeLabelEl = document.getElementById("mic-mode-label") as HTMLSpanElement | null;
 const personaToggleButtonEl = document.getElementById("persona-toggle-button") as HTMLButtonElement | null;
 const personaToggleLabelEl = document.getElementById("persona-toggle-label") as HTMLSpanElement | null;
+const duoCallButtonEl = document.getElementById("duo-call-button") as HTMLButtonElement | null;
+const duoCallPanelEl = document.getElementById("duo-call-panel") as HTMLElement | null;
+const duoCallStatusEl = document.getElementById("duo-call-status") as HTMLParagraphElement | null;
+const duoCallCloseEl = document.getElementById("duo-call-close") as HTMLButtonElement | null;
 const chatFormEl = document.getElementById("chat-form") as HTMLFormElement;
 const chatInputEl = document.getElementById("chat-input") as HTMLInputElement;
 const voiceButtonEl = document.getElementById("voice-button") as HTMLButtonElement;
@@ -8192,6 +8196,79 @@ const actionEffects = installActionEffectsLayer();
 let activePersona:Persona=getStartupPersona();
 let activeChatProvider = 'gemini';
 let personaSwitching=false;
+let duoCallActive = false;
+let personaHandoffAudio: HTMLAudioElement | null = null;
+let personaHandoffAudioUrl: string | null = null;
+let personaHandoffRequest: AbortController | null = null;
+let personaHandoffToken = 0;
+let personaHandoffPlaybackResolve: (() => void) | null = null;
+
+function stopPersonaHandoffPlayback(): void {
+  personaHandoffToken += 1;
+  const finishPlayback = personaHandoffPlaybackResolve;
+  personaHandoffPlaybackResolve = null;
+  finishPlayback?.();
+  personaHandoffRequest?.abort();
+  personaHandoffRequest = null;
+  if (personaHandoffAudio) {
+    personaHandoffAudio.pause();
+    personaHandoffAudio.onended = null;
+    personaHandoffAudio.onerror = null;
+    personaHandoffAudio.removeAttribute("src");
+    personaHandoffAudio.load();
+    personaHandoffAudio = null;
+  }
+  if (personaHandoffAudioUrl) {
+    URL.revokeObjectURL(personaHandoffAudioUrl);
+    personaHandoffAudioUrl = null;
+  }
+  if (!liveActive) applyState("idle");
+}
+
+function personaHandoffGreeting(called: Persona, inviter: Persona): string {
+  const inviterName = personaName(inviter);
+  const inviterArticle = inviter === "jinx" ? "A" : "O";
+  const selfArticle = called === "jinx" ? "a" : "o";
+  return `${inviterArticle} ${inviterName} pediu para eu vir falar com você. Eu sou ${selfArticle} ${personaName(called)}. Como posso ajudar?`;
+}
+
+async function speakPersonaHandoffGreeting(text: string, persona: Persona): Promise<void> {
+  stopPersonaHandoffPlayback();
+  const token = personaHandoffToken;
+  const controller = new AbortController();
+  personaHandoffRequest = controller;
+  try {
+    const response = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, persona }),
+      signal: controller.signal,
+    });
+    if (!response.ok) return;
+    const blob = await response.blob();
+    if (token !== personaHandoffToken) return;
+    personaHandoffAudioUrl = URL.createObjectURL(blob);
+    personaHandoffAudio = new Audio(personaHandoffAudioUrl);
+    const playbackFinished = new Promise<void>((resolve) => {
+      personaHandoffPlaybackResolve = resolve;
+    });
+    personaHandoffAudio.onended = () => {
+      if (token === personaHandoffToken) stopPersonaHandoffPlayback();
+    };
+    personaHandoffAudio.onerror = () => {
+      if (token === personaHandoffToken) stopPersonaHandoffPlayback();
+    };
+    await personaHandoffAudio.play();
+    if (token === personaHandoffToken) applyState("speaking");
+    await playbackFinished;
+  } catch {
+    // O texto da apresentação continua visível se o serviço de voz estiver indisponível.
+    if (token === personaHandoffToken) stopPersonaHandoffPlayback();
+  } finally {
+    if (token === personaHandoffToken) personaHandoffRequest = null;
+  }
+}
+
 function showPersona(persona:Persona) {
   const changed = persona !== activePersona;
   activePersona=persona;orb.setPersona(persona);isFaceActive=false;
@@ -8288,21 +8365,30 @@ fetch('/api/config').then(response => response.ok ? response.json() : null).then
 }).catch(() => {
   syncGraphicsProfileToUiState();
 });
-async function activatePersona(persona:Persona) {
+async function activatePersona(persona:Persona, handoffFrom: Persona | null = null) {
   if (personaSwitching || persona===activePersona) return;
   personaSwitching=true;
   try {
+    stopPersonaHandoffPlayback();
+    const requestedHandoffFrom = handoffFrom && handoffFrom !== persona ? handoffFrom : null;
+    if (requestedHandoffFrom) duoCallActive = true;
+    const handoffGreeting = requestedHandoffFrom ? personaHandoffGreeting(persona, requestedHandoffFrom) : null;
     const wasLive=liveActive;
     if(wasLive) stopLiveConversation();
     showPersona(persona);
-    if (personaToggleLabelEl) personaToggleLabelEl.textContent = personaName(persona);
-    if (personaToggleButtonEl) {
-      personaToggleButtonEl.classList.toggle('is-jinx', persona === 'jinx');
-    }
+    updatePersonaToggleUI(persona);
+    renderDuoCallPanel();
     connect(); // Replace event subscription; old callbacks must not affect the new persona.
-    conversationLogEl.innerHTML = '';
-    await loadRecentMemory();
-    appendMessage('assistant',`${personaName(persona)} está aqui. Pode pedir para mostrar meu rosto.`);
+    if (!duoCallActive) {
+      conversationLogEl.innerHTML = '';
+      await loadRecentMemory();
+    }
+    if (handoffGreeting) {
+      appendMessage('assistant', handoffGreeting);
+    } else if (!wasLive) {
+      appendMessage('assistant', `${personaName(persona)} está aqui. Pode pedir para mostrar meu rosto.`);
+    }
+    if (handoffGreeting) await speakPersonaHandoffGreeting(handoffGreeting, persona);
     if(wasLive) {
       await new Promise(resolve=>setTimeout(resolve,300));
       await startLiveConversation();
@@ -8310,12 +8396,48 @@ async function activatePersona(persona:Persona) {
   } finally {personaSwitching=false;}
 }
 Object.assign(window, { activatePersona });
+
+function updatePersonaToggleUI(persona: Persona): void {
+  const current = personaName(persona);
+  const next = personaName(persona === "jinx" ? "elo" : "jinx");
+  if (personaToggleLabelEl) personaToggleLabelEl.textContent = current;
+  if (!personaToggleButtonEl) return;
+  personaToggleButtonEl.classList.toggle("is-jinx", persona === "jinx");
+  personaToggleButtonEl.setAttribute("aria-label", `Persona atual: ${current}. Alternar para ${next}`);
+  personaToggleButtonEl.title = `Persona atual: ${current}. Clique para alternar para ${next}.`;
+}
+
+function renderDuoCallPanel(): void {
+  const isOpen = duoCallActive;
+  document.body.classList.toggle("duo-call-active", isOpen);
+  if (duoCallPanelEl) {
+    duoCallPanelEl.hidden = !isOpen;
+    duoCallPanelEl.classList.toggle("is-live", liveActive);
+  }
+  if (duoCallButtonEl) {
+    duoCallButtonEl.classList.toggle("is-active", isOpen);
+    duoCallButtonEl.setAttribute("aria-expanded", String(isOpen));
+    duoCallButtonEl.title = isOpen ? "Fechar chamada em dupla" : "Abrir chamada em dupla";
+  }
+  if (duoCallStatusEl) {
+    duoCallStatusEl.textContent = liveActive
+      ? `${personaName(activePersona)} está com a vez${liveServerReady ? " · voz conectada" : " · conectando"}. A outra persona aguarda.`
+      : `${personaName(activePersona)} está selecionada. Ative o microfone para conversar.`;
+  }
+  for (const persona of ["elo", "jinx"] as const) {
+    const participant = duoCallPanelEl?.querySelector<HTMLButtonElement>(`[data-duo-persona="${persona}"]`);
+    const name = duoCallPanelEl?.querySelector<HTMLElement>(`#duo-call-name-${persona}`);
+    const state = duoCallPanelEl?.querySelector<HTMLElement>(`[data-duo-state="${persona}"]`);
+    const isTurn = activePersona === persona;
+    if (name) name.textContent = personaName(persona).toUpperCase();
+    if (participant) participant.setAttribute("aria-pressed", String(isTurn));
+    if (state) state.textContent = isTurn ? (liveActive ? "Com a vez · ao vivo" : "Selecionada") : "Em espera";
+  }
+}
+
 const startupPersona: Persona = getStartupPersona();
 if (startupPersona === 'jinx') showPersona(startupPersona);
-if (personaToggleLabelEl) personaToggleLabelEl.textContent = personaName(startupPersona);
-if (personaToggleButtonEl) {
-  personaToggleButtonEl.classList.toggle('is-jinx', startupPersona === 'jinx');
-}
+updatePersonaToggleUI(startupPersona);
 if(new URLSearchParams(location.search).get('face')==='1') {
   isFaceActive = true;
   orb.setFaceMorph(true);
@@ -8349,7 +8471,10 @@ function setMuted(muted: boolean): void {
   isMutedGlobally = muted;
   muteButtonEl.classList.toggle("is-muted", muted);
   muteButtonEl.setAttribute("aria-pressed", String(muted));
-  muteButtonEl.textContent = muted ? "Desmutar" : "Mutar";
+  const muteLabelEl = document.getElementById("mute-button-label");
+  if (muteLabelEl) muteLabelEl.textContent = muted ? "Mic mutado" : "Mic ativo";
+  muteButtonEl.setAttribute("aria-label", muted ? "Ativar microfone" : "Silenciar microfone");
+  muteButtonEl.title = muted ? "Microfone mutado. Clique para ativar." : "Microfone ativo. Clique para silenciar.";
 }
 
 // â”€â”€ Error toast â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -8372,7 +8497,7 @@ function showError(msg: string): void {
 function setConnected(ok: boolean): void {
   badgeEl.classList.toggle("connected", ok);
   badgeEl.classList.toggle("disconnected", !ok);
-  badgeLabelEl.textContent = ok ? "conectado" : "reconectando";
+  badgeLabelEl.textContent = ok ? "Online" : "Reconectando";
   muteButtonEl.disabled = !ok;
 }
 
@@ -8424,14 +8549,16 @@ function updateMicModeUI(): void {
   if (isMicProtectedMode) {
     micModeButtonEl.classList.remove("is-open-mode");
     micModeButtonEl.classList.add("is-protected");
-    micModeButtonEl.title = "Modo Anti Retorno Mic Ativo (Protegido para caixas de som: bloqueia microfone durante a fala do ULTRON). Clique para alternar para Microfone Aberto.";
-    micModeLabelEl.textContent = "Anti Retorno Mic";
+    micModeButtonEl.title = "Anti-eco ativo: pausa a captura do microfone enquanto o ULTRON fala. Clique para permitir interrupções com o microfone aberto.";
+    micModeButtonEl.setAttribute("aria-label", "Modo anti-eco ativo. Alternar para microfone aberto");
+    micModeLabelEl.textContent = "Anti-eco";
     micModeButtonEl.setAttribute("aria-pressed", "true");
   } else {
     micModeButtonEl.classList.remove("is-protected");
     micModeButtonEl.classList.add("is-open-mode");
-    micModeButtonEl.title = "Modo Microfone Aberto Ativo (Barge-in contínuo, ideal para fones de ouvido: permite falar por cima do ULTRON). Clique para alternar para Anti Retorno Mic.";
-    micModeLabelEl.textContent = "Mic Aberto";
+    micModeButtonEl.title = "Microfone aberto: permite interromper a fala. Clique para ativar o anti-eco, que pausa a captura enquanto o ULTRON fala.";
+    micModeButtonEl.setAttribute("aria-label", "Modo microfone aberto ativo. Alternar para anti-eco");
+    micModeLabelEl.textContent = "Mic aberto";
     micModeButtonEl.setAttribute("aria-pressed", "false");
   }
   if (liveCaptureGuard) {
@@ -8532,6 +8659,8 @@ function streamLiveChunk(role: "user" | "assistant", chunk: string, replaceText?
     if (!activeLiveAssistantEl) {
       activeLiveAssistantEl = document.createElement("p");
       activeLiveAssistantEl.className = "assistant-message is-streaming";
+      activeLiveAssistantEl.dataset.personaName = personaName(activePersona);
+      activeLiveAssistantEl.dataset.persona = activePersona;
       conversationLogEl.appendChild(activeLiveAssistantEl);
       liveTurnHeadGestureChecked = false;
     }
@@ -8565,6 +8694,10 @@ function appendMessage(
   }
   const msgEl = document.createElement("div");
   msgEl.className = role === "user" ? "user-message" : "assistant-message";
+  if (role === "assistant") {
+    msgEl.dataset.personaName = personaName(activePersona);
+    msgEl.dataset.persona = activePersona;
+  }
 
   if (attachment) {
     const card = document.createElement("div");
@@ -8656,6 +8789,7 @@ async function sendChatMessage(text: string): Promise<void> {
   const message = text.trim();
   const attachment = currentAttachment;
   if (!message && !attachment) return;
+  stopPersonaHandoffPlayback();
   if (attachment && activeChatProvider !== 'gemini') {
     appendMessage('assistant', 'Para enviar anexos, selecione Google Gemini na Central de Configurações.');
     return;
@@ -8665,7 +8799,7 @@ async function sendChatMessage(text: string): Promise<void> {
   const requestedPersona=personaCommand(message);
   if(requestedPersona) {
     appendMessage('user',message, attachment);chatInputEl.value='';clearAttachment();
-    await activatePersona(requestedPersona);return;
+    await activatePersona(requestedPersona, activePersona);return;
   }
   if (/^(?:(?:jinx|elo)[, ]+)?(?:me )?(?:mostra|mostre)(?: o| a| seu| sua)? (?:rosto|corpo|forma)[.!?]*$/i.test(message)) {
     appendMessage('user',message, attachment);chatInputEl.value='';clearAttachment();
@@ -9017,9 +9151,9 @@ let pendingPersonaSwitch: Persona | null = null;
 let personaSwitchTimer: ReturnType<typeof setTimeout> | null = null;
 let personaSwitchCheckTimer: ReturnType<typeof setTimeout> | null = null;
 
-function scheduleGracefulPersonaSwitch(next: Persona): void {
+function scheduleGracefulPersonaSwitch(next: Persona, handoffFrom: Persona = activePersona): void {
   if (!liveActive) {
-    void activatePersona(next);
+    void activatePersona(next, handoffFrom);
     return;
   }
   if (pendingPersonaSwitch === next) return;
@@ -9039,7 +9173,7 @@ function scheduleGracefulPersonaSwitch(next: Persona): void {
     const target = pendingPersonaSwitch;
     pendingPersonaSwitch = null;
     if (target) {
-      void activatePersona(target);
+      void activatePersona(target, handoffFrom);
     }
   };
 
@@ -9160,6 +9294,7 @@ function stopLiveConversation(): void {
   liveActive = false;
   liveServerReady = false;
   liveConnecting = false;
+  renderDuoCallPanel();
   connectPreRollPcm.length = 0;
   voiceButtonEl.classList.remove("is-listening");
   voiceButtonEl.classList.remove("is-connecting");
@@ -9236,9 +9371,11 @@ let liveConnecting = false;
 let liveReconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let liveAutoReconnectAttempts = 0;
 let liveFatalErrorReceived = false;
+renderDuoCallPanel();
 
 async function startLiveConversation(isAutoReconnect = false): Promise<void> {
   if (liveActive || liveConnecting) return;
+  stopPersonaHandoffPlayback();
   if (!navigator.mediaDevices?.getUserMedia) {
     showError("microfone indisponivel neste navegador");
     return;
@@ -9335,7 +9472,8 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
     liveInputSilencer = liveInputAudioContext.createGain();
     liveInputSilencer.gain.value = 0;
 
-    const socket = new WebSocket(`${LIVE_WS_URL}/?persona=${activePersona}`);
+    const socketQuery = new URLSearchParams({ persona: activePersona });
+    const socket = new WebSocket(`${LIVE_WS_URL}/?${socketQuery.toString()}`);
     liveWs=socket;
     liveServerReady = false;
     let announcedLiveReady = false;
@@ -9346,6 +9484,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
       liveConnecting = false;
       liveActive = true;
       liveServerReady = false;
+      renderDuoCallPanel();
       connectPreRollPcm.length = 0;
       voiceButtonEl.disabled = false;
       voiceButtonEl.classList.add("is-connecting");
@@ -9366,6 +9505,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
       liveReadyFallback = setTimeout(() => {
         if (!liveServerReady) {
           liveServerReady = true;
+          renderDuoCallPanel();
           orb.setState("listening");
           statusEl.textContent = "ativo na voz";
           statusEl.className = "state-listening";
@@ -9422,7 +9562,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
       holoWorkspace.message(data);
       if(data.type==='persona_switch') {
         const next=(data as {persona?:string}).persona;
-        if(next==='elo'||next==='jinx') void scheduleGracefulPersonaSwitch(next as Persona);
+        if(next==='elo'||next==='jinx') void scheduleGracefulPersonaSwitch(next as Persona, activePersona);
         return;
       }
       if (data.type === "interrupted") {
@@ -9439,7 +9579,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
             clearTimeout(personaSwitchCheckTimer);
             personaSwitchCheckTimer = null;
           }
-          void activatePersona(target);
+          void activatePersona(target, activePersona);
           return;
         }
       } else if (data.type === "audio" && data.data) {
@@ -9655,6 +9795,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         applyState("executing");
       } else if (data.type === "live_reconnecting") {
         liveServerReady = false;
+        renderDuoCallPanel();
         chatInputEl.disabled = true;
         sendButtonEl.disabled = true;
         connectPreRollPcm.length = 0;
@@ -9673,6 +9814,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         voiceButtonEl.classList.remove("is-listening");
       } else if (data.type === "ready") {
         liveServerReady = true;
+        renderDuoCallPanel();
         chatInputEl.disabled = false;
         sendButtonEl.disabled = false;
         liveAutoReconnectAttempts = 0;
@@ -10634,6 +10776,7 @@ function scheduleReconnect(): void {
 function teardownEloClient(): void {
   if (isClientUnloading) return;
   isClientUnloading = true;
+  stopPersonaHandoffPlayback();
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
@@ -10712,6 +10855,26 @@ updateMicModeUI();
 personaToggleButtonEl?.addEventListener("click", () => {
   const next = activePersona === "elo" ? "jinx" : "elo";
   void activatePersona(next);
+});
+duoCallButtonEl?.addEventListener("click", () => {
+  duoCallActive = !duoCallActive;
+  renderDuoCallPanel();
+});
+duoCallCloseEl?.addEventListener("click", () => {
+  duoCallActive = false;
+  renderDuoCallPanel();
+});
+duoCallPanelEl?.querySelectorAll<HTMLButtonElement>("[data-duo-persona]").forEach((participant) => {
+  participant.addEventListener("click", () => {
+    const persona = participant.dataset.duoPersona;
+    if (persona !== "elo" && persona !== "jinx") return;
+    duoCallActive = true;
+    if (persona === activePersona) {
+      renderDuoCallPanel();
+      return;
+    }
+    void activatePersona(persona, activePersona);
+  });
 });
 chatFormEl.addEventListener("submit", (event) => {
   event.preventDefault();

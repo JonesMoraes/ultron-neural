@@ -111,6 +111,33 @@
       </div>
     </section>
 
+    <section id="duo-call-panel" class="duo-call-panel" aria-label="Chamada em dupla" hidden>
+      <header class="duo-call-header">
+        <div>
+          <span class="duo-call-kicker">SALA DE CONVERSA</span>
+          <strong>JINX + ULTRON</strong>
+        </div>
+        <button id="duo-call-close" type="button" aria-label="Fechar painel da chamada" title="Fechar painel">×</button>
+      </header>
+      <p id="duo-call-status" class="duo-call-status" aria-live="polite">Escolha quem fica com a vez.</p>
+      <div class="duo-call-participants" role="group" aria-label="Escolher quem responde">
+        <button class="duo-call-participant" type="button" data-duo-persona="elo" aria-pressed="false">
+          <span class="duo-call-avatar duo-call-avatar-elo" aria-hidden="true">U</span>
+          <span class="duo-call-persona-copy"><strong id="duo-call-name-elo">ULTRON</strong><small data-duo-state="elo">Em espera</small></span>
+          <span class="duo-call-turn" aria-hidden="true"></span>
+        </button>
+        <button class="duo-call-participant" type="button" data-duo-persona="jinx" aria-pressed="false">
+          <span class="duo-call-avatar duo-call-avatar-jinx" aria-hidden="true">J</span>
+          <span class="duo-call-persona-copy"><strong id="duo-call-name-jinx">JINX</strong><small data-duo-state="jinx">Em espera</small></span>
+          <span class="duo-call-turn" aria-hidden="true"></span>
+        </button>
+      </div>
+      <footer class="duo-call-footer">
+        <span class="duo-call-live-dot" aria-hidden="true"></span>
+        <span>Uma voz por vez · microfone direcionado à persona selecionada</span>
+      </footer>
+    </section>
+
     <!-- Holographic Clock, File Action, Sports & Media Containers -->
     <div id="hud-clock-container"></div>
     <div id="hud-file-action-container"></div>
@@ -345,16 +372,14 @@
     </div>
 
     <!-- Connection indicator — top-right -->
-    <div id="connection-badge">
+    <div id="connection-badge" role="status" aria-live="polite" aria-label="Estado da conexão">
       <span id="connection-dot"></span>
-      <span id="connection-label">conectado</span>
+      <span id="connection-label">Conectando</span>
     </div>
 
     <!-- Top Left Action Bar -->
-    <div id="top-left-controls">
-      <button id="mute-button" type="button" aria-pressed="false" aria-label="Mutar microfone">
-        Mutar
-      </button>
+    <div id="top-left-controls" aria-label="Controles principais">
+      <div class="topbar-group topbar-navigation" role="group" aria-label="Navegação">
       <button id="diary-button" type="button" aria-label="Abrir Diário Neural" title="Abrir Diário Neural do ULTRON">
         <svg class="icon-diary" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
@@ -383,21 +408,40 @@
         </svg>
         <span>Painel</span>
       </button>
-      <button id="mic-mode-button" type="button" class="mic-mode-button is-open-mode" aria-pressed="false" aria-label="Alternar modo de microfone" title="Modo Microfone Aberto Ativo (Barge-in contínuo, ideal para fones de ouvido: permite falar por cima do ULTRON). Clique para alternar para Anti Retorno Mic.">
+      </div>
+      <span class="topbar-divider" aria-hidden="true"></span>
+      <div class="topbar-group topbar-audio" role="group" aria-label="Controles de áudio">
+      <button id="mute-button" type="button" aria-pressed="false" aria-label="Silenciar microfone" title="Microfone ativo. Clique para silenciar.">
+        <svg class="icon-mute-state" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"></path>
+        </svg>
+        <span id="mute-button-label">Mic ativo</span>
+      </button>
+      <button id="mic-mode-button" type="button" class="mic-mode-button is-open-mode" aria-pressed="false" aria-label="Modo de captura: microfone aberto" title="Microfone aberto: permite interromper a fala. Clique para ativar o anti-eco, que pausa a captura enquanto o ULTRON fala.">
         <svg class="icon-mic-mode" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path class="icon-mic-mode-shield" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
         </svg>
-        <span id="mic-mode-label">Mic Aberto</span>
+        <span id="mic-mode-label">Mic aberto</span>
       </button>
-      <button id="persona-toggle-button" type="button" class="persona-toggle-button" aria-label="Alternar agente (ULTRON / JINX)" title="Alternar agente (ULTRON / JINX)">
+      </div>
+      <span class="topbar-divider" aria-hidden="true"></span>
+      <button id="persona-toggle-button" type="button" class="persona-toggle-button" aria-label="Persona atual: ULTRON. Alternar para JINX" title="Persona atual: ULTRON. Clique para alternar para JINX.">
         <svg class="icon-persona" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 2v20M12 20a8 8 0 1 0 0-16M12 20a8 8 0 1 1 0-16"></path>
           <circle cx="8" cy="8" r="2"></circle>
           <circle cx="16" cy="8" r="2"></circle>
           <path d="M8 12h8M12 14v-2"></path>
         </svg>
+        <span id="persona-toggle-prefix">Persona:</span>
         <span id="persona-toggle-label">ULTRON</span>
         <span id="persona-badge" class="persona-badge"></span>
+      </button>
+      <button id="duo-call-button" class="duo-call-button" type="button" aria-expanded="false" aria-controls="duo-call-panel" title="Abrir chamada em dupla">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 10l5-3v10l-5-3"></path><rect x="3" y="6" width="12" height="12" rx="2"></rect>
+          <circle cx="8" cy="11" r="1.5"></circle><path d="M5.8 16a2.5 2.5 0 0 1 4.4 0"></path>
+        </svg>
+        <span>Dupla</span>
       </button>
     </div>
 
@@ -851,15 +895,15 @@
                     </svg>
                     <span>Personalidade Vocal do ULTRON</span>
                   </h3>
-                  <span class="voice-count-badge">17 VOZES MASCULINAS</span>
+                  <span class="voice-count-badge">16 VOZES MASCULINAS</span>
                 </div>
                 <p class="settings-desc">Escolha a voz que o ULTRON usará para conversar com você em tempo real via Gemini Live. Na voz nativa Enceladus, o ULTRON mantém sua assinatura potente, poderosa, parceiro e sempre leal.</p>
 
                 <!-- Barra de Filtros de Voz do ULTRON -->
                 <div class="voice-filter-bar">
                   <div class="voice-filter-chips">
-                    <button class="voice-chip is-active" data-gender="masculina" type="button">Masculinas (17)</button>
-                    <button class="voice-chip" data-gender="all" type="button">Todas as Vozes (32)</button>
+                    <button class="voice-chip is-active" data-gender="masculina" type="button">Masculinas (16)</button>
+                    <button class="voice-chip" data-gender="all" type="button">Todas as Vozes (30)</button>
                   </div>
                   <div class="voice-search-wrapper">
                     <svg class="voice-search-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -894,15 +938,15 @@
                     </svg>
                     <span>Personalidade Vocal da Jinx</span>
                   </h3>
-                  <span class="voice-count-badge voice-count-badge-jinx">15 VOZES FEMININAS</span>
+                  <span class="voice-count-badge voice-count-badge-jinx">14 VOZES FEMININAS</span>
                 </div>
                 <p class="settings-desc">Escolha o timbre que a Jinx usará quando você alternar para ela em tempo real via Gemini Live. Em qualquer voz escolhida, ela mantém sempre sua assinatura feminina jovem, suave, calma, doce, tranquila, jovial, carinhosa, amiga, acolhedora e companheira.</p>
 
                 <!-- Barra de Filtros de Voz da Jinx -->
                 <div class="voice-filter-bar">
                   <div class="voice-filter-chips">
-                    <button class="voice-chip-jinx is-active" data-jinx-gender="feminina" type="button">Femininas (15)</button>
-                    <button class="voice-chip-jinx" data-jinx-gender="all" type="button">Todas as Vozes (32)</button>
+                    <button class="voice-chip-jinx is-active" data-jinx-gender="feminina" type="button">Femininas (14)</button>
+                    <button class="voice-chip-jinx" data-jinx-gender="all" type="button">Todas as Vozes (30)</button>
                   </div>
                   <div class="voice-search-wrapper">
                     <svg class="voice-search-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">

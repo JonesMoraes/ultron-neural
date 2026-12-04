@@ -10,14 +10,18 @@ const html = readFileSync(resolve(root, 'frontend/index.html'), 'utf8');
 const css = readFileSync(resolve(root, 'frontend/src/style.css'), 'utf8');
 const mainTs = readFileSync(resolve(root, 'frontend/src/main.ts'), 'utf8');
 
-test('top bar inclui o painel de Lembrancas e Calendario ao lado de mutar, Diario e Painel', () => {
-  const topControlsMatch = html.match(/<div id="top-left-controls">[\s\S]*?<\/div>/);
-  assert.ok(topControlsMatch, 'Deve existir #top-left-controls');
-  const block = topControlsMatch[0];
+test('top bar agrupa navegação, áudio e persona com agenda e painel disponíveis', () => {
+  const start = html.indexOf('<div id="top-left-controls"');
+  const end = html.indexOf('<!-- Painel de Configurações', start);
+  assert.ok(start >= 0 && end > start, 'Deve existir #top-left-controls');
+  const block = html.slice(start, end);
   assert.ok(block.includes('id="mute-button"'));
   assert.ok(block.includes('id="diary-button"'));
   assert.ok(block.includes('id="agenda-button"'), 'Falta #agenda-button em #top-left-controls');
   assert.ok(block.includes('id="settings-button"'));
+  assert.ok(block.includes('role="group" aria-label="Navegação"'));
+  assert.ok(block.includes('role="group" aria-label="Controles de áudio"'));
+  assert.ok(block.includes('id="persona-toggle-prefix">Persona:'));
 
   assert.ok(html.includes('id="agenda-drawer"'), 'Falta gaveta #agenda-drawer em index.html');
   assert.ok(html.includes('Lembranças'), 'Titulo do painel deve mencionar Lembranças e Calendário');

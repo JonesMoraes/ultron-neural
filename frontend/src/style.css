@@ -13936,6 +13936,341 @@ button[class*="hud-"] {
   text-transform: none;
 }
 
+/* Top bar: grouped navigation, audio controls, and current persona. */
+#top-left-controls {
+  gap: 9px;
+  max-width: calc(100vw - 150px);
+  flex-wrap: wrap;
+}
+
+.topbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.topbar-divider {
+  width: 1px;
+  height: 20px;
+  flex: 0 0 1px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+}
+
+#mute-button,
+#diary-button,
+#agenda-button,
+#settings-button,
+#mic-mode-button,
+#persona-toggle-button {
+  min-height: 34px;
+  padding: 6px 11px;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+#mute-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#mute-button .icon-mute-state,
+#persona-toggle-button .icon-persona,
+#mic-mode-button .icon-mic-mode {
+  flex: 0 0 auto;
+}
+
+#mute-button.is-muted .icon-mute-state {
+  color: currentColor;
+}
+
+#persona-toggle-prefix {
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+#persona-toggle-button.is-jinx #persona-toggle-prefix {
+  color: rgba(249, 168, 212, 0.72);
+}
+
+#connection-label {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+#top-left-controls button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  #top-left-controls {
+    gap: 6px;
+    max-width: calc(100vw - 116px);
+  }
+
+  .topbar-group {
+    display: contents;
+  }
+
+  .topbar-divider {
+    display: none;
+  }
+
+  #mute-button,
+  #diary-button,
+  #agenda-button,
+  #settings-button,
+  #mic-mode-button,
+  #persona-toggle-button {
+    min-height: 32px;
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+}
+
 .file-action-approval {
   font-family: var(--ultron-ui-font);
+}
+
+body.duo-call-active .assistant-message::before {
+  display: block;
+  margin-bottom: 3px;
+  color: #67e8f9;
+  content: attr(data-persona-name);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+body.duo-call-active .assistant-message[data-persona="jinx"]::before {
+  color: #f9a8d4;
+}
+
+.duo-call-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid rgba(147, 197, 253, 0.28);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.7);
+  color: rgba(219, 234, 254, 0.86);
+  font: 600 11px/1 var(--ultron-ui-font, "Segoe UI", sans-serif);
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+
+.duo-call-button:hover,
+.duo-call-button.is-active {
+  border-color: rgba(103, 232, 249, 0.72);
+  background: rgba(8, 145, 178, 0.2);
+  color: #cffafe;
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.18);
+}
+
+.duo-call-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 106px;
+  z-index: 24;
+  width: min(300px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-top-color: rgba(103, 232, 249, 0.55);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(7, 10, 20, 0.96));
+  color: #e2e8f0;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5), 0 0 28px rgba(34, 211, 238, 0.1);
+  backdrop-filter: blur(5px) saturate(135%);
+  -webkit-backdrop-filter: blur(5px) saturate(135%);
+  animation: duoCallIn .18s ease-out both;
+}
+
+.duo-call-panel[hidden] {
+  display: none !important;
+}
+
+@keyframes duoCallIn {
+  from { opacity: 0; transform: translateY(8px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.duo-call-header,
+.duo-call-participant,
+.duo-call-footer {
+  display: flex;
+  align-items: center;
+}
+
+.duo-call-header {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.duo-call-header > div,
+.duo-call-persona-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.duo-call-kicker {
+  color: #67e8f9;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+
+.duo-call-header strong {
+  font-size: 13px;
+  letter-spacing: .04em;
+}
+
+#duo-call-close {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .05);
+  color: #cbd5e1;
+  font: 400 20px/1 var(--ultron-ui-font, "Segoe UI", sans-serif);
+  cursor: pointer;
+}
+
+.duo-call-status {
+  margin: 12px 0 9px;
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.duo-call-participants {
+  display: grid;
+  gap: 7px;
+}
+
+.duo-call-participant {
+  width: 100%;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid rgba(148, 163, 184, .2);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, .035);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+
+.duo-call-participant:hover {
+  transform: translateY(-1px);
+  border-color: rgba(148, 163, 184, .48);
+}
+
+.duo-call-participant[aria-pressed="true"] {
+  border-color: rgba(103, 232, 249, .64);
+  background: rgba(8, 145, 178, .13);
+}
+
+.duo-call-avatar {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.duo-call-avatar-elo {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, .12);
+}
+
+.duo-call-avatar-jinx {
+  color: #f472b6;
+  background: rgba(236, 72, 153, .12);
+}
+
+.duo-call-persona-copy {
+  flex: 1;
+}
+
+.duo-call-persona-copy strong {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duo-call-persona-copy small {
+  color: #94a3b8;
+  font-size: 10px;
+}
+
+.duo-call-participant[aria-pressed="true"] .duo-call-persona-copy small {
+  color: #a5f3fc;
+}
+
+.duo-call-turn {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: #475569;
+}
+
+.duo-call-participant[aria-pressed="true"] .duo-call-turn {
+  background: #34d399;
+  box-shadow: 0 0 12px rgba(52, 211, 153, .72);
+}
+
+.duo-call-footer {
+  gap: 7px;
+  margin-top: 11px;
+  color: #94a3b8;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.duo-call-live-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: #64748b;
+}
+
+.duo-call-panel.is-live .duo-call-live-dot {
+  background: #34d399;
+  box-shadow: 0 0 10px rgba(52, 211, 153, .75);
+}
+
+@media (max-width: 640px) {
+  .duo-call-button {
+    min-height: 32px;
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+
+  .duo-call-panel {
+    right: 12px;
+    bottom: 96px;
+    width: min(286px, calc(100vw - 24px));
+  }
 }

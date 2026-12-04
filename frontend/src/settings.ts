@@ -3113,14 +3113,15 @@ export function initSettings() {
     sorted.forEach((v) => {
       const isSelected = v.id.toLowerCase() === currentJinxVoice.toLowerCase();
       const isPrimary = v.id.toLowerCase() === "zephyr";
+      const isViolaComparison = v.id.toLowerCase() === "sulafat";
 
       const card = document.createElement("div");
-      card.className = `voice-card voice-card-jinx ${isSelected ? "is-selected" : ""} ${isPrimary ? "is-primary is-primary-jinx" : ""}`;
+      card.className = `voice-card voice-card-jinx ${isSelected ? "is-selected" : ""} ${isPrimary ? "is-primary is-primary-jinx" : ""} ${isViolaComparison ? "is-viola-comparison" : ""}`;
       card.setAttribute("data-voice-id", v.id);
       card.innerHTML = `
         <div class="voice-card-header">
           <span class="voice-card-name">${v.name.replace(/ \(Padrão da Jinx\)/i, "")}</span>
-          ${isPrimary ? '<span class="voice-badge-default voice-badge-jinx"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-1px; margin-right:4px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>VOZ OFICIAL DA JINX</span>' : `<span class="voice-gender-tag-inline">${v.gender} • Tom Suave</span>`}
+          ${isPrimary ? '<span class="voice-badge-default voice-badge-jinx"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-1px; margin-right:4px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>VOZ OFICIAL DA JINX</span>' : (isViolaComparison ? '<span class="voice-viola-comparison-badge" title="Perfil caloroso do Gemini Live para você comparar com a Viola do ChatGPT">Comparar com Viola</span>' : `<span class="voice-gender-tag-inline">${v.gender} • Tom Suave</span>`)}
         </div>
         <span class="voice-gender-tag">${v.gender} • ${v.id}</span>
         <div class="voice-card-desc">${v.description || ""}</div>

@@ -1920,6 +1920,17 @@ html[data-persona="jinx"] .settings-drawer-overlay {
   font-weight: 600;
 }
 
+.voice-viola-comparison-badge {
+  font-size: 0.66rem;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 196, 94, 0.12);
+  color: #ffd27a;
+  border: 1px solid rgba(255, 196, 94, 0.35);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 /* ========================================================
    CORREÇÃO UNIVERSAL SELECT / OPTION (TEMA ESCURO BLINDADO)
    Garante que nenhum select/option fique branco no Windows/Chromium
