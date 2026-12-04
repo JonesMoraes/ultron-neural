@@ -7110,7 +7110,7 @@ function handleAgendaAndMuteWsEvent(data: Record<string, unknown>): boolean {
     const muted = Boolean(data.muted);
     setMuted(muted);
     const note = muted
-      ? "Microfone silenciado — clique em DESMUTAR quando quiser falar"
+      ? "Microfone silenciado — clique em Desmutar quando quiser falar"
       : "Microfone reativado";
     errorEl.classList.add("is-info");
     errorEl.textContent = note;
@@ -8349,7 +8349,7 @@ function setMuted(muted: boolean): void {
   isMutedGlobally = muted;
   muteButtonEl.classList.toggle("is-muted", muted);
   muteButtonEl.setAttribute("aria-pressed", String(muted));
-  muteButtonEl.textContent = muted ? "desmutar" : "mutar";
+  muteButtonEl.textContent = muted ? "Desmutar" : "Mutar";
 }
 
 // â”€â”€ Error toast â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

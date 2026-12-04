@@ -142,6 +142,9 @@ class MONITORINFO(ctypes.Structure):
         ("dwFlags", wintypes.DWORD)
     ]
 
+
+user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(MONITORINFO)]
+
 class WNDCLASSW(ctypes.Structure):
     _fields_ = [
         ("style", wintypes.UINT),
@@ -276,13 +279,39 @@ def generate_smooth_smoky_vignette(mw, mh, border_px=140):
     img = img.filter(ImageFilter.GaussianBlur(radius=28))
     return img.convert("RGBa").tobytes("raw", "BGRa")
 
-def show_smooth_smoky_aura(duration_sec=5.0, hwnd=None, x=None, y=None, all_screens=False):
+def generate_computer_use_border(mw, mh):
+    """Cria uma moldura de foco roxa com realce ciano, no estilo Computer Use."""
+    img = Image.new("RGBA", (mw, mh), (0, 0, 0, 0))
+    glow = Image.new("RGBA", (mw, mh), (0, 0, 0, 0))
+    glow_draw = ImageDraw.Draw(glow)
+    glow_draw.rectangle((3, 3, mw - 4, mh - 4), outline=(129, 104, 255, 115), width=14)
+    glow_draw.rectangle((7, 7, mw - 8, mh - 8), outline=(68, 202, 255, 70), width=6)
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(radius=11)))
+    draw = ImageDraw.Draw(img)
+    draw.rectangle((3, 3, mw - 4, mh - 4), outline=(160, 139, 255, 225), width=4)
+    draw.rectangle((8, 8, mw - 9, mh - 9), outline=(111, 222, 255, 135), width=1)
+    return img.convert("RGBa").tobytes("raw", "BGRa")
+
+
+def show_smooth_smoky_aura(
+    duration_sec=5.0,
+    hwnd=None,
+    x=None,
+    y=None,
+    all_screens=False,
+    stop_event=None,
+    control_border=False,
+):
     ensure_default_desktop()
     cls_name = register_window_class()
     monitors = get_target_monitors(hwnd=hwnd, x=x, y=y, all_screens=all_screens)
 
     ref_w, ref_h = 1920, 1080
-    premul_bytes = generate_smooth_smoky_vignette(ref_w, ref_h)
+    premul_bytes = (
+        generate_computer_use_border(ref_w, ref_h)
+        if control_border
+        else generate_smooth_smoky_vignette(ref_w, ref_h)
+    )
 
     WS_EX_TOPMOST = 0x00000008
     WS_EX_TRANSPARENT = 0x00000020
@@ -339,9 +368,9 @@ def show_smooth_smoky_aura(duration_sec=5.0, hwnd=None, x=None, y=None, all_scre
             windows.append((hwnd_win, hdc_mem, hbitmap, old_bm))
 
         # Message loop ativo
-        t_end = time.time() + duration_sec
+        t_end = time.time() + duration_sec if duration_sec is not None else None
         msg = wintypes.MSG()
-        while time.time() < t_end:
+        while (stop_event is None or not stop_event.is_set()) and (t_end is None or time.time() < t_end):
             while user32.PeekMessageW(ctypes.byref(msg), 0, 0, 0, 1):
                 user32.TranslateMessage(ctypes.byref(msg))
                 user32.DispatchMessageW(ctypes.byref(msg))

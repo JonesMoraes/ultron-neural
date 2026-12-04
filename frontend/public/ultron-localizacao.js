@@ -72,18 +72,25 @@
   const lat = field("setting-latitude");
   const lon = field("setting-longitude");
   const confirmed = field("setting-location-confirmed");
+  const weatherIdentity = field("setting-weather-identity");
+  const weatherTest = field("location-weather-test");
+  const weatherStatus = field("location-weather-status");
   let revision = 0;
 
   function describeSelection() {
+    const name = [city.value, state.value, country.value].filter(Boolean).join(" · ");
     selection.textContent = confirmed.checked && lat.value && lon.value
-      ? "Local da previsão: " + [city.value, state.value, country.value].filter(Boolean).join(" · ")
-      : "Escolha uma cidade para definir o local da previsão.";
+      ? "Local da previsão: " + (name || "coordenadas confirmadas")
+      : name ? `Cidade selecionada: ${name}. Confirme as coordenadas para usar a previsão.`
+        : "Nenhuma cidade selecionada. Busque uma cidade para configurar a previsão.";
+    if (weatherTest) weatherTest.disabled = !confirmed.checked || !lat.value || !lon.value;
   }
 
   function invalidate() {
     revision++;
     options.replaceChildren();
     status.textContent = "";
+    if (weatherStatus) weatherStatus.textContent = "";
     find.disabled = false;
   }
 
@@ -99,9 +106,9 @@
     confirmed.checked = true;
     confirmed.dispatchEvent(new Event("change", { bubbles: true }));
     query.value = place.city;
-    const ready = field("setting-weather-identity").value.trim();
+    const ready = weatherIdentity.value.trim();
     status.textContent = ready ? "Cidade selecionada. Salve esta aba para aplicar."
-      : "Cidade selecionada. Para usar o MET Norway, preencha a identificação em Serviço de previsão do tempo e salve esta aba.";
+      : "Cidade selecionada. Para testar o clima, informe a identificação do serviço abaixo.";
     describeSelection();
   }
 
@@ -152,16 +159,50 @@
       }
     });
     find.addEventListener("click", search);
-    field("location-weather-default").addEventListener("click", () => {
-      const identity = field("setting-weather-identity");
+    field("location-weather-default")?.addEventListener("click", () => {
+      const identity = weatherIdentity;
       identity.value = "ULTRON-Neural/2.8.1 (Jones Moraes; https://github.com/JonesMoraes/ultron-neural)";
       identity.dispatchEvent(new Event("input", { bubbles: true }));
-      status.textContent = "Identificação preenchida. Salve esta aba para aplicar.";
+      status.textContent = "Identificação preenchida. Você já pode testar o clima e salvar esta aba para manter o contato.";
     });
-    field("location-manual").addEventListener("input", () => { invalidate(); describeSelection(); });
+    field("location-manual")?.addEventListener("input", () => { invalidate(); describeSelection(); });
     confirmed.addEventListener("change", describeSelection);
     new MutationObserver(() => { invalidate(); describeSelection(); }).observe(panel, { attributes: true, attributeFilter: ["class"] });
     window.addEventListener("elo:config-updated", () => { invalidate(); describeSelection(); });
     describeSelection();
+  }
+
+  if (weatherTest && weatherStatus) {
+    weatherTest.addEventListener("click", async () => {
+      const latitudeValue = Number(lat?.value);
+      const longitudeValue = Number(lon?.value);
+      if (!confirmed?.checked || !Number.isFinite(latitudeValue) || !Number.isFinite(longitudeValue)) {
+        weatherStatus.textContent = "Selecione uma cidade e confirme as coordenadas antes do teste.";
+        return;
+      }
+      weatherTest.disabled = true;
+      weatherTest.textContent = "Testando conexão…";
+      weatherStatus.textContent = "Consultando o MET Norway…";
+      try {
+        const response = await fetch("/api/config/weather/test", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            latitude: latitudeValue,
+            longitude: longitudeValue,
+            weather_user_agent: weatherIdentity?.value.trim() || "",
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || "Não foi possível consultar a previsão.");
+        const temperature = Number.isFinite(data.temp_c) ? ` Temperatura: ${data.temp_c} °C.` : "";
+        const updatedAt = data.updated_at ? new Date(data.updated_at).toLocaleString("pt-BR") : "horário não informado";
+        weatherStatus.textContent = `Conexão funcionando com ${data.provider || "MET Norway"}.${temperature} Dados atualizados em ${updatedAt}.`;
+      } catch (error) {
+        weatherStatus.textContent = error?.message || "Falha ao testar a previsão. Verifique a internet e a identificação do serviço.";
+      } finally {
+        weatherTest.textContent = "Testar previsão";
+        describeSelection();
+      }
+    });
   }
 }

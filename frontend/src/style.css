@@ -11,6 +11,10 @@
   #projection-particles { display: none; }
 }
 /* ── Reset ───────────────────────────────────────────────────────────────── */
+:root {
+  --ultron-ui-font: "Segoe UI Variable", Inter, "Segoe UI", system-ui, sans-serif;
+}
+
 *,
 *::before,
 *::after {
@@ -27,9 +31,18 @@ body {
   overflow: hidden;
   overflow-x: hidden;
   background: #050508;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--ultron-ui-font);
   -webkit-font-smoothing: antialiased;
 }
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button { text-transform: none; }
 
 /* ── Canvas — fills the viewport behind everything ───────────────────────── */
 #orb-canvas {
@@ -199,7 +212,6 @@ body {
   color: rgba(255, 255, 255, 0.75);
   font-size: 11px;
   letter-spacing: 1.8px;
-  text-transform: uppercase;
   backdrop-filter: blur(4px) saturate(155%);
   -webkit-backdrop-filter: blur(4px) saturate(155%);
   box-shadow: 
@@ -254,7 +266,6 @@ body {
   color: rgb(var(--ui-255-208-0));
   font-size: 11px;
   letter-spacing: 1.5px;
-  text-transform: uppercase;
   font-weight: 500;
   backdrop-filter: blur(4px) saturate(155%);
   -webkit-backdrop-filter: blur(4px) saturate(155%);
@@ -11020,7 +11031,6 @@ html[data-persona="jinx"] #corner-ambient-lighting {
   color: #67e8f9;
   font-size: 11px;
   letter-spacing: 1.5px;
-  text-transform: uppercase;
   font-weight: 500;
   backdrop-filter: blur(4px) saturate(155%);
   -webkit-backdrop-filter: blur(4px) saturate(155%);
@@ -12696,7 +12706,6 @@ html[data-persona="jinx"] .elo-doctor-check-cat {
   color: #00ffcc;
   font-size: 11px;
   letter-spacing: 1.2px;
-  text-transform: uppercase;
   font-weight: 600;
   backdrop-filter: blur(4px) saturate(155%);
   -webkit-backdrop-filter: blur(4px) saturate(155%);
@@ -12749,7 +12758,6 @@ html[data-persona="jinx"] .elo-doctor-check-cat {
   color: rgba(255, 255, 255, 0.8);
   font-size: 11px;
   letter-spacing: 1.2px;
-  text-transform: uppercase;
   font-weight: 600;
   backdrop-filter: blur(4px) saturate(155%);
   -webkit-backdrop-filter: blur(4px) saturate(155%);
@@ -13899,3 +13907,35 @@ html[data-persona="jinx"] .persona-badge {
 .file-action-approval .file-action-approve { border-color: #29b87c; background: #087a50; font-weight: 700; }
 .file-action-approval .file-action-undo { margin-top: 9px; }
 .file-action-approval .file-action-error { color: #ff9a9a; }
+
+/* Shared font and sentence-case controls across the holographic HUDs. */
+:is([class*="hud-"], [id^="hud-"]) {
+  font-family: var(--ultron-ui-font);
+}
+
+#hud-blackboard-container :is([class*="chalk-"], [class*="atom-text-"]),
+#hud-blackboard-container svg text {
+  font-family: var(--ultron-ui-font);
+}
+
+:is([class*="hud-"], [id^="hud-"]) button,
+button[class*="hud-"] {
+  font-family: var(--ultron-ui-font);
+  text-transform: none;
+}
+
+#mute-button,
+#diary-button,
+#agenda-button,
+#settings-button,
+#mic-mode-button,
+#persona-toggle-button {
+  font-family: var(--ultron-ui-font);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+
+.file-action-approval {
+  font-family: var(--ultron-ui-font);
+}

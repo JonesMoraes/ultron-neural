@@ -324,132 +324,15 @@ export function initSettings() {
   const longitudeInput = document.getElementById("setting-longitude") as HTMLInputElement | null;
   const locationConfirmedInput = document.getElementById("setting-location-confirmed") as HTMLInputElement | null;
   const weatherIdentityInput = document.getElementById("setting-weather-identity") as HTMLInputElement | null;
-  const btnGeocodeCity = document.getElementById("btn-geocode-city") as HTMLButtonElement | null;
-  const geocodeFeedback = document.getElementById("geocode-feedback") as HTMLSpanElement | null;
-
-  let autoGeocodeTimer: ReturnType<typeof setTimeout> | null = null;
-  let geocodeRequestSeq = 0;
-
-  function clearAutoGeocodeTimer(): void {
-    if (autoGeocodeTimer) {
-      clearTimeout(autoGeocodeTimer);
-      autoGeocodeTimer = null;
-    }
-  }
-
-  async function performGeocode(autoConfirm: boolean = true, silentNotFound: boolean = false): Promise<boolean> {
-    clearAutoGeocodeTimer();
-    const city = cityInput?.value.trim() || '';
-    const state = stateInput?.value.trim() || '';
-    const reqSeq = ++geocodeRequestSeq;
-    if (!city) {
-      if (geocodeFeedback && !silentNotFound) {
-        geocodeFeedback.textContent = 'Digite o nome da cidade primeiro.';
-        geocodeFeedback.style.color = '#f87171';
-      }
-      return false;
-    }
-    if (geocodeFeedback) {
-      geocodeFeedback.textContent = 'Buscando coordenadas oficiais...';
-      geocodeFeedback.style.color = '#93c5fd';
-    }
-    try {
-      const res = await fetch('/api/config/geocode', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ city, state }),
-      });
-      const data = await res.json();
-      if (reqSeq !== geocodeRequestSeq) return false;
-      if ((cityInput?.value.trim() || '') !== city || (stateInput?.value.trim() || '') !== state) {
-        return false;
-      }
-      if (res.ok && data.ok) {
-        if (latitudeInput) latitudeInput.value = String(data.latitude);
-        if (longitudeInput) longitudeInput.value = String(data.longitude);
-        if (stateInput && !stateInput.value && data.state) stateInput.value = String(data.state).slice(0, 2).toUpperCase();
-        if (countryInput && (!countryInput.value.trim() || data.country)) {
-          countryInput.value = String(data.country || 'BR').slice(0, 2).toUpperCase();
-        }
-        if (locationConfirmedInput && autoConfirm) locationConfirmedInput.checked = true;
-        if (geocodeFeedback) {
-          geocodeFeedback.textContent = `✓ Coordenadas preenchidas automaticamente: ${data.city} (${data.latitude.toFixed(4)}, ${data.longitude.toFixed(4)})`;
-          geocodeFeedback.style.color = '#4ade80';
-        }
-        return true;
-      } else {
-        if (geocodeFeedback) {
-          if (silentNotFound) {
-            geocodeFeedback.textContent = '';
-          } else {
-            geocodeFeedback.textContent = data.error || 'Cidade não encontrada.';
-            geocodeFeedback.style.color = '#f87171';
-          }
-        }
-        return false;
-      }
-    } catch {
-      if (reqSeq !== geocodeRequestSeq) return false;
-      if (geocodeFeedback) {
-        if (silentNotFound) {
-          geocodeFeedback.textContent = '';
-        } else {
-          geocodeFeedback.textContent = 'Erro de conexão ao buscar coordenadas.';
-          geocodeFeedback.style.color = '#f87171';
-        }
-      }
-      return false;
-    }
-  }
-
-  if (btnGeocodeCity) {
-    btnGeocodeCity.addEventListener('click', () => {
-      void performGeocode(true, false);
-    });
-  }
-
-  function scheduleAutoGeocode(): void {
-    clearAutoGeocodeTimer();
-    const city = cityInput?.value.trim() || '';
-    const state = stateInput?.value.trim() || '';
-    if (city.length < 2) return;
-    if (state.length === 1) return;
-    const delayMs = /^[A-Za-z]{2}$/.test(state) ? 450 : 750;
-    autoGeocodeTimer = setTimeout(() => {
-      autoGeocodeTimer = null;
-      if (!latitudeInput?.value.trim() && !longitudeInput?.value.trim()) {
-        void performGeocode(true, true);
-      }
-    }, delayMs);
-  }
-
   for (const input of [cityInput, stateInput, countryInput]) {
     input?.addEventListener('input', () => {
-      geocodeRequestSeq += 1;
-      clearAutoGeocodeTimer();
       if (latitudeInput) latitudeInput.value = '';
       if (longitudeInput) longitudeInput.value = '';
       if (locationConfirmedInput) locationConfirmedInput.checked = false;
-      if (input === cityInput || input === stateInput) {
-        scheduleAutoGeocode();
-      }
     });
-  }
-  for (const input of [cityInput, stateInput]) {
-    const triggerOnLeave = () => {
-      const city = cityInput?.value.trim() || '';
-      const state = stateInput?.value.trim() || '';
-      if (city.length >= 2 && state.length !== 1 && !latitudeInput?.value.trim() && !longitudeInput?.value.trim()) {
-        void performGeocode(true, true);
-      }
-    };
-    input?.addEventListener('change', triggerOnLeave);
-    input?.addEventListener('blur', triggerOnLeave);
   }
   for (const input of [latitudeInput, longitudeInput]) {
     input?.addEventListener('input', () => {
-      geocodeRequestSeq += 1;
-      clearAutoGeocodeTimer();
       if (locationConfirmedInput) locationConfirmedInput.checked = false;
     });
   }
@@ -514,8 +397,95 @@ export function initSettings() {
   let currentSearchQuery = "";
   let jinxGenderFilter = "feminina";
   let jinxSearchQuery = "";
+  let voicePreviewToken = 0;
+  let voicePreviewRequest: AbortController | null = null;
+  let voicePreviewAudio: HTMLAudioElement | null = null;
+  let voicePreviewObjectUrl: string | null = null;
+  let activeVoicePreviewButton: HTMLButtonElement | null = null;
+  let activeVoicePreviewStatus: HTMLSpanElement | null = null;
   let mcpList: McpServerItem[] = [];
   let isMcpJsonMode = false;
+
+  function stopVoicePreview(statusMessage = "") {
+    voicePreviewToken += 1;
+    voicePreviewRequest?.abort();
+    voicePreviewRequest = null;
+    if (voicePreviewAudio) {
+      voicePreviewAudio.pause();
+      voicePreviewAudio.onended = null;
+      voicePreviewAudio.onerror = null;
+      voicePreviewAudio.removeAttribute("src");
+      voicePreviewAudio.load();
+      voicePreviewAudio = null;
+    }
+    if (voicePreviewObjectUrl) {
+      URL.revokeObjectURL(voicePreviewObjectUrl);
+      voicePreviewObjectUrl = null;
+    }
+    if (activeVoicePreviewButton) {
+      activeVoicePreviewButton.disabled = false;
+      activeVoicePreviewButton.textContent = "▶ Ouvir amostra";
+    }
+    if (activeVoicePreviewStatus) activeVoicePreviewStatus.textContent = statusMessage;
+    activeVoicePreviewButton = null;
+    activeVoicePreviewStatus = null;
+  }
+
+  async function playVoicePreview(voiceId: string, button: HTMLButtonElement, status: HTMLSpanElement) {
+    stopVoicePreview();
+    const requestToken = voicePreviewToken;
+    const controller = new AbortController();
+    voicePreviewRequest = controller;
+    activeVoicePreviewButton = button;
+    activeVoicePreviewStatus = status;
+    button.disabled = true;
+    button.textContent = "Gerando amostra…";
+    status.textContent = "Gerando uma amostra de voz…";
+
+    try {
+      const response = await fetch("/api/voice-preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ voice: voiceId }),
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null) as { error?: unknown } | null;
+        const message = typeof payload?.error === "string" ? payload.error : `Não foi possível gerar a amostra (HTTP ${response.status}).`;
+        throw new Error(message);
+      }
+      const audioBlob = await response.blob();
+      if (requestToken !== voicePreviewToken) return;
+
+      voicePreviewObjectUrl = URL.createObjectURL(audioBlob);
+      voicePreviewAudio = new Audio(voicePreviewObjectUrl);
+      button.disabled = false;
+      button.textContent = "■ Parar amostra";
+      status.textContent = "Reproduzindo prévia…";
+      voicePreviewAudio.onended = () => {
+        if (requestToken === voicePreviewToken) stopVoicePreview();
+      };
+      voicePreviewAudio.onerror = () => {
+        if (requestToken !== voicePreviewToken) return;
+        stopVoicePreview("Não foi possível reproduzir o áudio desta amostra.");
+      };
+      await voicePreviewAudio.play();
+    } catch (error) {
+      if (requestToken !== voicePreviewToken) return;
+      const message = error instanceof Error ? error.message : "Não foi possível gerar a amostra de voz.";
+      stopVoicePreview();
+      status.textContent = message;
+    }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>(".settings-tab-btn[data-tab]").forEach((tabButton) => {
+    tabButton.addEventListener("click", () => {
+      if (tabButton.dataset.tab !== "voice") stopVoicePreview();
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>(".voice-persona-tab").forEach((tabButton) => {
+    tabButton.addEventListener("click", () => stopVoicePreview());
+  });
 
   const voiceSearchInput = document.getElementById("voice-search-input") as HTMLInputElement | null;
   const voiceChips = document.querySelectorAll<HTMLButtonElement>(".voice-chip");
@@ -1145,6 +1115,7 @@ export function initSettings() {
   }
 
   function closeSettings() {
+    stopVoicePreview();
     if (closeSettingsTimer) {
       clearTimeout(closeSettingsTimer);
       closeSettingsTimer = null;
@@ -3039,6 +3010,7 @@ export function initSettings() {
 
   function renderVoiceCards(voices: EloConfig["available_voices"], currentVoice: string) {
     if (!voiceGrid) return;
+    stopVoicePreview();
     voiceGrid.innerHTML = "";
 
     const filtered = voices.filter((v) => {
@@ -3075,9 +3047,27 @@ export function initSettings() {
         </div>
         <span class="voice-gender-tag">${v.gender} • ${v.id}</span>
         <div class="voice-card-desc">${v.description}</div>
+        <div class="voice-card-preview-row">
+          <button type="button" class="voice-preview-btn" aria-label="Ouvir amostra de ${v.name}">▶ Ouvir amostra</button>
+          <span class="voice-preview-status" role="status" aria-live="polite"></span>
+        </div>
       `;
 
+      const previewButton = card.querySelector<HTMLButtonElement>(".voice-preview-btn");
+      const previewStatus = card.querySelector<HTMLSpanElement>(".voice-preview-status");
+      previewButton?.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!previewStatus) return;
+        if (activeVoicePreviewButton === previewButton) {
+          stopVoicePreview();
+        } else {
+          void playVoicePreview(v.id, previewButton, previewStatus);
+        }
+      });
+
       card.addEventListener("click", () => {
+        stopVoicePreview();
         selectedVoice = v.id;
         voiceGrid.querySelectorAll(".voice-card").forEach((c) => c.classList.remove("is-selected"));
         card.classList.add("is-selected");
@@ -3090,6 +3080,7 @@ export function initSettings() {
   function renderJinxVoiceCards(voices: EloConfig["available_voices"], currentJinxVoice: string) {
     const jinxGrid = document.getElementById("setting-jinx-voice-grid");
     if (!jinxGrid) return;
+    stopVoicePreview();
     jinxGrid.innerHTML = "";
 
     const filtered = voices.filter((v) => {
@@ -3133,9 +3124,27 @@ export function initSettings() {
         </div>
         <span class="voice-gender-tag">${v.gender} • ${v.id}</span>
         <div class="voice-card-desc">${v.description || ""}</div>
+        <div class="voice-card-preview-row">
+          <button type="button" class="voice-preview-btn voice-preview-btn-jinx" aria-label="Ouvir amostra de ${v.name.replace(/ \(Padrão da Jinx\)/i, "")}">▶ Ouvir amostra</button>
+          <span class="voice-preview-status" role="status" aria-live="polite"></span>
+        </div>
       `;
 
+      const previewButton = card.querySelector<HTMLButtonElement>(".voice-preview-btn");
+      const previewStatus = card.querySelector<HTMLSpanElement>(".voice-preview-status");
+      previewButton?.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!previewStatus) return;
+        if (activeVoicePreviewButton === previewButton) {
+          stopVoicePreview();
+        } else {
+          void playVoicePreview(v.id, previewButton, previewStatus);
+        }
+      });
+
       card.addEventListener("click", () => {
+        stopVoicePreview();
         selectedJinxVoice = v.id;
         if (jinxVoiceInput) jinxVoiceInput.value = v.id;
         document.querySelectorAll(".voice-card-jinx").forEach((c) => c.classList.remove("is-selected"));
@@ -3285,7 +3294,6 @@ export function initSettings() {
   // Save Settings
   if (settingsSaveBtn) {
     settingsSaveBtn.addEventListener("click", async () => {
-      clearAutoGeocodeTimer();
       settingsSaveBtn.disabled = true;
       if (footerStatus) footerStatus.textContent = "Salvando configurações...";
 

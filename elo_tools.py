@@ -1591,6 +1591,14 @@ def _tool_hook(func: Callable[..., Any]) -> Callable[..., Any]:
 
         outcome = 'finished'
         error_hint = ''
+        is_computer_use = tool_name.startswith('computer_')
+        if is_computer_use:
+            try:
+                computer = _get_computer_engine()
+                if computer is not None:
+                    computer.set_control_active(True)
+            except Exception:
+                pass
         progress('started')
         fx_resolved = _resolve_tool_effect(tool_name, args, kwargs, default_detail=detail)
         fx_id = f'tool-{action_id[:12]}'
@@ -1669,6 +1677,13 @@ def _tool_hook(func: Callable[..., Any]) -> Callable[..., Any]:
             if _on_tool_end:
                 try:
                     _on_tool_end(tool_name)
+                except Exception:
+                    pass
+            if is_computer_use:
+                try:
+                    computer = _get_computer_engine()
+                    if computer is not None:
+                        computer.set_control_active(False)
                 except Exception:
                     pass
     return wrapper

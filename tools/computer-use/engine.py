@@ -26,10 +26,10 @@ from PIL import Image
 import psutil
 
 try:
-    from overlay import trigger_aura, trigger_click_pulse, trigger_screen_aura
+    from overlay import trigger_aura, trigger_click_pulse, trigger_screen_aura, set_computer_control_border
 except ImportError:
     try:
-        from .overlay import trigger_aura, trigger_click_pulse, trigger_screen_aura
+        from .overlay import trigger_aura, trigger_click_pulse, trigger_screen_aura, set_computer_control_border
     except ImportError:
         import importlib.util as _cu_importlib_util
         _overlay_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "overlay.py")
@@ -40,12 +40,15 @@ except ImportError:
             trigger_aura = _overlay_mod.trigger_aura
             trigger_click_pulse = _overlay_mod.trigger_click_pulse
             trigger_screen_aura = _overlay_mod.trigger_screen_aura
+            set_computer_control_border = _overlay_mod.set_computer_control_border
         else:
             def trigger_aura(*args, **kwargs):
                 return None
             def trigger_click_pulse(*args, **kwargs):
                 return None
             def trigger_screen_aura(*args, **kwargs):
+                return None
+            def set_computer_control_border(*args, **kwargs):
                 return None
 
 user32 = ctypes.windll.user32
@@ -326,6 +329,11 @@ class SolComputerUse:
         """Dispara a aura roxa defumada focada no monitor da ação (ou all_monitors se solicitado)."""
         if self.enable_visual_aura:
             trigger_screen_aura(duration=duration, hwnd=hwnd, all_screens=all_monitors, label=label)
+
+    def set_control_active(self, active):
+        """Exibe a moldura de controle enquanto as ferramentas Computer Use estão ativas."""
+        if self.enable_visual_aura:
+            set_computer_control_border(bool(active))
 
     @staticmethod
     def is_protected_window(hwnd) -> bool:

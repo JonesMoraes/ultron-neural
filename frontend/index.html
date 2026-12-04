@@ -353,7 +353,7 @@
     <!-- Top Left Action Bar -->
     <div id="top-left-controls">
       <button id="mute-button" type="button" aria-pressed="false" aria-label="Mutar microfone">
-        mutar
+        Mutar
       </button>
       <button id="diary-button" type="button" aria-label="Abrir Diário Neural" title="Abrir Diário Neural do ULTRON">
         <svg class="icon-diary" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -436,10 +436,18 @@
                   <path d="m15.5 7.5 3 3L22 7l-3-3"/>
                 </svg>
               </span>
-              <span>Geral & Chave</span>
+              <span>IA &amp; Provedores</span>
             </button>
             <button class="settings-tab-btn" data-tab="personalization" type="button"><span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg></span><span>Personalização</span></button>
-            <button class="settings-tab-btn" data-tab="system" type="button"><span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h5m5 0h8M3 17h10m5 0h3"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></span><span>Sistema</span></button>
+            <button class="settings-tab-btn" data-tab="system" type="button"><span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h5m5 0h8M3 17h10m5 0h3"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></span><span>Sistema &amp; Segurança</span></button>
+            <button class="settings-tab-btn" data-tab="second-brain" type="button">
+              <span class="tab-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 5a4 4 0 0 0-7 3 4 4 0 0 0 0 8 4 4 0 0 0 7 3m0-14a4 4 0 0 1 7 3 4 4 0 0 1 0 8 4 4 0 0 1-7 3M12 5v14M5 8h3m8 8h3"/>
+                </svg>
+              </span>
+              <span>Memória &amp; Rotinas</span>
+            </button>
             <button class="settings-tab-btn" data-tab="voice" type="button">
               <span class="tab-icon">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -495,14 +503,6 @@
               </span>
               <span>Cotas &amp; Consumo IA</span>
             </button>
-            <button class="settings-tab-btn" data-tab="second-brain" type="button">
-              <span class="tab-icon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 5a4 4 0 0 0-7 3 4 4 0 0 0 0 8 4 4 0 0 0 7 3m0-14a4 4 0 0 1 7 3 4 4 0 0 1 0 8 4 4 0 0 1-7 3M12 5v14M5 8h3m8 8h3"/>
-                </svg>
-              </span>
-              <span>Segundo cérebro</span>
-            </button>
             <button class="settings-tab-btn" data-tab="remote-access" type="button">
               <span class="tab-icon" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -526,7 +526,7 @@
               <span id="settings-guide-banner-text"></span>
               <button id="settings-guide-banner-close" type="button" class="settings-guide-banner-close" title="Fechar aviso">&times;</button>
             </div>
-            <!-- Tab 1: Geral & API Key -->
+            <!-- Tab: IA e provedores -->
             <div id="tab-panel-general" class="settings-tab-panel is-active">
               <h3 class="settings-section-title">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -534,7 +534,7 @@
                   <path d="m21 2-9.6 9.6"/>
                   <path d="m15.5 7.5 3 3L22 7l-3-3"/>
                 </svg>
-                <span>Google Gemini API & Identidades</span>
+                <span>Google Gemini API &amp; Provedores</span>
               </h3>
               <p class="settings-desc">Configure sua chave da API do Google Gemini para alimentar a inteligência multimodal ao vivo do ULTRON.</p>
               <div class="settings-gemini-links-row">
@@ -788,19 +788,7 @@
               </details>
 
 
-              <div class="settings-form-group">
-                <label class="settings-label" for="setting-user-name">Seu Nome (Como o ULTRON deve te chamar)</label>
-                <input id="setting-user-name" class="settings-input" type="text" placeholder="Como prefere ser chamado?" />
-              </div>
 
-              <div class="settings-form-group">
-                <label class="settings-label" for="setting-agent-name">Nome do ULTRON</label>
-                <input id="setting-agent-name" class="settings-input" type="text" placeholder="Ex: ULTRON, JINX..." />
-              </div>
-              <div class="settings-form-group">
-                <label class="settings-label" for="setting-jinx-name">Nome da Jinx</label>
-                <input id="setting-jinx-name" class="settings-input" type="text" placeholder="Ex: Jinx, Aurora..." maxlength="200" />
-              </div>
 
               <div class="settings-form-group">
                 <label class="settings-label" for="setting-thinking-level">Inteligência & Raciocínio do ULTRON (Pensamento)</label>
@@ -823,213 +811,7 @@
                 </div>
                 <input type="hidden" id="setting-thinking-level" value="MEDIUM" />
               </div>
-              <h3 class="settings-section-title">Permissões das ferramentas</h3>
-              <p class="settings-desc">Ative somente o que deseja permitir. Terminal e servidores MCP externos podem executar código: não são uma sandbox.</p>
-              <div class="settings-form-group">
-                <label class="settings-label"><input id="permission-files" type="checkbox" /> Arquivos nas pastas autorizadas</label>
-                <label class="settings-label"><input id="permission-internet" type="checkbox" /> Pesquisa e acesso à internet</label>
-                <label class="settings-label"><input id="permission-browser" type="checkbox" /> Automação do navegador (ponte externa)</label>
-                <label class="settings-label"><input id="permission-computer" type="checkbox" /> Controle do computador</label>
-                <label class="settings-label"><input id="permission-terminal" type="checkbox" /> Terminal e execução de código</label>
-                <label class="settings-label"><input id="permission-media" type="checkbox" /> Biblioteca de mídia local</label>
-              </div>
-              <div class="settings-form-group">
-                <label class="settings-label" for="setting-allowed-paths">Pastas autorizadas (uma por linha)</label>
-                <textarea id="setting-allowed-paths" class="settings-textarea" rows="3" style="min-height:100px" spellcheck="false" placeholder="Informe o caminho completo de cada pasta"></textarea>
-              </div>
-              <details class="settings-fold" id="tool-capability-catalog">
-                <summary class="settings-section-title">Catálogo completo de funções do ULTRON</summary>
-                <p class="settings-desc">Veja o que cada permissão controla e quais funções estão livres, bloqueadas ou dependem de um servidor MCP. O diagnóstico verifica o cadastro e a política de acesso; não executa ações do computador.</p>
-                <div class="settings-input-row">
-                  <input class="settings-input" id="tool-capability-search" type="search" placeholder="Buscar função" aria-label="Buscar função do ULTRON" />
-                  <button class="settings-btn-inline" id="tool-capability-refresh" type="button">Atualizar lista</button>
-                </div>
-                <p class="settings-desc" id="tool-capability-status" role="status" aria-live="polite">Abra esta seção para carregar as funções.</p>
-                <div id="tool-capability-list" class="tool-capability-list"></div>
-              </details>
-              <h3 class="settings-section-title">Efeitos Visuais de Ações (Arquivos e Pastas)</h3>
-              <p class="settings-desc">Micro-animações suaves em arco ao redor do Orbe quando arquivos, documentos ou pastas forem criados ou organizados.</p>
-              <div class="settings-form-group">
-                <label class="settings-label"><input id="setting-fx-enabled" type="checkbox" checked /> Mostrar efeitos ao redor do Orbe</label>
-                <label class="settings-label"><input id="setting-fx-show-filename" type="checkbox" checked /> Exibir nome do arquivo ou pasta (sem caminho completo)</label>
-              </div>
-              <div class="settings-form-group">
-                <label class="settings-label" for="setting-fx-intensity">Intensidade dos efeitos</label>
-                <!-- Select original mantido oculto para compatibilidade total -->
-                <select id="setting-fx-intensity" class="settings-input" style="display:none;">
-                  <option value="low">Baixa (bem sutil, até 3 efeitos)</option>
-                  <option value="medium" selected>Média (equilibrada, padrão)</option>
-                  <option value="high">Alta (mais destaque, até 8 efeitos)</option>
-                </select>
 
-                <!-- Dropdown Holográfico Customizado com Efeito Dourado do ULTRON -->
-                <div class="elo-custom-select-wrapper" id="custom-fx-intensity-wrapper">
-                  <button type="button" class="elo-custom-select-trigger" id="custom-fx-intensity-trigger" aria-haspopup="listbox" aria-expanded="false">
-                    <div class="elo-custom-select-trigger-content">
-                      <span class="elo-custom-select-trigger-title" id="custom-fx-intensity-trigger-title">Média</span>
-                      <span class="elo-custom-select-trigger-desc" id="custom-fx-intensity-trigger-desc">Equilibrada, padrão (até 5 ações simultâneas)</span>
-                    </div>
-                    <div class="elo-custom-select-chevron">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m6 9 6 6 6-6"/>
-                      </svg>
-                    </div>
-                  </button>
-                  <div class="elo-custom-select-menu" id="custom-fx-intensity-menu" role="listbox" aria-labelledby="setting-fx-intensity">
-                    <div class="elo-custom-select-option" role="option" data-value="low" tabindex="0">
-                      <div class="elo-option-text-group">
-                        <div class="elo-option-title">Baixa</div>
-                        <div class="elo-option-desc">Efeito suave e discreto (até 3 ações simultâneas)</div>
-                      </div>
-                      <div class="elo-option-check" aria-hidden="true">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                          <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                      </div>
-                    </div>
-                    <div class="elo-custom-select-option is-selected" role="option" data-value="medium" tabindex="0">
-                      <div class="elo-option-text-group">
-                        <div class="elo-option-title">Média</div>
-                        <div class="elo-option-desc">Equilibrada, padrão (até 5 ações simultâneas)</div>
-                      </div>
-                      <div class="elo-option-check" aria-hidden="true">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                          <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                      </div>
-                    </div>
-                    <div class="elo-custom-select-option" role="option" data-value="high" tabindex="0">
-                      <div class="elo-option-text-group">
-                        <div class="elo-option-title">Alta</div>
-                        <div class="elo-option-desc">Máximo destaque e visibilidade (até 8 ações simultâneas)</div>
-                      </div>
-                      <div class="elo-option-check" aria-hidden="true">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                          <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="settings-form-group" id="performance-section">
-                <h3 class="settings-section-title">Desempenho &amp; Placa de Vídeo (GPU / CPU)</h3>
-                <p class="settings-desc">No modo Automático, o ULTRON detecta se o computador usa placa dedicada ou vídeo integrado (notebook/PC fraco) e equilibra partículas, desfoque e FPS entre GPU e processador.</p>
-                <label class="settings-label" for="setting-performance-mode">Perfil gráfico do Orbe e interface</label>
-                <!-- Select original mantido oculto para compatibilidade total -->
-                <select id="setting-performance-mode" class="settings-input" style="display:none;">
-                  <option value="auto" selected>Automático (detecta GPU/notebook e ajusta ao vivo)</option>
-                  <option value="balanced">Equilibrado (notebooks e vídeo integrado)</option>
-                  <option value="lite">PC Fraco / Modo Leve (poupa GPU/CPU, sem blur pesado)</option>
-                  <option value="high">Qualidade Máxima (GPU dedicada / 60 FPS)</option>
-                </select>
-
-                <!-- Dropdown Holográfico Customizado (ULTRON Glass & Gold) -->
-                <div class="elo-custom-select-wrapper" id="custom-performance-mode-wrapper">
-                  <button type="button" class="elo-custom-select-trigger" id="custom-performance-mode-trigger" aria-haspopup="listbox" aria-expanded="false">
-                    <div class="elo-custom-select-trigger-content">
-                      <span class="elo-custom-select-trigger-title" id="custom-performance-mode-trigger-title">Automático</span>
-                      <span class="elo-custom-select-trigger-desc" id="custom-performance-mode-trigger-desc">Detecta GPU/notebook e calibra partículas, FPS e blur ao vivo</span>
-                    </div>
-                    <div class="elo-custom-select-chevron">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m6 9 6 6 6-6"/>
-                      </svg>
-                    </div>
-                  </button>
-                  <div class="elo-custom-select-menu" id="custom-performance-mode-menu" role="listbox" aria-labelledby="setting-performance-mode">
-                    <div class="elo-custom-select-option is-selected" role="option" data-value="auto" tabindex="0">
-                      <div class="elo-option-text-group">
-                        <div class="elo-option-title">Automático</div>
-                        <div class="elo-option-desc">Detecta GPU/notebook e equilibra partículas, FPS e blur ao vivo</div>
-                      </div>
-                      <div class="elo-option-check" aria-hidden="true">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                          <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                      </div>
-                    </div>
-                    <div class="elo-custom-select-option" role="option" data-value="balanced" tabindex="0">
-                      <div class="elo-option-text-group">
-                        <div class="elo-option-title">Equilibrado</div>
-                        <div class="elo-option-desc">Recomendado para notebooks e vídeo integrado (suave e estável)</div>
-                      </div>
-                      <div class="elo-option-check" aria-hidden="true">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                          <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                      </div>
-                    </div>
-                    <div class="elo-custom-select-option" role="option" data-value="lite" tabindex="0">
-                      <div class="elo-option-text-group">
-                        <div class="elo-option-title">PC Fraco / Modo Leve</div>
-                        <div class="elo-option-desc">Poupa GPU/CPU, desativa blur pesado e maximiza agilidade</div>
-                      </div>
-                      <div class="elo-option-check" aria-hidden="true">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                          <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                      </div>
-                    </div>
-                    <div class="elo-custom-select-option" role="option" data-value="high" tabindex="0">
-                      <div class="elo-option-text-group">
-                        <div class="elo-option-title">Qualidade Máxima</div>
-                        <div class="elo-option-desc">GPU dedicada, 60 FPS cravados e fidelidade visual total</div>
-                      </div>
-                      <div class="elo-option-check" aria-hidden="true">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                          <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <span id="setting-performance-detected" style="display:block;font-size:11px;color:#93c5fd;margin-top:8px;">Hardware: detecção automática ativa</span>
-              </div>
-
-              <div class="settings-form-group" id="face-backdrop-section">
-                <h3 class="settings-section-title">Fundo no Modo Rosto (ULTRON &amp; Jinx)</h3>
-                <p class="settings-desc">Escolha entre as ondas cósmicas animadas (PNG dourado no ULTRON e magenta na Jinx, preservando nuvem e estrelas) ou reverta para as montanhas 3D originais.</p>
-                <div class="face-backdrop-tabs" role="radiogroup" aria-label="Fundo no Modo Rosto">
-                  <button type="button" class="face-backdrop-tab is-active" id="face-backdrop-btn-waves" data-mode="waves" role="radio" aria-checked="true">
-                    <span class="face-backdrop-title">Ondas Cósmicas (Imagem PNG)</span>
-                    <span class="face-backdrop-sub">Dourado no ULTRON · Magenta na Jinx</span>
-                  </button>
-                  <button type="button" class="face-backdrop-tab" id="face-backdrop-btn-mountains" data-mode="mountains" role="radio" aria-checked="false">
-                    <span class="face-backdrop-title">Montanhas 3D Originais (Reverter)</span>
-                    <span class="face-backdrop-sub">Malha de energia procedural</span>
-                  </button>
-                </div>
-              </div>
-
-              <section id="ultron-dependencies" class="elo-doctor-panel" aria-labelledby="dependency-title">
-                <h3 id="dependency-title" class="settings-section-title">Dependências</h3>
-                <p class="settings-desc">Confira o Python, os pacotes da interface e os conectores MCP configurados.</p>
-                <div class="elo-doctor-actions">
-                  <button type="button" class="settings-btn-inline" data-dependency-action="install">Baixar todas as dependências</button>
-                  <button type="button" class="settings-btn-inline" data-dependency-action="verify">Verificar dependências</button>
-                  <button type="button" class="settings-btn-inline" data-dependency-action="repair">Corrigir dependências</button>
-                </div>
-                <p class="settings-desc" role="status"></p>
-                <ul class="settings-desc"></ul>
-              </section>
-              <div id="elo-doctor-panel" class="elo-doctor-panel">
-                <div class="elo-doctor-header">
-                  <div>
-                    <h3 class="settings-section-title" style="margin:0;">ULTRON Doctor — Diagnóstico &amp; Relatório (.md)</h3>
-                    <p class="settings-desc" style="margin:4px 0 0 0;">Verifica chaves, permissões, pastas, DNS/rede, navegador, MCPs e logs recentes, gerando um prompt seguro em Markdown (sem expor segredos).</p>
-                  </div>
-                  <span id="elo-doctor-badge" class="elo-doctor-badge">Pronto</span>
-                </div>
-                <div class="elo-doctor-actions">
-                  <button id="elo-doctor-run-btn" type="button" class="settings-btn-inline settings-btn-primary-soft">Executar Diagnóstico (Doctor)</button>
-                  <button id="elo-doctor-copy-btn" type="button" class="settings-btn-inline" disabled>Copiar Prompt (.md)</button>
-                  <button id="elo-doctor-download-btn" type="button" class="settings-btn-inline" disabled>Baixar Relatório .md</button>
-                </div>
-                <div id="elo-doctor-checks" class="elo-doctor-checks"></div>
-                <textarea id="elo-doctor-markdown" class="settings-textarea elo-doctor-markdown" rows="8" readonly hidden aria-label="Relatório Markdown do ULTRON Doctor"></textarea>
-              </div>
             </div>
 
             <!-- Tab 2: Vozes (ULTRON & Jinx) -->
@@ -1150,60 +932,48 @@
                 </svg>
                 <span>Sua Cidade & Região</span>
               </h3>
-              <div class="settings-form-group">
-                <label class="settings-label" for="location-query">Buscar cidade para a previsão</label>
-                <div style="display:flex;flex-wrap:wrap;gap:8px">
-                  <input id="location-query" class="settings-input" style="flex:1 1 12rem" maxlength="100" placeholder="Cidade ou cidade, UF" enterkeyhint="search" />
+              <div class="location-settings-card">
+                <p class="settings-desc">Escolha a cidade usada nas previsões do ULTRON e da Jinx.</p>
+                <label class="settings-label" for="location-query">Buscar cidade</label>
+                <div class="location-search-row">
+                  <input id="location-query" class="settings-input" maxlength="100" placeholder="Ex.: São Paulo, SP" enterkeyhint="search" />
                   <button id="location-find" class="settings-btn-inline" type="button">Buscar cidade</button>
                 </div>
-                <p id="location-search-status" class="settings-desc" role="status"></p>
-                <div id="location-options" style="display:grid;gap:6px"></div>
-                <p id="location-selection" class="settings-label" aria-live="polite"></p>
+                <p id="location-search-status" class="settings-desc" role="status" aria-live="polite"></p>
+                <div id="location-options" class="location-options" aria-label="Resultados da busca"></div>
+                <p id="location-selection" class="location-current-summary" aria-live="polite"></p>
               </div>
-              <details id="location-manual" class="settings-fold">
-                <summary class="settings-section-title">Usar GPS ou ajustar coordenadas</summary>
-              <div class="settings-form-group">
-                <label class="settings-label" for="setting-city">Cidade</label>
-                <div style="display: flex; gap: 8px; align-items: center;">
-                  <input id="setting-city" class="settings-input" type="text" placeholder="Ex: São Paulo, Belo Horizonte, Curitiba, Rio de Janeiro..." style="flex: 1;" />
-                  <button type="button" id="btn-geocode-city" class="settings-btn" style="white-space: nowrap; padding: 8px 12px; font-size: 0.82rem; background: rgba(59, 130, 246, 0.2); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; border-radius: 6px; cursor: pointer;">🔍 Buscar Coordenadas</button>
+              <div hidden aria-hidden="true">
+                <input id="setting-city" type="text" />
+                <input id="setting-state" type="text" />
+                <input id="setting-country" type="text" />
+              </div>
+              <p id="location-current-feedback" class="settings-desc" role="status" aria-live="polite"></p>
+              <details id="location-manual" class="settings-fold location-advanced-fold">
+                <summary class="settings-section-title">Opções avançadas de localização</summary>
+                <p class="settings-desc">Use o GPS ou ajuste as coordenadas manualmente. O navegador pedirá sua permissão para acessar o GPS.</p>
+                <div class="location-search-row">
+                  <button type="button" id="btn-location-current" class="settings-btn-inline" aria-describedby="location-current-feedback">Usar minha localização</button>
                 </div>
-                <span id="geocode-feedback" style="display: block; font-size: 0.78rem; margin-top: 4px; color: #94a3b8;"></span>
-              </div>
-
-              <div class="settings-form-group">
-                <label class="settings-label" for="setting-state">Estado (UF)</label>
-                <input id="setting-state" class="settings-input" type="text" maxlength="2" placeholder="Ex: SP, MG, RJ, PR..." />
-              </div>
-              <div class="settings-form-group">
-                <label class="settings-label" for="setting-country">País (código de duas letras)</label>
-                <input id="setting-country" class="settings-input" type="text" maxlength="2" placeholder="BR, PT..." />
-              </div>
-              <div class="settings-form-group">
-                <button id="btn-location-current" class="settings-btn-inline" type="button" aria-describedby="location-current-feedback">Buscar localização atual</button>
-                <p id="location-current-feedback" class="settings-desc" role="status"></p>
-                <label class="settings-label" for="setting-latitude">Latitude</label>
-                <input id="setting-latitude" class="settings-input" type="number" min="-90" max="90" step="any" placeholder="-23.5505" />
-              </div>
-              <div class="settings-form-group">
-                <label class="settings-label" for="setting-longitude">Longitude</label>
-                <input id="setting-longitude" class="settings-input" type="number" min="-180" max="180" step="any" placeholder="-46.6333" />
-                <p class="settings-desc">Busque pela localização atual ou pela cidade. Você também pode editar as coordenadas manualmente.</p>
-              </div>
-              <div class="settings-form-group">
-                <label class="settings-label" for="setting-location-confirmed"><input id="setting-location-confirmed" type="checkbox" /> Conferi que estas coordenadas correspondem à cidade e ao país acima.</label>
-              </div>
+                <div class="location-coordinate-grid">
+                  <label class="settings-form-group" for="setting-latitude"><span class="settings-label">Latitude</span><input id="setting-latitude" class="settings-input" type="number" min="-90" max="90" step="any" placeholder="-23.5505" /></label>
+                  <label class="settings-form-group" for="setting-longitude"><span class="settings-label">Longitude</span><input id="setting-longitude" class="settings-input" type="number" min="-180" max="180" step="any" placeholder="-46.6333" /></label>
+                </div>
+                <label class="settings-label location-confirm-row" for="setting-location-confirmed"><input id="setting-location-confirmed" type="checkbox" /> Confirme que as coordenadas correspondem à cidade selecionada.</label>
               </details>
-              <details class="settings-fold">
-                <summary class="settings-section-title">Serviço de previsão do tempo</summary>
-                <p class="settings-desc">A consulta ao MET Norway usa a permissão Internet e a identificação pública abaixo.</p>
-              <div class="settings-form-group">
-                <label class="settings-label" for="setting-weather-identity">Identificação pública do aplicativo no MET</label>
-                <input id="setting-weather-identity" class="settings-input" type="text" maxlength="300" placeholder="NomeDoApp/1 https://seusite.exemplo/contato" />
-                <button id="location-weather-default" class="settings-btn-inline" type="button">Usar identificação do ULTRON</button>
-                <p class="settings-desc">Nome/versão e contato público real (URL HTTPS ou e-mail), enviados como User-Agent ao MET. Não coloque senha ou chave. Vazio desativa consultas de clima até configurar.</p>
-              </div>
-              </details>
+              <section class="location-settings-card location-weather-card" aria-labelledby="location-weather-title">
+                <h4 id="location-weather-title" class="settings-section-title">Previsão do tempo</h4>
+                <p class="settings-desc">Teste a conexão com o MET Norway usando as coordenadas selecionadas. O teste não salva alterações.</p>
+                <button id="location-weather-test" class="settings-btn-inline" type="button">Testar previsão</button>
+                <p id="location-weather-status" class="settings-desc" role="status" aria-live="polite"></p>
+                <details class="settings-fold location-advanced-fold">
+                  <summary class="settings-section-title">Identificação do serviço</summary>
+                  <p class="settings-desc">O MET Norway exige a identificação pública do aplicativo e um contato real. Esse texto é enviado junto à consulta; não coloque senhas nem chaves.</p>
+                  <label class="settings-label" for="setting-weather-identity">Nome e contato público</label>
+                  <input id="setting-weather-identity" class="settings-input" type="text" maxlength="300" placeholder="ULTRON-Neural/2.8.1 https://github.com/JonesMoraes/ultron-neural" />
+                  <button id="location-weather-default" class="settings-btn-inline" type="button">Usar identificação do ULTRON</button>
+                </details>
+              </section>
             </div>
 
             <!-- Tab 4: SOUL do Agente -->
@@ -1416,20 +1186,244 @@
 
             <div id="tab-panel-personalization" class="settings-tab-panel">
               <h3 class="settings-section-title">Personalização do agente</h3>
+              <h4 class="settings-section-title">Perfil e nomes</h4>
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-user-name">Seu Nome (Como o ULTRON deve te chamar)</label>
+                <input id="setting-user-name" class="settings-input" type="text" placeholder="Como prefere ser chamado?" />
+              </div>
+
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-agent-name">Nome do ULTRON</label>
+                <input id="setting-agent-name" class="settings-input" type="text" placeholder="Ex: ULTRON, JINX..." />
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-jinx-name">Nome da Jinx</label>
+                <input id="setting-jinx-name" class="settings-input" type="text" placeholder="Ex: Jinx, Aurora..." maxlength="200" />
+              </div>
               <div class="settings-form-group"><label class="settings-label" for="setting-startup-persona">Agente ao iniciar</label><select id="setting-startup-persona" class="settings-input"><option value="elo">ULTRON</option><option value="jinx">JINX</option></select><p id="startup-persona-hint" class="settings-desc">A escolha vale para a próxima abertura do aplicativo.</p></div>
               <fieldset class="settings-form-group app-icon-fieldset"><legend class="settings-label">Ícone do ULTRON</legend><div id="setting-app-icons" class="app-icon-options"></div></fieldset>
               <fieldset class="settings-form-group app-icon-fieldset"><legend class="settings-label">Ícone da JINX</legend><div id="setting-jinx-icons" class="app-icon-options"></div></fieldset>
               <div class="settings-form-group"><label class="settings-label" for="wake-phrase">Frase para ativação por voz no navegador</label><input id="wake-phrase" class="settings-input" type="text" maxlength="80" value="ULTRON" /><div class="settings-input-row"><button id="wake-toggle" class="settings-btn-inline" type="button" aria-pressed="false">Ativar escuta local</button><span id="wake-listening-indicator" hidden aria-live="polite">Escuta local ativa</span></div><p id="wake-status" class="settings-desc" role="status" aria-live="polite">A escuta usa o reconhecimento de fala do navegador enquanto esta tela estiver aberta.</p></div>
             </div>
             <div id="tab-panel-system" class="settings-tab-panel">
-              <h3 class="settings-section-title">Tarefas, rotinas e memória</h3>
+              <h3 class="settings-section-title">Sistema e segurança</h3>
+              <h3 class="settings-section-title">Permissões das ferramentas</h3>
+              <p class="settings-desc">Ative somente o que deseja permitir. Terminal e servidores MCP externos podem executar código: não são uma sandbox.</p>
+              <div class="settings-form-group">
+                <label class="settings-label"><input id="permission-files" type="checkbox" /> Arquivos nas pastas autorizadas</label>
+                <label class="settings-label"><input id="permission-internet" type="checkbox" /> Pesquisa e acesso à internet</label>
+                <label class="settings-label"><input id="permission-browser" type="checkbox" /> Automação do navegador (ponte externa)</label>
+                <label class="settings-label"><input id="permission-computer" type="checkbox" /> Controle do computador</label>
+                <label class="settings-label"><input id="permission-terminal" type="checkbox" /> Terminal e execução de código</label>
+                <label class="settings-label"><input id="permission-media" type="checkbox" /> Biblioteca de mídia local</label>
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-allowed-paths">Pastas autorizadas (uma por linha)</label>
+                <textarea id="setting-allowed-paths" class="settings-textarea" rows="3" style="min-height:100px" spellcheck="false" placeholder="Informe o caminho completo de cada pasta"></textarea>
+              </div>
+              <details class="settings-fold" id="tool-capability-catalog">
+                <summary class="settings-section-title">Catálogo completo de funções do ULTRON</summary>
+                <p class="settings-desc">Veja o que cada permissão controla e quais funções estão livres, bloqueadas ou dependem de um servidor MCP. O diagnóstico verifica o cadastro e a política de acesso; não executa ações do computador.</p>
+                <div class="settings-input-row">
+                  <input class="settings-input" id="tool-capability-search" type="search" placeholder="Buscar função" aria-label="Buscar função do ULTRON" />
+                  <button class="settings-btn-inline" id="tool-capability-refresh" type="button">Atualizar lista</button>
+                </div>
+                <p class="settings-desc" id="tool-capability-status" role="status" aria-live="polite">Abra esta seção para carregar as funções.</p>
+                <div id="tool-capability-list" class="tool-capability-list"></div>
+              </details>
+              <h3 class="settings-section-title">Efeitos Visuais de Ações (Arquivos e Pastas)</h3>
+              <p class="settings-desc">Micro-animações suaves em arco ao redor do Orbe quando arquivos, documentos ou pastas forem criados ou organizados.</p>
+              <div class="settings-form-group">
+                <label class="settings-label"><input id="setting-fx-enabled" type="checkbox" checked /> Mostrar efeitos ao redor do Orbe</label>
+                <label class="settings-label"><input id="setting-fx-show-filename" type="checkbox" checked /> Exibir nome do arquivo ou pasta (sem caminho completo)</label>
+              </div>
+              <div class="settings-form-group">
+                <label class="settings-label" for="setting-fx-intensity">Intensidade dos efeitos</label>
+                <!-- Select original mantido oculto para compatibilidade total -->
+                <select id="setting-fx-intensity" class="settings-input" style="display:none;">
+                  <option value="low">Baixa (bem sutil, até 3 efeitos)</option>
+                  <option value="medium" selected>Média (equilibrada, padrão)</option>
+                  <option value="high">Alta (mais destaque, até 8 efeitos)</option>
+                </select>
+
+                <!-- Dropdown Holográfico Customizado com Efeito Dourado do ULTRON -->
+                <div class="elo-custom-select-wrapper" id="custom-fx-intensity-wrapper">
+                  <button type="button" class="elo-custom-select-trigger" id="custom-fx-intensity-trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <div class="elo-custom-select-trigger-content">
+                      <span class="elo-custom-select-trigger-title" id="custom-fx-intensity-trigger-title">Média</span>
+                      <span class="elo-custom-select-trigger-desc" id="custom-fx-intensity-trigger-desc">Equilibrada, padrão (até 5 ações simultâneas)</span>
+                    </div>
+                    <div class="elo-custom-select-chevron">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m6 9 6 6 6-6"/>
+                      </svg>
+                    </div>
+                  </button>
+                  <div class="elo-custom-select-menu" id="custom-fx-intensity-menu" role="listbox" aria-labelledby="setting-fx-intensity">
+                    <div class="elo-custom-select-option" role="option" data-value="low" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">Baixa</div>
+                        <div class="elo-option-desc">Efeito suave e discreto (até 3 ações simultâneas)</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div class="elo-custom-select-option is-selected" role="option" data-value="medium" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">Média</div>
+                        <div class="elo-option-desc">Equilibrada, padrão (até 5 ações simultâneas)</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div class="elo-custom-select-option" role="option" data-value="high" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">Alta</div>
+                        <div class="elo-option-desc">Máximo destaque e visibilidade (até 8 ações simultâneas)</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="settings-form-group" id="performance-section">
+                <h3 class="settings-section-title">Desempenho &amp; Placa de Vídeo (GPU / CPU)</h3>
+                <p class="settings-desc">No modo Automático, o ULTRON detecta se o computador usa placa dedicada ou vídeo integrado (notebook/PC fraco) e equilibra partículas, desfoque e FPS entre GPU e processador.</p>
+                <label class="settings-label" for="setting-performance-mode">Perfil gráfico do Orbe e interface</label>
+                <!-- Select original mantido oculto para compatibilidade total -->
+                <select id="setting-performance-mode" class="settings-input" style="display:none;">
+                  <option value="auto" selected>Automático (detecta GPU/notebook e ajusta ao vivo)</option>
+                  <option value="balanced">Equilibrado (notebooks e vídeo integrado)</option>
+                  <option value="lite">PC Fraco / Modo Leve (poupa GPU/CPU, sem blur pesado)</option>
+                  <option value="high">Qualidade Máxima (GPU dedicada / 60 FPS)</option>
+                </select>
+
+                <!-- Dropdown Holográfico Customizado (ULTRON Glass & Gold) -->
+                <div class="elo-custom-select-wrapper" id="custom-performance-mode-wrapper">
+                  <button type="button" class="elo-custom-select-trigger" id="custom-performance-mode-trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <div class="elo-custom-select-trigger-content">
+                      <span class="elo-custom-select-trigger-title" id="custom-performance-mode-trigger-title">Automático</span>
+                      <span class="elo-custom-select-trigger-desc" id="custom-performance-mode-trigger-desc">Detecta GPU/notebook e calibra partículas, FPS e blur ao vivo</span>
+                    </div>
+                    <div class="elo-custom-select-chevron">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m6 9 6 6 6-6"/>
+                      </svg>
+                    </div>
+                  </button>
+                  <div class="elo-custom-select-menu" id="custom-performance-mode-menu" role="listbox" aria-labelledby="setting-performance-mode">
+                    <div class="elo-custom-select-option is-selected" role="option" data-value="auto" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">Automático</div>
+                        <div class="elo-option-desc">Detecta GPU/notebook e equilibra partículas, FPS e blur ao vivo</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div class="elo-custom-select-option" role="option" data-value="balanced" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">Equilibrado</div>
+                        <div class="elo-option-desc">Recomendado para notebooks e vídeo integrado (suave e estável)</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div class="elo-custom-select-option" role="option" data-value="lite" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">PC Fraco / Modo Leve</div>
+                        <div class="elo-option-desc">Poupa GPU/CPU, desativa blur pesado e maximiza agilidade</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div class="elo-custom-select-option" role="option" data-value="high" tabindex="0">
+                      <div class="elo-option-text-group">
+                        <div class="elo-option-title">Qualidade Máxima</div>
+                        <div class="elo-option-desc">GPU dedicada, 60 FPS cravados e fidelidade visual total</div>
+                      </div>
+                      <div class="elo-option-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <span id="setting-performance-detected" style="display:block;font-size:11px;color:#93c5fd;margin-top:8px;">Hardware: detecção automática ativa</span>
+              </div>
+
+              <div class="settings-form-group" id="face-backdrop-section">
+                <h3 class="settings-section-title">Fundo no Modo Rosto (ULTRON &amp; Jinx)</h3>
+                <p class="settings-desc">Escolha entre as ondas cósmicas animadas (PNG dourado no ULTRON e magenta na Jinx, preservando nuvem e estrelas) ou reverta para as montanhas 3D originais.</p>
+                <div class="face-backdrop-tabs" role="radiogroup" aria-label="Fundo no Modo Rosto">
+                  <button type="button" class="face-backdrop-tab is-active" id="face-backdrop-btn-waves" data-mode="waves" role="radio" aria-checked="true">
+                    <span class="face-backdrop-title">Ondas Cósmicas (Imagem PNG)</span>
+                    <span class="face-backdrop-sub">Dourado no ULTRON · Magenta na Jinx</span>
+                  </button>
+                  <button type="button" class="face-backdrop-tab" id="face-backdrop-btn-mountains" data-mode="mountains" role="radio" aria-checked="false">
+                    <span class="face-backdrop-title">Montanhas 3D Originais (Reverter)</span>
+                    <span class="face-backdrop-sub">Malha de energia procedural</span>
+                  </button>
+                </div>
+              </div>
+
+              <section id="ultron-dependencies" class="elo-doctor-panel" aria-labelledby="dependency-title">
+                <h3 id="dependency-title" class="settings-section-title">Dependências</h3>
+                <p class="settings-desc">Confira o Python, os pacotes da interface e os conectores MCP configurados.</p>
+                <div class="elo-doctor-actions">
+                  <button type="button" class="settings-btn-inline" data-dependency-action="install">Baixar todas as dependências</button>
+                  <button type="button" class="settings-btn-inline" data-dependency-action="verify">Verificar dependências</button>
+                  <button type="button" class="settings-btn-inline" data-dependency-action="repair">Corrigir dependências</button>
+                </div>
+                <p class="settings-desc" role="status"></p>
+                <ul class="settings-desc"></ul>
+              </section>
+              <div id="elo-doctor-panel" class="elo-doctor-panel">
+                <div class="elo-doctor-header">
+                  <div>
+                    <h3 class="settings-section-title" style="margin:0;">ULTRON Doctor — Diagnóstico &amp; Relatório (.md)</h3>
+                    <p class="settings-desc" style="margin:4px 0 0 0;">Verifica chaves, permissões, pastas, DNS/rede, navegador, MCPs e logs recentes, gerando um prompt seguro em Markdown (sem expor segredos).</p>
+                  </div>
+                  <span id="elo-doctor-badge" class="elo-doctor-badge">Pronto</span>
+                </div>
+                <div class="elo-doctor-actions">
+                  <button id="elo-doctor-run-btn" type="button" class="settings-btn-inline settings-btn-primary-soft">Executar Diagnóstico (Doctor)</button>
+                  <button id="elo-doctor-copy-btn" type="button" class="settings-btn-inline" disabled>Copiar Prompt (.md)</button>
+                  <button id="elo-doctor-download-btn" type="button" class="settings-btn-inline" disabled>Baixar Relatório .md</button>
+                </div>
+                <div id="elo-doctor-checks" class="elo-doctor-checks"></div>
+                <textarea id="elo-doctor-markdown" class="settings-textarea elo-doctor-markdown" rows="8" readonly hidden aria-label="Relatório Markdown do ULTRON Doctor"></textarea>
+              </div>
+
+<details class="settings-fold" open><summary class="settings-section-title">Atalhos e instalador</summary><div class="settings-form-group"><button id="settings-desktop-shortcut" class="settings-btn-inline" type="button">Criar atalho na área de trabalho</button><p id="settings-desktop-shortcut-status" class="settings-desc" role="status"></p><button id="settings-installer-generate" class="settings-btn-inline" type="button">Gerar instalador</button><button id="settings-installer-folder" class="settings-btn-inline" type="button" hidden>Abrir pasta do instalador</button><p id="settings-installer-status" class="settings-desc" role="status"></p></div></details>
+            </div>
+<div id="tab-panel-second-brain" class="settings-tab-panel">
+              <h3 class="settings-section-title">Memória e rotinas</h3>
+<h4 class="settings-section-title">Tarefas e pesquisa na memória</h4>
               <fieldset class="settings-form-group app-icon-fieldset"><legend class="settings-label">Tarefas em segundo plano</legend><label class="settings-label" for="task-queue-query">Pesquisar na memória da persona ativa</label><input id="task-queue-query" class="settings-input" type="text" maxlength="200" placeholder="Digite um termo de busca" /><button id="task-queue-start" class="settings-btn-inline" type="button">Iniciar pesquisa</button><p id="task-queue-status" class="settings-desc" role="status"></p><div id="task-queue-list"></div></fieldset>
               <fieldset class="settings-form-group app-icon-fieldset"><legend class="settings-label">Rotinas de pesquisa</legend><label class="settings-label" for="routine-name">Nome da rotina</label><input id="routine-name" class="settings-input" maxlength="80" type="text" /><label class="settings-label" for="routine-query">Termo para pesquisar na memória</label><input id="routine-query" class="settings-input" maxlength="200" type="text" /><label class="settings-label" for="routine-schedule">Horário diário (opcional)</label><input id="routine-schedule" class="settings-input" type="time" /><p class="settings-desc">O horário é o do computador. As rotinas agendadas rodam com o aplicativo aberto.</p><button id="routine-create" class="settings-btn-inline" type="button">Salvar rotina</button><p id="routine-status" class="settings-desc" role="status"></p><div id="routine-list"></div></fieldset>
               <fieldset id="settings-memory-facts" class="settings-form-group app-icon-fieldset"><legend class="settings-label">Propostas de memória</legend><button id="memory-facts-refresh" class="settings-btn-inline" type="button">Atualizar propostas</button><p id="memory-facts-status" class="settings-desc" role="status"></p><div id="memory-facts-list"></div></fieldset>
-              <details class="settings-fold" open><summary class="settings-section-title">Atalhos e instalador</summary><div class="settings-form-group"><button id="settings-desktop-shortcut" class="settings-btn-inline" type="button">Criar atalho na área de trabalho</button><p id="settings-desktop-shortcut-status" class="settings-desc" role="status"></p><button id="settings-installer-generate" class="settings-btn-inline" type="button">Gerar instalador</button><button id="settings-installer-folder" class="settings-btn-inline" type="button" hidden>Abrir pasta do instalador</button><p id="settings-installer-status" class="settings-desc" role="status"></p></div></details>
-            </div>
-<div id="tab-panel-second-brain" class="settings-tab-panel">
-              <h3 class="settings-section-title">Segundo cérebro no Notion</h3>
+<h4 class="settings-section-title">Segundo cérebro no Notion</h4>
               <p class="settings-desc">Vincule seu workspace pelo navegador. As memórias aprovadas do ULTRON e da JINX ficam em uma página compartilhada no Notion.</p>
               <form id="second-brain-form" class="settings-form-group">
                 <p class="settings-desc">Ao conectar, o ULTRON abre o Notion no navegador para você autorizar. A autorização fica protegida no cofre local do Windows.</p>

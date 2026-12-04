@@ -4491,6 +4491,57 @@ def _handle_api_config_geocode(handler: http.server.BaseHTTPRequestHandler) -> N
         _api_failure(handler, 'api/config/geocode', exc)
 
 
+def _handle_api_config_weather_test(handler: http.server.BaseHTTPRequestHandler) -> None:
+    """Check the configured forecast provider without saving settings or showing secrets."""
+    import math
+    import elo_config
+
+    try:
+        handler.connection.settimeout(12)
+        body = _read_json_body(handler) or {}
+        if not isinstance(body, dict):
+            _json_response(handler, 400, {"ok": False, "error": "Dados do teste inválidos."})
+            return
+        cfg = elo_config.get_config()
+        if cfg.get("permissions", {}).get("internet") is False:
+            _json_response(handler, 403, {"ok": False, "error": "Ative a permissão de Internet para testar a previsão."})
+            return
+        try:
+            latitude = float(body.get("latitude"))
+            longitude = float(body.get("longitude"))
+        except (TypeError, ValueError, OverflowError):
+            _json_response(handler, 400, {"ok": False, "error": "Selecione uma cidade e confirme as coordenadas."})
+            return
+        if (isinstance(body.get("latitude"), bool) or isinstance(body.get("longitude"), bool)
+                or not math.isfinite(latitude) or not -90 <= latitude <= 90
+                or not math.isfinite(longitude) or not -180 <= longitude <= 180):
+            _json_response(handler, 400, {"ok": False, "error": "As coordenadas da localização são inválidas."})
+            return
+        try:
+            identity = elo_config._weather_identity(body.get("weather_user_agent", ""))
+            if not identity:
+                raise ValueError("Informe uma identificação pública de aplicativo e um contato real.")
+        except ValueError as exc:
+            _json_response(handler, 400, {"ok": False, "error": str(exc)})
+            return
+
+        import met_weather
+        try:
+            forecast = met_weather.WeatherClient(identity).get(latitude, longitude)
+        except met_weather.WeatherUnavailable as exc:
+            _json_response(handler, 503, {"ok": False, "error": str(exc)})
+            return
+        _json_response(handler, 200, {
+            "ok": True,
+            "provider": "MET Norway",
+            "temp_c": forecast.get("temp_c"),
+            "forecast_at": forecast.get("forecast_at"),
+            "updated_at": forecast.get("updated_at"),
+        })
+    except Exception as exc:
+        _api_failure(handler, 'api/config/weather/test', exc)
+
+
 def _refresh_runtime_keys() -> None:
     try:
         from chatbot_gemini_text import load_env_file
@@ -4985,6 +5036,9 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
         if self.path.split("?", 1)[0] == "/api/config/geocode":
             _handle_api_config_geocode(self)
             return
+        if self.path.split("?", 1)[0] == "/api/config/weather/test":
+            _handle_api_config_weather_test(self)
+            return
         if self.path.split("?", 1)[0] == "/api/mute":
             _handle_api_mute(self)
             return
@@ -5266,6 +5320,9 @@ def _serve_http() -> None:
                 return
             if self.path.split("?", 1)[0] == "/api/config/geocode":
                 _handle_api_config_geocode(self)
+                return
+            if self.path.split("?", 1)[0] == "/api/config/weather/test":
+                _handle_api_config_weather_test(self)
                 return
             if self.path.split("?", 1)[0] == "/api/mute":
                 _handle_api_mute(self)

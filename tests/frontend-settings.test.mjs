@@ -827,56 +827,17 @@ test('saving first-time name and API key validates via test-key, tolerates auth_
   assert.match(invalid.footerStatus, /confira/i);
 });
 
-test('city and state automatically fill latitude, longitude and confirmation without clicking buscar', async t => {
-  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
-  t.after(() => dom.window.close());
-  const geocodeCalls = [];
-
-  dom.window.fetch = async (url, options) => {
-    const u = String(url);
-    if (u === '/api/config/geocode' && options?.method === 'POST') {
-      const reqBody = JSON.parse(options.body);
-      geocodeCalls.push(reqBody);
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          ok: true,
-          latitude: -22.9056,
-          longitude: -47.0608,
-          city: 'Campinas',
-          state: 'SP',
-          country: 'BR',
-        }),
-      };
-    }
-    return {
-      ok: true,
-      status: 200,
-      json: async () => structuredClone({ ...cfg, location: { city: '', state: '', country: '' } }),
-    };
+test('settings preserves the selected city and confirmed coordinates when saving', async t => {
+  const location = {
+    city: 'Campinas', state: 'SP', country: 'BR',
+    latitude: -22.9056, longitude: -47.0608, confirmed: true,
   };
-
-  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  const { doc, writes } = await setup(t, { location });
+  assert.equal(doc.getElementById('setting-city').value, 'Campinas');
+  assert.equal(doc.getElementById('setting-location-confirmed').checked, true);
+  doc.getElementById('settings-save-btn').click();
   await new Promise(resolve => setTimeout(resolve, 25));
-  const doc = dom.window.document;
-  const cityInput = doc.getElementById('setting-city');
-  const stateInput = doc.getElementById('setting-state');
-
-  cityInput.value = 'Campinas';
-  cityInput.dispatchEvent(new dom.window.Event('input'));
-  stateInput.value = 'sp';
-  stateInput.dispatchEvent(new dom.window.Event('input'));
-  stateInput.dispatchEvent(new dom.window.Event('blur'));
-
-  await new Promise(resolve => setTimeout(resolve, 80));
-  assert.equal(geocodeCalls.length >= 1, true);
-  assert.deepEqual(geocodeCalls.at(-1), { city: 'Campinas', state: 'sp' });
-  assert.equal(doc.getElementById('setting-latitude')?.value, '-22.9056');
-  assert.equal(doc.getElementById('setting-longitude')?.value, '-47.0608');
-  assert.equal(doc.getElementById('setting-country')?.value, 'BR');
-  assert.equal(doc.getElementById('setting-location-confirmed')?.checked, true);
-  assert.match(doc.getElementById('geocode-feedback')?.textContent || '', /Campinas/i);
+  assert.deepEqual(writes[0].location, location);
 });
 
 test('HUD projection cards clip rounded corners with overflow hidden and settings panel uses cyan-orange dual glow underneath', () => {

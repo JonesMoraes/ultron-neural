@@ -807,6 +807,55 @@ html[data-persona="jinx"] .settings-drawer-overlay {
   line-height: 1.4;
 }
 
+.voice-card-preview-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.voice-preview-btn {
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid rgba(var(--settings-accent-rgb), 0.48);
+  border-radius: 9px;
+  background: rgba(var(--settings-accent-rgb), 0.12);
+  color: var(--settings-accent-primary);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+}
+
+.voice-preview-btn:hover:not(:disabled) {
+  background: rgba(var(--settings-accent-rgb), 0.22);
+  border-color: rgba(var(--settings-accent-rgb), 0.8);
+}
+
+.voice-preview-btn:focus-visible {
+  outline: 2px solid var(--settings-accent-primary);
+  outline-offset: 2px;
+}
+
+.voice-preview-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.voice-preview-status {
+  flex: 1 1 160px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.voice-preview-status:empty {
+  display: none;
+}
+
 /* ── Code / Textarea Areas ─────────────────────────── */
 .settings-textarea {
   min-height: 240px;
@@ -3198,4 +3247,67 @@ option:hover, option:checked, option:focus {
     font-size: .7rem;
   }
   .app-icon-choice img { width: 34px; height: 34px; }
+}
+
+.location-settings-card {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  margin-block: 10px;
+  padding: 14px;
+  border: 1px solid rgba(var(--settings-accent-rgb), .22);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .025);
+}
+
+.location-settings-card > :is(h4, p) { margin-block: 0; }
+.location-settings-card .settings-label { margin-block: 0; }
+
+.location-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.location-search-row .settings-input {
+  flex: 1 1 14rem;
+  min-width: min(100%, 12rem);
+}
+
+.location-options {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.location-options:empty { display: none; }
+.location-options > button { text-align: left; overflow-wrap: anywhere; }
+
+.location-current-summary {
+  margin: 0;
+  color: var(--settings-accent-text, #ffd700);
+  font-size: .8rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.location-weather-card { margin-top: 14px; }
+.location-weather-card .settings-fold { margin: 4px 0 0; }
+.location-advanced-fold { margin-block: 10px; }
+
+.location-coordinate-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.location-coordinate-grid .settings-form-group { min-width: 0; margin: 0; }
+.location-confirm-row { display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; }
+.location-confirm-row input { flex: 0 0 auto; margin-top: .2em; }
+
+@media (max-width: 520px) {
+  .location-settings-card { padding: 11px; }
+  .location-coordinate-grid { grid-template-columns: minmax(0, 1fr); }
 }
