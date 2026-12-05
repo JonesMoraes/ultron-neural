@@ -1,5 +1,6 @@
 """Testes TDD para Fases 1, 2 e 4 do Plano de Fechamento do Computer Use."""
 
+import ctypes
 import json
 import os
 import sys
@@ -29,6 +30,11 @@ class TestComputerUsePrecisionAndSafety(unittest.TestCase):
     def setUp(self):
         elo_tools.clear_recent_execution_guards()
         self.engine = SolComputerUse(enable_visual_aura=False)
+
+    def test_monitor_info_pointer_signature_is_shared_across_modules(self):
+        runner = cu_overlay._load_overlay_runner()
+        self.assertIs(cu_engine.user32.GetMonitorInfoW.argtypes[1], ctypes.c_void_p)
+        self.assertIs(runner.user32.GetMonitorInfoW.argtypes[1], ctypes.c_void_p)
 
     def test_computer_use_border_stays_active_until_last_call_finishes(self):
         entered = threading.Event()

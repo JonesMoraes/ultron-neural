@@ -143,8 +143,6 @@ class MONITORINFO(ctypes.Structure):
     ]
 
 
-user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(MONITORINFO)]
-
 class WNDCLASSW(ctypes.Structure):
     _fields_ = [
         ("style", wintypes.UINT),
