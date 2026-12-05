@@ -24,7 +24,12 @@ try {
         }
     }
     foreach ($file in @('ultron.ico', 'LEIA-ME_PRIMEIROS_PASSOS.txt', 'MANUAL_DO_USUARIO_ULTRON.pdf', 'voz_teste.mp3', 'welcome.mp3')) {
-        Copy-Item -LiteralPath (Join-Path $root $file) -Destination $release -Force
+        $sourceFile = Join-Path $root $file
+        if (Test-Path -LiteralPath $sourceFile -PathType Leaf) {
+            Copy-Item -LiteralPath $sourceFile -Destination $release -Force
+        } elseif ($file -notin @('voz_teste.mp3', 'welcome.mp3')) {
+            throw "Arquivo obrigatório para o pacote não encontrado: $file"
+        }
     }
 
     if ($Instalador) {
