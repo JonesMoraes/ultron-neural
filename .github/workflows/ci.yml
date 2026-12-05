@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ main, "stage/**" ]
+    branches: [ main, "stage/**", "codex/android-independent" ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -56,3 +56,64 @@ jobs:
         run: npm run build
       - name: Run frontend security & UI tests
         run: node --test tests/*.test.mjs
+
+  publish-windows-release:
+    name: Build and publish Windows installer
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/android-independent')
+    needs: [backend, frontend]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Install build dependencies
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          & .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          & .\.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller
+          npm.cmd --prefix frontend ci
+      - name: Set release version
+        id: release_version
+        shell: pwsh
+        run: |
+          $baseVersion = (Get-Content -Raw -LiteralPath ultron_version.json | ConvertFrom-Json).version
+          if ($baseVersion -notmatch '^\d+\.\d+\.\d+$') { throw "Versão-base inválida: $baseVersion" }
+          $version = "$baseVersion.${{ github.run_number }}"
+          @{ version = $version } | ConvertTo-Json | Set-Content -LiteralPath ultron_version.json -Encoding utf8
+          "ULTRON_APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "value=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+      - name: Build installer
+        shell: pwsh
+        run: .\GERAR-ULTRON.ps1 -Instalador
+      - name: Create update manifest
+        shell: pwsh
+        run: |
+          $installer = Join-Path $PWD "dist\ULTRON\instaladores\Instalar_ULTRON_Neural-$env:ULTRON_APP_VERSION.exe"
+          if (!(Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Instalador não encontrado: $installer" }
+          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          @{ version = $env:ULTRON_APP_VERSION; asset = (Split-Path -Leaf $installer); sha256 = $hash } |
+            ConvertTo-Json | Set-Content -LiteralPath (Join-Path (Split-Path -Parent $installer) "ultron-update.json") -Encoding utf8
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.release_version.outputs.value }}
+          name: ULTRON Neural ${{ steps.release_version.outputs.value }}
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            dist/ULTRON/instaladores/Instalar_ULTRON_Neural-${{ steps.release_version.outputs.value }}.exe
+            dist/ULTRON/instaladores/ultron-update.json

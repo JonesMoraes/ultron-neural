@@ -12,14 +12,16 @@ _installed_assets = _spec_dir
 datas = [
     (str(_installed_assets / 'ultron.ico'), '.'),
     (str(_installed_assets / 'voices.json'), '.'),
+    (str(_installed_assets / 'ultron_version.json'), '.'),
     (str(_installed_assets / 'projection_catalog.json'), '.'),
     (str(_installed_assets / 'ULTRON_SOUL.md'), '.'),
     (str(_installed_assets / 'JINX_SOUL.md'), '.'),
-    (str(_installed_assets / 'dist_packages'), 'dist_packages'),
     (str(_installed_assets / 'musicas'), 'musicas'),
     (str(_installed_assets / 'tools'), 'tools'),
     (str(_installed_assets / 'frontend' / 'dist'), 'frontend/dist'),
 ]
+if (_installed_assets / 'dist_packages').is_dir():
+    datas.append((str(_installed_assets / 'dist_packages'), 'dist_packages'))
 if (_spec_dir / 'CADERNO_DO_ELO').is_dir():
     datas.append((str(_spec_dir / 'CADERNO_DO_ELO'), 'CADERNO_DO_ELO'))
 binaries = []
@@ -27,6 +29,7 @@ _ffmpeg_package = Path(get_package_paths('imageio_ffmpeg')[1])
 binaries += [(str(path), 'imageio_ffmpeg/binaries')
              for path in (_ffmpeg_package / 'binaries').glob('ffmpeg*') if path.is_file()]
 hiddenimports = [
+    'elo_updater',
     'elo_google_bridge',
     'win32crypt',
     'uvicorn.logging',

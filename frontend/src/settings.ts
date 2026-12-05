@@ -1037,7 +1037,8 @@ export function initSettings() {
         throw new Error(result.error || "Não foi possível consultar as atualizações.");
       }
       if (updateStatus) {
-        const version = result.latest_commit ? ` Versão consultada: ${result.latest_commit}.` : "";
+        const versionValue = result.latest_version || result.latest_commit;
+        const version = versionValue ? ` Versão consultada: ${versionValue}.` : "";
         updateStatus.textContent = `${result.message || "Consulta concluída."}${version}`;
       }
       if (updateApplyBtn) updateApplyBtn.hidden = !result.can_apply;
@@ -1051,8 +1052,8 @@ export function initSettings() {
 
   updateApplyBtn?.addEventListener("click", async () => {
     updateApplyBtn.disabled = true;
-    updateApplyBtn.textContent = "Baixando atualizações...";
-    if (updateStatus) updateStatus.textContent = "Baixando e aplicando as atualizações oficiais...";
+    updateApplyBtn.textContent = "Preparando instalador...";
+    if (updateStatus) updateStatus.textContent = "Baixando e verificando o instalador oficial...";
     try {
       const response = await fetch("/api/update/apply", { method: "POST" });
       const result = await response.json();
@@ -1065,7 +1066,7 @@ export function initSettings() {
       if (updateStatus) updateStatus.textContent = error instanceof Error ? error.message : "Falha ao aplicar as atualizações.";
     } finally {
       updateApplyBtn.disabled = false;
-      updateApplyBtn.textContent = "Baixar e instalar";
+      updateApplyBtn.textContent = "Instalar atualização";
     }
   });
 

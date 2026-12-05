@@ -18,7 +18,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao empacotar ULTRON.exe.' }
 
     foreach ($folder in @('mcp-bundle', 'skills', 'packaging')) {
-        Copy-Item -LiteralPath (Join-Path $root $folder) -Destination $release -Recurse -Force
+        $source = Join-Path $root $folder
+        if (Test-Path -LiteralPath $source -PathType Container) {
+            Copy-Item -LiteralPath $source -Destination $release -Recurse -Force
+        }
     }
     foreach ($file in @('ultron.ico', 'LEIA-ME_PRIMEIROS_PASSOS.txt', 'MANUAL_DO_USUARIO_ULTRON.pdf', 'voz_teste.mp3', 'welcome.mp3')) {
         Copy-Item -LiteralPath (Join-Path $root $file) -Destination $release -Force
@@ -27,7 +30,15 @@ try {
     if ($Instalador) {
         $compiler = & $python -c 'from installer_packaging import locate_compiler; print(locate_compiler() or "")'
         if ($LASTEXITCODE -ne 0 -or !$compiler) { throw 'Inno Setup (ISCC.exe) não encontrado.' }
-        & $compiler (Join-Path $release 'packaging/ultron.iss')
+        $compilerArgs = @()
+        if ($env:ULTRON_APP_VERSION) {
+            $compilerArgs += "/DAppVersion=$env:ULTRON_APP_VERSION"
+        }
+        $installerOutput = Join-Path $release 'instaladores'
+        New-Item -ItemType Directory -Path $installerOutput -Force | Out-Null
+        $compilerArgs += "/O$installerOutput"
+        $compilerArgs += (Join-Path $release 'packaging/ultron.iss')
+        & $compiler @compilerArgs
         if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o instalador.' }
     }
 } finally {

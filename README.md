@@ -35,3 +35,5 @@ Os módulos `elo_*.py`, os nomes de variáveis `ELO_*` e as pastas legadas de da
 
 [Gerar e verificar a distribuição](docs/RECUPERACAO.md)
 
+[Atualizar o ULTRON em outros computadores](docs/ATUALIZACOES.md)
+

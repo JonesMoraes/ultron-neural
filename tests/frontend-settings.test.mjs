@@ -1049,13 +1049,13 @@ test('official updater checks for updates and applies a safe fast-forward from s
     requests.push({ url: String(url), method: options.method || 'GET' });
     const payload = options.method === 'POST'
       ? { ok: true, updated: true, message: 'Atualização aplicada. Feche e reabra o ULTRON.' }
-      : { ok: true, can_apply: true, behind: 2, latest_commit: 'abc1234', message: '2 atualizações oficiais disponíveis.' };
+      : { ok: true, can_apply: true, behind: 2, latest_version: '2.8.1.42', message: '2 atualizações oficiais disponíveis.' };
     return { ok: true, json: async () => payload };
   };
 
   doc.getElementById('update-check-btn').click();
   await new Promise(resolve => setTimeout(resolve, 30));
-  assert.match(doc.getElementById('update-status').textContent, /2 atualizações oficiais disponíveis.*abc1234/);
+  assert.match(doc.getElementById('update-status').textContent, /2 atualizações oficiais disponíveis.*2\.8\.1\.42/);
   assert.equal(doc.getElementById('update-apply-btn').hidden, false);
 
   doc.getElementById('update-apply-btn').click();
