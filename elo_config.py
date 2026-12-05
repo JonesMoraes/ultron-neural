@@ -630,10 +630,25 @@ def _read_env_local():
             'ELO_GEMINI_MODEL':meta['live_model'], 'ELO_GEMINI_TEXT_MODEL':meta['text_model'],
             'ELO_THINKING_LEVEL':meta.get('thinking_level', 'MEDIUM')}
 
+def _refresh_browser_agent_path(servers):
+    """Aponta o Browser Agent salvo para o mcp-server.mjs atual quando o caminho antigo não existe mais."""
+    current = ROOT / 'tools' / 'browser-agent' / 'mcp-server.mjs'
+    if not current.is_file():
+        return servers
+    for server in servers:
+        if not isinstance(server, dict) or server.get('id') != 'browser-agent-chrome':
+            continue
+        args = server.get('args') or []
+        if args and Path(str(args[0])).is_file():
+            continue
+        server['args'] = [str(current.resolve())]
+    return servers
+
 def _hydrate_remote_mcp_servers(servers):
     """Restore catalog endpoint metadata for remote MCPs saved by older ULTRON builds."""
     if not isinstance(servers, list):
         return servers
+    _refresh_browser_agent_path(servers)
     try:
         import mcp_presets
         remote = {entry['id']: entry for entry in mcp_presets._catalog()
