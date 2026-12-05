@@ -9433,19 +9433,17 @@ def set_music_volume(volume_percent: int = 85, target: str = "") -> str:
 
 
 @_tool_hook
-def play_music(song_name: str = "", favorite: bool = False, folder_path: str = "", volume_percent: int = 0) -> str:
+def play_music(song_name: str = "", folder_path: str = "", volume_percent: int = 0) -> str:
     """Toca uma música da biblioteca local ou de uma pasta do computador.
 
 
-    Quando o usuário der um comando direto e claro de música no player interno:
-    - 'ULTRON, toca a sua música favorita' ou 'toca sua música favorita' -> TOQUE SEMPRE 'Highway to Hell' do AC/DC!
-    - 'ULTRON, toca no seu player [música]', 'toca AC/DC no seu player', 'toca Consciência Digital', 'toca Jones Moraes';
+    Use para tocar uma faixa pelo título/artista, selecionar no player interno ou carregar uma pasta:
+    - 'ULTRON, toca AC/DC no seu player', 'toca Consciência Digital', 'toca Jones Moraes';
     - 'ULTRON, toca [música] da minha playlist pessoal' ou 'toca [música] da pasta X';
     - 'ULTRON, toca [música] no volume 50%' ou 'toca [música] no volume 100%'.
 
     Args:
-        song_name: Nome da música ou artista (ex: 'Highway to Hell', 'AC/DC', 'Consciência Digital', 'Jones Moraes'). Se vazio ou se contiver 'favorita', toca a música favorita oficial.
-        favorite: Se True, força a execução da música favorita oficial do ULTRON ('Highway to Hell' do AC/DC).
+        song_name: Nome da música ou artista (ex: 'Consciência Digital', 'Jones Moraes').
         folder_path: Opcional, nome ou caminho da pasta de onde puxar ou carregar a música (ex: 'playlist pessoal', '5 PLAYLIST PESSOAL', 'D:\\5 PLAYLIST PESSOAL').
         volume_percent: Opcional, porcentagem de volume de 1 a 100 se o usuário pedir para tocar em determinado volume.
 
@@ -9455,7 +9453,7 @@ def play_music(song_name: str = "", favorite: bool = False, folder_path: str = "
     import elo_music
     import urllib.parse
 
-    elo_music.seed_favorite_track()
+    elo_music.seed_bundled_tracks()
 
     if volume_percent > 0:
         try:
@@ -9465,68 +9463,46 @@ def play_music(song_name: str = "", favorite: bool = False, folder_path: str = "
 
 
     track = None
-    song_lower = (song_name or "").lower().strip()
-    is_explicit_fav = (
-        favorite
-        or any(
-            term in song_lower
-            for term in (
-                "favorita",
-                "preferida",
-                "sua musica",
-                "sua música",
-                "homem de ferro",
-                "iron man",
-                "highway to hell",
-                "ac/dc",
-                "ac dc",
+    f_hint = (folder_path or "").strip()
+    cleaned_song = (song_name or "").strip()
+    if _strip_accents_lower(cleaned_song) in {
+        "uma musica", "musica", "um som", "som", "qualquer musica", "algo",
+        "uma cancao", "cancao", "toca uma musica", "no seu player", "no player interno",
+    }:
+        cleaned_song = ""
+    if not f_hint:
+        for phrase in ("da playlist pessoal", "na playlist pessoal", "da minha playlist", "na minha playlist"):
+            if phrase in cleaned_song.lower():
+                f_hint = "playlist pessoal"
+                cleaned_song = cleaned_song.lower().replace(phrase, "").strip()
+                break
+
+    if f_hint and not elo_music.resolve_folder_path(f_hint):
+        elo_music.authorize_and_load_folder(f_hint)
+
+    all_tracks = elo_music.list_tracks(include_external=True)
+    ext_folders = elo_music._load_library_config().get("external_folders", [])
+
+    if not cleaned_song and not f_hint:
+        if not ext_folders and len(all_tracks) <= 1:
+            if _on_music_hud:
+                try:
+                    _on_music_hud({
+                        "type": "music_hud",
+                        "action": "open_browser",
+                        "query": "",
+                        "tracks": all_tracks,
+                    })
+                except Exception:
+                    pass
+            return (
+                "Projetei na sua tela o Buscador e Seletor de Pastas de Música do ULTRON, usuário! "
+                "Você pode clicar em 'Escolher Pasta no Computador' na tela para selecionar onde estão suas músicas e tocar qualquer faixa, "
+                "ou me falar em qual pasta do seu computador estão suas músicas (ex: 'pasta Músicas')."
             )
-        )
-    )
-    if is_explicit_fav:
-        track = elo_music.get_favorite_track()
+        track = all_tracks[0] if all_tracks else None
     else:
-        f_hint = (folder_path or "").strip()
-        cleaned_song = (song_name or "").strip()
-        if _strip_accents_lower(cleaned_song) in {
-            "uma musica", "musica", "um som", "som", "qualquer musica", "algo",
-            "uma cancao", "cancao", "toca uma musica", "no seu player", "no player interno",
-        }:
-            cleaned_song = ""
-        if not f_hint:
-            for phrase in ("da playlist pessoal", "na playlist pessoal", "da minha playlist", "na minha playlist"):
-                if phrase in cleaned_song.lower():
-                    f_hint = "playlist pessoal"
-                    cleaned_song = cleaned_song.lower().replace(phrase, "").strip()
-                    break
-
-        if f_hint and not elo_music.resolve_folder_path(f_hint):
-            elo_music.authorize_and_load_folder(f_hint)
-
-        all_tracks = elo_music.list_tracks(include_external=True)
-        ext_folders = elo_music._load_library_config().get("external_folders", [])
-
-        if not cleaned_song and not f_hint:
-            if not ext_folders and len(all_tracks) <= 1:
-                if _on_music_hud:
-                    try:
-                        _on_music_hud({
-                            "type": "music_hud",
-                            "action": "open_browser",
-                            "query": "",
-                            "tracks": all_tracks,
-                        })
-                    except Exception:
-                        pass
-                return (
-                    "Projetei na sua tela o Buscador e Seletor de Pastas de Música do ULTRON, usuário! "
-                    "Você pode clicar em 'Escolher Pasta no Computador' na tela para selecionar onde estão suas músicas e tocar qualquer faixa, "
-                    "me falar em qual pasta do seu computador estão suas músicas (ex: 'pasta Músicas'), "
-                    "ou pedir para eu tocar minha música favorita ('Highway to Hell' do AC/DC)!"
-                )
-            track = all_tracks[0] if all_tracks else None
-        else:
-            track = elo_music.find_matching_track(cleaned_song, folder_hint=f_hint)
+        track = elo_music.find_matching_track(cleaned_song, folder_hint=f_hint)
 
     if not track:
         all_tracks = elo_music.list_tracks(include_external=True)
@@ -9564,12 +9540,6 @@ def play_music(song_name: str = "", favorite: bool = False, folder_path: str = "
             pass
 
     vol_info = f" com volume em {_current_music_volume_percent}%" if volume_percent > 0 else ""
-    if track.get("is_favorite"):
-        return (
-            f"Tocando agora a minha música favorita de todos os tempos: 'Highway to Hell' do AC/DC, usuário! "
-            f"Faixa iniciada no player interno do ULTRON com reprodução direta{vol_info} e visor holográfico ativo."
-        )
-
     folder_info = f" (da sua pasta '{track.get('source_folder', 'disco local')}')" if track.get("source_folder") and "Interna" not in track.get("source_folder", "") else ""
     return (
         f"Iniciando a reprodução de '{track['title']}' ({track['artist']}){folder_info}{vol_info} "
@@ -9692,8 +9662,6 @@ def control_music(action: str = "pause", volume_percent: int = 85) -> str:
 
     elif any(term in act for term in ("repeat", "replay", "repet", "de novo", "novamente")):
         track = elo_music.get_current_track()
-        if not track:
-            track = elo_music.get_favorite_track()
         if not track:
             return "usuário, não há nenhuma faixa carregada para repetir."
         elo_music.set_current_track(track)
@@ -9875,7 +9843,6 @@ def get_current_song_info() -> str:
                         "type": "song_title_hud",
                         "title": track['title'],
                         "artist": track['artist'],
-                        "is_favorite": bool(track.get("is_favorite")),
                         "source_folder": track.get("source_folder", ""),
                     })
                 except Exception:
@@ -9894,7 +9861,6 @@ def get_current_song_info() -> str:
                     "type": "song_title_hud",
                     "title": ext['title'],
                     "artist": ext['artist'],
-                    "is_favorite": False,
                     "source_folder": ext.get("source", "player externo"),
                 })
             except Exception:
@@ -9912,7 +9878,6 @@ def get_current_song_info() -> str:
                     "type": "song_title_hud",
                     "title": track['title'],
                     "artist": track['artist'],
-                    "is_favorite": bool(track.get("is_favorite")),
                     "source_folder": track.get("source_folder", ""),
                 })
             except Exception:
@@ -9935,10 +9900,10 @@ def list_available_songs(folder_hint: str = "") -> str:
         folder_hint: Opcional, filtrar ou listar músicas de uma pasta específica (ex: 'playlist pessoal' ou 'musicas').
 
     Returns:
-        Lista com títulos, artistas e destaque para a música favorita do ULTRON.
+        Lista com títulos e artistas disponíveis para reprodução.
     """
     import elo_music
-    elo_music.seed_favorite_track()
+    elo_music.seed_bundled_tracks()
     tracks = elo_music.list_tracks(include_external=True)
     if _on_music_hud:
         try:
@@ -9958,9 +9923,8 @@ def list_available_songs(folder_hint: str = "") -> str:
 
     lines = []
     for t in tracks[:35]:
-        star = " [FAVORITA DO ULTRON]" if t.get("is_favorite") else ""
         source = f" ({t.get('source_folder')})" if t.get("source_folder") and "Interna" not in t.get("source_folder", "") else ""
-        lines.append(f"• {t['title']} — {t['artist']}{star}{source} ({t.get('size_mb', 0)} MB)")
+        lines.append(f"• {t['title']} — {t['artist']}{source} ({t.get('size_mb', 0)} MB)")
 
     more_str = f"\n... e mais {len(tracks) - 35} faixas adicionais registradas na sua biblioteca." if len(tracks) > 35 else ""
 
@@ -9968,7 +9932,7 @@ def list_available_songs(folder_hint: str = "") -> str:
         f"=== DISCOGRAFIA E MÚSICAS DISPONÍVEIS NO ULTRON ({len(tracks)} faixa(s)) ===\n"
         + "\n".join(lines)
         + more_str
-        + f"\n\nResumo para o usuário: Temos {len(tracks)} faixas disponíveis no total, com destaque absoluto para minha favorita: Highway to Hell do AC/DC!"
+        + f"\n\nResumo para o usuário: Temos {len(tracks)} faixas disponíveis na biblioteca."
     )
 
 
@@ -9990,7 +9954,7 @@ def load_music_folder(folder_name_or_path: str = "playlist pessoal", copy_to_lib
     """
     import elo_music
 
-    elo_music.seed_favorite_track()
+    elo_music.seed_bundled_tracks()
     clean_hint = (folder_name_or_path or "").strip()
     if not clean_hint or clean_hint.lower() in ("escolher", "selecionar", "buscador", "abrir", "procurar"):
         tracks = elo_music.list_tracks(include_external=True)

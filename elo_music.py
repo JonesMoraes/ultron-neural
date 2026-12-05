@@ -27,9 +27,6 @@ CONFIG_FILE = ROOT_DIR / "memory" / "music_library.json"
 SUPPORTED_EXTS = {".mp3", ".wav", ".ogg", ".m4a", ".flac"}
 
 BUNDLED_MUSIC_DIR = Path(__file__).resolve().parent / "musicas"
-FAVORITE_SONG_FILENAME = "AC DC - Highway to Hell.mp3"
-FAVORITE_SONG_TITLE = "Highway to Hell"
-FAVORITE_SONG_ARTIST = "AC/DC"
 BUNDLED_EXTRA_TRACKS: tuple[dict[str, str], ...] = (
     {
         "filename": "Consciência Digital.mp3",
@@ -44,7 +41,7 @@ def seed_bundled_tracks() -> list[Path]:
     seeded: list[Path] = []
     try:
         m_dir = ensure_music_dir()
-        bundled_names = [FAVORITE_SONG_FILENAME] + [t["filename"] for t in BUNDLED_EXTRA_TRACKS]
+        bundled_names = [t["filename"] for t in BUNDLED_EXTRA_TRACKS]
         for fname in bundled_names:
             if not fname:
                 continue
@@ -61,17 +58,6 @@ def seed_bundled_tracks() -> list[Path]:
     except Exception as exc:
         logger.warning("[elo_music] Falha ao preparar faixas embutidas: %s", exc)
     return seeded
-
-
-def seed_favorite_track() -> Optional[Path]:
-    """Garante que a música favorita embutida (e faixas oficiais) do ULTRON estejam na biblioteca interna."""
-    if not FAVORITE_SONG_FILENAME:
-        return None
-    seeded = seed_bundled_tracks()
-    for path in seeded:
-        if path.name.lower() == FAVORITE_SONG_FILENAME.lower():
-            return path
-    return None
 
 
 def _is_junction(path: Path) -> bool:
@@ -244,21 +230,13 @@ def scan_folder_tracks(folder_path: Path | str) -> List[Dict[str, Any]]:
             continue
 
         artist, title = _clean_track_name(f.name)
-        is_fav = (
-            bool(FAVORITE_SONG_FILENAME) and f.name.lower() == FAVORITE_SONG_FILENAME.lower()
+        bundled_meta = next(
+            (entry for entry in BUNDLED_EXTRA_TRACKS if f.name.lower() == entry["filename"].lower()),
+            None,
         )
-
-        if is_fav:
-            title = FAVORITE_SONG_TITLE
-            artist = FAVORITE_SONG_ARTIST
-        else:
-            bundled_meta = next(
-                (entry for entry in BUNDLED_EXTRA_TRACKS if f.name.lower() == entry["filename"].lower()),
-                None,
-            )
-            if bundled_meta and (p.resolve() == MUSIC_DIR.resolve() or artist == "Artista Desconhecido"):
-                title = bundled_meta["title"]
-                artist = bundled_meta["artist"]
+        if bundled_meta and (p.resolve() == MUSIC_DIR.resolve() or artist == "Artista Desconhecido"):
+            title = bundled_meta["title"]
+            artist = bundled_meta["artist"]
 
         try:
             size_mb = round(f.stat().st_size / (1024 * 1024), 2)
@@ -269,7 +247,6 @@ def scan_folder_tracks(folder_path: Path | str) -> List[Dict[str, Any]]:
             "filename": f.name,
             "title": title,
             "artist": artist,
-            "is_favorite": is_fav,
             "size_mb": size_mb,
             "path": str(f.resolve()),
             "source_folder": p.name,
@@ -364,20 +341,8 @@ def list_tracks(include_external: bool = True) -> List[Dict[str, Any]]:
     return tracks
 
 
-def get_favorite_track() -> Optional[Dict[str, Any]]:
-    """Return an explicitly configured favorite, or the first available track."""
-    tracks = list_tracks(include_external=True)
-    for t in tracks:
-        if t.get("is_favorite"):
-            return t
-    
-    if tracks:
-        return tracks[0]
-    return None
-
-
 def find_track(query: str = "", folder_hint: str = "") -> Optional[Dict[str, Any]]:
-    """Busca uma faixa por título, artista ou termo 'favorita' (podendo filtrar por pasta)."""
+    """Busca uma faixa por título ou artista, podendo filtrar por pasta."""
     if folder_hint:
         target_folder = resolve_folder_path(folder_hint)
         if target_folder:
@@ -394,23 +359,14 @@ def find_track(query: str = "", folder_hint: str = "") -> Optional[Dict[str, Any
                     searchable = f"{t['title']} {t['artist']} {t['filename']}".lower()
                     if any(w in searchable for w in q_words):
                         return t
-                return folder_tracks[0]
+                return None
 
     q = (query or "").strip().lower()
-    fav_terms = {
-        "favorita", "preferida", "sua musica", "sua música", "sua canção",
-        "sua favorita", "favorito", "sua", "homem de ferro", "iron man",
-        "highway to hell", "ac/dc", "ac dc",
-    }
-
-    if not q or any(term in q for term in fav_terms):
-        fav = get_favorite_track()
-        if fav:
-            return fav
-
     tracks = list_tracks(include_external=True)
     if not tracks:
         return None
+    if not q:
+        return tracks[0]
 
     for t in tracks:
         if t["filename"].lower() == q:
@@ -427,7 +383,7 @@ def find_track(query: str = "", folder_hint: str = "") -> Optional[Dict[str, Any
             if any(w in searchable for w in q_words):
                 return t
 
-    return get_favorite_track() or tracks[0]
+    return None
 
 
 def find_matching_track(query: str = "", folder_hint: str = "") -> Optional[Dict[str, Any]]:
@@ -453,14 +409,6 @@ def find_matching_track(query: str = "", folder_hint: str = "") -> Optional[Dict
         return None
 
     q = (query or "").strip().lower()
-    fav_terms = {
-        "favorita", "preferida", "sua musica", "sua música", "sua canção",
-        "sua favorita", "favorito", "homem de ferro", "iron man",
-        "highway to hell", "ac/dc", "ac dc",
-    }
-    if any(term in q for term in fav_terms):
-        return get_favorite_track()
-
     if not q:
         return None
 
@@ -738,15 +686,10 @@ def set_playback_state(
 
     if canonical is None:
         artist, title = _clean_track_name(resolved.name)
-        is_fav = bool(FAVORITE_SONG_FILENAME) and resolved.name.lower() == FAVORITE_SONG_FILENAME.lower()
-        if is_fav:
-            title = FAVORITE_SONG_TITLE
-            artist = FAVORITE_SONG_ARTIST
         canonical = {
             "filename": resolved.name,
             "title": str(track.get("title") or title),
             "artist": str(track.get("artist") or artist),
-            "is_favorite": is_fav,
             "size_mb": round(resolved.stat().st_size / (1024 * 1024), 2) if resolved.exists() else 0.0,
             "path": str(resolved),
             "source_folder": str(track.get("source_folder") or resolved.parent.name),

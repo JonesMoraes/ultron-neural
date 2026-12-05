@@ -16,10 +16,10 @@ Esta pasta combina o ZIP oficial com o código e os recursos da instalação atu
 
 ## Executar a partir do código no Windows
 
-Use Python 3.12 ou superior (x64) e Node.js. O CI e os testes locais rodam em Python 3.14. Execute os comandos abaixo no PowerShell, a partir da raiz do projeto.
+Use Python 3.12 (x64) e Node.js. O CI e os testes locais rodam em Python 3.12. Execute os comandos abaixo no PowerShell, a partir da raiz do projeto.
 
 ```powershell
-py -3 -m venv .venv
+py -3.12 -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller
 npm --prefix frontend run build
 $env:ELO_DATA_DIR = Join-Path $env:LOCALAPPDATA 'ULTRON-Neural-Recuperado'

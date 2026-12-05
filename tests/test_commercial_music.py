@@ -106,37 +106,26 @@ class MusicSecurityTests(unittest.TestCase):
         self.assertFalse(self.music.load_external_folder(str(self.allowed),copy_to_library=True)['ok'])
         self.assertFalse((self.private/self.song.name).exists())
 
-    def test_buyer_track_metadata_does_not_inherit_personal_favorite_heuristics(self):
+    def test_buyer_track_metadata_uses_filename_artist_and_title(self):
         self.enable()
-        track=self.allowed/'ZZ - Highway to Hell.mp3';track.write_bytes(b'fixture-audio')
+        track=self.allowed/'ZZ - Demo Song.mp3';track.write_bytes(b'fixture-audio')
         loaded=self.music.load_external_folder(str(self.allowed))
         self.assertTrue(loaded['ok'])
         result=next(t for t in loaded['tracks'] if t['filename']==track.name)
-        self.assertEqual(result['title'],'Highway to Hell')
+        self.assertEqual(result['title'],'Demo Song')
         self.assertEqual(result['artist'],'ZZ')
-        self.assertFalse(result['is_favorite'])
-        self.assertEqual(self.music.get_favorite_track()['filename'],self.song.name)
 
-    def test_bundled_favorite_track_seeds_into_owned_library_and_marks_exact_filename(self):
+    def test_music_library_has_no_favorite_metadata_or_implicit_favorite_lookup(self):
         self.enable()
-        seeded=self.music.seed_favorite_track()
-        self.assertIsNotNone(seeded)
-        self.assertEqual(seeded.name,'AC DC - Highway to Hell.mp3')
-        self.assertTrue(seeded.exists())
-        fav=self.music.get_favorite_track()
-        self.assertIsNotNone(fav)
-        self.assertEqual(fav['filename'],'AC DC - Highway to Hell.mp3')
-        self.assertEqual(fav['title'],'Highway to Hell')
-        self.assertEqual(fav['artist'],'AC/DC')
-        self.assertTrue(fav['is_favorite'])
+        tracks = self.music.scan_folder_tracks(self.allowed)
+        self.assertTrue(tracks)
+        self.assertNotIn('is_favorite', tracks[0])
+        self.assertIsNone(self.music.find_track('sua música favorita'))
+        self.assertIsNone(self.music.find_matching_track('sua música favorita'))
 
     def test_find_matching_track_returns_none_for_unmatched_query_and_authorizes_chosen_folder(self):
         self.enable()
-        self.music.seed_favorite_track()
         self.assertIsNone(self.music.find_matching_track('Musica Inexistente XYZ'))
-        fav_match=self.music.find_matching_track('Highway to Hell')
-        self.assertIsNotNone(fav_match)
-        self.assertEqual(fav_match['filename'],'AC DC - Highway to Hell.mp3')
         new_folder=self.root/'minhas_musicas';new_folder.mkdir()
         custom_song=new_folder/'Cantor - Minha Cancao.mp3';custom_song.write_bytes(b'custom-audio')
         loaded=self.music.authorize_and_load_folder(str(new_folder))
@@ -147,28 +136,25 @@ class MusicSecurityTests(unittest.TestCase):
 
     def test_bundled_consciencia_digital_seeds_with_jones_moraes_artist_and_matches_queries(self):
         self.enable()
-        seeded_fav = self.music.seed_favorite_track()
-        self.assertIsNotNone(seeded_fav)
-        self.assertEqual(seeded_fav.name, 'AC DC - Highway to Hell.mp3')
+        self.music.seed_bundled_tracks()
 
         tracks = self.music.list_tracks(include_external=False)
         by_name = {t['filename']: t for t in tracks}
-        self.assertIn('AC DC - Highway to Hell.mp3', by_name)
         self.assertIn('Consciência Digital.mp3', by_name)
 
         cd = by_name['Consciência Digital.mp3']
         self.assertEqual(cd['title'], 'Consciência Digital')
         self.assertEqual(cd['artist'], 'Jones Moraes')
-        self.assertFalse(cd['is_favorite'])
 
         self.assertEqual(self.music.find_matching_track('Consciência Digital')['filename'], 'Consciência Digital.mp3')
         self.assertEqual(self.music.find_matching_track('consciencia')['filename'], 'Consciência Digital.mp3')
         self.assertEqual(self.music.find_matching_track('Jones Moraes')['filename'], 'Consciência Digital.mp3')
-        self.assertEqual(self.music.find_matching_track('homem de ferro')['filename'], 'AC DC - Highway to Hell.mp3')
 
     def test_current_song_info_reports_actual_playing_track_after_skip_and_stop(self):
         self.enable()
-        self.music.seed_favorite_track()
+        next_song = self.allowed/'Second Artist - Next Song.mp3'
+        next_song.write_bytes(b'next-audio')
+        self.music.load_external_folder(str(self.allowed))
         elo_tools = importlib.import_module('elo_tools')
         self.addCleanup(elo_tools.set_music_hud_callback, None)
         self.addCleanup(elo_tools.set_song_title_hud_callback, None)
@@ -181,26 +167,26 @@ class MusicSecurityTests(unittest.TestCase):
         title_events = []
         elo_tools.set_song_title_hud_callback(title_events.append)
 
-        # Before anything plays, must NOT invent Highway to Hell
+        # Before anything plays, the player has no current song.
         idle_reply = elo_tools.get_current_song_info()
-        self.assertNotIn('Highway to Hell', idle_reply)
+        self.assertIn('nenhuma música', idle_reply)
         self.assertEqual(title_events, [])
 
-        # Play favorite, then skip to next (Consciência Digital)
-        elo_tools.play_music(favorite=True)
+        # Play a requested local song, then skip to the next library track.
+        with patch.object(self.music, 'seed_bundled_tracks', return_value=[]):
+            elo_tools.play_music(song_name='Artist - Track')
         elo_tools.control_music(action='next')
         skipped_reply = elo_tools.get_current_song_info()
-        self.assertIn('Consciência Digital', skipped_reply)
-        self.assertIn('Jones Moraes', skipped_reply)
-        self.assertEqual(title_events[-1]['title'], 'Consciência Digital')
-        self.assertEqual(title_events[-1]['artist'], 'Jones Moraes')
+        self.assertIn('Next Song', skipped_reply)
+        self.assertIn('Second Artist', skipped_reply)
+        self.assertEqual(title_events[-1]['title'], 'Next Song')
+        self.assertEqual(title_events[-1]['artist'], 'Second Artist')
 
-        # Stop playback: must clear active song and NOT fall back to Highway to Hell
+        # Stop playback and clear the active song.
         elo_tools.control_music(action='stop')
         self.assertFalse(self.music.is_playing())
         stopped_reply = elo_tools.get_current_song_info()
-        self.assertNotIn('Highway to Hell', stopped_reply)
-        self.assertNotIn('Consciência Digital', stopped_reply)
+        self.assertIn('nenhuma música', stopped_reply)
 
     def test_idle_tab_unload_cannot_clear_another_tabs_active_playback(self):
         self.enable()

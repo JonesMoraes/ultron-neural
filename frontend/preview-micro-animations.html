@@ -576,55 +576,7 @@
       100% { transform: scaleY(0.84); opacity: 0.72; }
     }
 
-    /* 3. music_like */
-    .elo-fx-heart-pop {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: eloFxHeartBeat 1.25s var(--fx-ease-out) infinite;
-    }
-    .elo-fx-heart-spark {
-      transform-box: fill-box;
-      transform-origin: center;
-      opacity: 0;
-    }
-    .elo-fx-heart-spark.s1 { animation: eloFxSparkBurst1 1.25s var(--fx-ease-out) infinite; }
-    .elo-fx-heart-spark.s2 { animation: eloFxSparkBurst2 1.25s var(--fx-ease-out) 90ms infinite; }
-    .elo-fx-heart-spark.s3 { animation: eloFxSparkBurst3 1.25s var(--fx-ease-out) 150ms infinite; }
-    @keyframes eloFxHeartBeat {
-      0% { transform: scale(0.90); }
-      22% { transform: scale(1.17); }
-      42% { transform: scale(0.96); }
-      58% { transform: scale(1.08); }
-      100% { transform: scale(0.94); }
-    }
-    @keyframes eloFxSparkBurst1 {
-      0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
-      30% { opacity: 1; transform: translate(-3.5px, -3.5px) scale(1.1); }
-      100% { opacity: 0; transform: translate(-5.5px, -5.5px) scale(0.4); }
-    }
-    @keyframes eloFxSparkBurst2 {
-      0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
-      30% { opacity: 1; transform: translate(3.8px, -3.2px) scale(1.1); }
-      100% { opacity: 0; transform: translate(5.8px, -5px) scale(0.4); }
-    }
-    @keyframes eloFxSparkBurst3 {
-      0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
-      30% { opacity: 1; transform: translate(0, -4.2px) scale(1.05); }
-      100% { opacity: 0; transform: translate(0, -6.5px) scale(0.35); }
-    }
-
-    /* 4. music_unlike */
-    .elo-fx-heart-dim {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: eloFxHeartDim 1.2s var(--fx-ease-in-out) forwards;
-    }
-    @keyframes eloFxHeartDim {
-      0% { transform: scale(1.02); opacity: 0.92; }
-      100% { transform: scale(0.88); opacity: 0.52; }
-    }
-
-    /* 5. music_shuffle */
+    /* 3. music_shuffle */
     .elo-fx-shuffle-path {
       stroke-dasharray: 28;
       stroke-dashoffset: 28;
@@ -642,7 +594,7 @@
       100% { stroke-dashoffset: 0; opacity: 0.92; }
     }
 
-    /* 6. music_repeat */
+    /* 4. music_repeat */
     .elo-fx-repeat-loop {
       transform-box: fill-box;
       transform-origin: center;
@@ -654,7 +606,7 @@
       100% { transform: rotate(360deg); }
     }
 
-    /* 7. playlist_add / music_queue */
+    /* 5. playlist_add / music_queue */
     .elo-fx-hud-fold {
       transform-box: fill-box;
       transform-origin: center top;
@@ -703,7 +655,7 @@
       45% { transform: scale(1.16); opacity: 1; }
     }
 
-    /* 8. memory_learn */
+    /* 6. memory_learn */
     .elo-fx-synapse-link {
       stroke-dasharray: 16;
       stroke-dashoffset: 16;
@@ -728,7 +680,7 @@
       100% { transform: scale(1.22); opacity: 1; }
     }
 
-    /* 9. memory_recall */
+    /* 7. memory_recall */
     .elo-fx-recall-ring {
       transform-box: fill-box;
       transform-origin: center;
@@ -748,7 +700,7 @@
       100% { transform: translate(1.5px, -1.2px); }
     }
 
-    /* 10. clock_time */
+    /* 8. clock_time */
     .elo-fx-clock-min {
       transform-box: view-box;
       transform-origin: 12px 12px;
@@ -759,7 +711,7 @@
       100% { transform: rotate(360deg); }
     }
 
-    /* 11. image_generate */
+    /* 9. image_generate */
     .elo-fx-spark-main {
       transform-box: fill-box;
       transform-origin: center;
@@ -780,7 +732,7 @@
       100% { transform: scale(1.15); opacity: 1; }
     }
 
-    /* 12. mcp_tool */
+    /* 10. mcp_tool */
     .elo-fx-mcp-left {
       transform-box: fill-box;
       transform-origin: center;
@@ -1041,23 +993,6 @@
               <rect class="elo-fx-pause-bar p2" x="13.1" y="8" width="2.6" height="8" rx="1" fill="rgba(var(--holo-rgb), 0.34)"/>
             </svg>
             <div class="elo-fx-sheen"></div>
-          `;
-        case 'music_like':
-          return `
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path class="elo-fx-heart-pop" d="M12 20.2s-6.8-4.2-8.7-8.1C2 9.2 4 5.8 7.4 5.8c2 0 3.5 1 4.6 2.5 1.1-1.5 2.6-2.5 4.6-2.5 3.4 0 5.4 3.4 4.1 6.3-1.9 3.9-8.7 8.1-8.7 8.1z" fill="rgba(var(--holo-rgb), 0.30)"/>
-              <circle class="elo-fx-heart-spark s1" cx="6" cy="5.5" r="1.2" fill="currentColor" stroke="none"/>
-              <circle class="elo-fx-heart-spark s2" cx="18" cy="5.5" r="1.2" fill="currentColor" stroke="none"/>
-              <circle class="elo-fx-heart-spark s3" cx="12" cy="3.5" r="1.1" fill="currentColor" stroke="none"/>
-            </svg>
-            <div class="elo-fx-sheen"></div>
-          `;
-        case 'music_unlike':
-          return `
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path class="elo-fx-heart-dim" d="M12 20.2s-6.8-4.2-8.7-8.1C2 9.2 4 5.8 7.4 5.8c2 0 3.5 1 4.6 2.5 1.1-1.5 2.6-2.5 4.6-2.5 3.4 0 5.4 3.4 4.1 6.3-1.9 3.9-8.7 8.1-8.7 8.1z" opacity="0.72"/>
-              <line class="elo-fx-close-x" x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke-width="2.2"/>
-            </svg>
           `;
         case 'music_shuffle':
           return `

@@ -38,7 +38,7 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 | `elo_doctor.py` & `elo_manual.py` | Sistema de autodiagnóstico (Elo Doctor) e índice interativo do Manual do Usuário. |
 | `elo_quota_sentinel.py` & `elo_subagent_engine.py` | Sentinela inteligente de cotas/chaves Gemini e motor de orquestração de subagentes (`specs/`). |
 | `elo_preference_cards.py` & `elo_process_watchdog.py` | Cartões de preferências do usuário e watchdog de processos em segundo plano. |
-| `elo_music.py` | Motor musical local (`AC DC - Highway to Hell.mp3`, indexação de pastas) e controle universal de mídia do Windows. |
+| `elo_music.py` | Motor musical local, indexação de pastas e controle universal de mídia do Windows. |
 | `elo_memory.py` | Memória persistente separada por persona (`elo` / `jinx`), recuperação de contexto e auto-compactação com Gemini. |
 | `elo_diary.py` | Gerenciamento do Diário Pessoal em Markdown por persona (criação, listagem e busca de notas). |
 | `elo_conatus.py` | Motor de estado vital, humor e energia (Conatus) do agente. |

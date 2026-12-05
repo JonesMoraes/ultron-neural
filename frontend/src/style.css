@@ -9356,22 +9356,6 @@ html[data-persona="jinx"] #error-text.is-info {
   white-space: nowrap;
 }
 
-.hud-music-badge-fav {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(var(--ui-255-208-0), 0.14);
-  border: 1px solid rgba(var(--ui-255-208-0), 0.45);
-  color: rgb(var(--ui-255-208-0));
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.7px;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 .hud-music-close-btn {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -10087,11 +10071,6 @@ html[data-persona="jinx"] #assistant-label {
   cursor: pointer;
   text-align: left;
   transition: all 0.18s ease;
-}
-
-.hud-music-track-item.is-fav {
-  border-color: rgba(var(--ui-255-184-0), 0.45);
-  background: rgba(var(--ui-255-184-0), 0.09);
 }
 
 .hud-music-track-item:hover {

@@ -725,52 +725,6 @@ html[data-persona="jinx"] {
   100% { transform: scaleY(0.84); opacity: 0.72; }
 }
 
-.elo-fx-heart-pop {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: eloFxHeartBeat 1.25s var(--fx-ease-out) infinite;
-}
-.elo-fx-heart-spark {
-  transform-box: fill-box;
-  transform-origin: center;
-  opacity: 0;
-}
-.elo-fx-heart-spark.s1 { animation: eloFxSparkBurst1 1.25s var(--fx-ease-out) infinite; }
-.elo-fx-heart-spark.s2 { animation: eloFxSparkBurst2 1.25s var(--fx-ease-out) 90ms infinite; }
-.elo-fx-heart-spark.s3 { animation: eloFxSparkBurst3 1.25s var(--fx-ease-out) 150ms infinite; }
-@keyframes eloFxHeartBeat {
-  0% { transform: scale(0.90); }
-  22% { transform: scale(1.17); }
-  42% { transform: scale(0.96); }
-  58% { transform: scale(1.08); }
-  100% { transform: scale(0.94); }
-}
-@keyframes eloFxSparkBurst1 {
-  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
-  30% { opacity: 1; transform: translate(-3.5px, -3.5px) scale(1.1); }
-  100% { opacity: 0; transform: translate(-5.5px, -5.5px) scale(0.4); }
-}
-@keyframes eloFxSparkBurst2 {
-  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
-  30% { opacity: 1; transform: translate(3.8px, -3.2px) scale(1.1); }
-  100% { opacity: 0; transform: translate(5.8px, -5px) scale(0.4); }
-}
-@keyframes eloFxSparkBurst3 {
-  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
-  30% { opacity: 1; transform: translate(0, -4.2px) scale(1.05); }
-  100% { opacity: 0; transform: translate(0, -6.5px) scale(0.35); }
-}
-
-.elo-fx-heart-dim {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: eloFxHeartDim 1.2s var(--fx-ease-in-out) forwards;
-}
-@keyframes eloFxHeartDim {
-  0% { transform: scale(1.02); opacity: 0.92; }
-  100% { transform: scale(0.88); opacity: 0.52; }
-}
-
 .elo-fx-shuffle-path {
   stroke-dasharray: 28;
   stroke-dashoffset: 28;

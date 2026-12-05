@@ -7139,7 +7139,6 @@ interface MusicTrack {
   filename: string;
   title: string;
   artist: string;
-  is_favorite?: boolean;
   size_mb?: number;
   path?: string;
   source_folder?: string;
@@ -7392,10 +7391,6 @@ function renderMusicHud(): void {
 
   (container as unknown as { __attachMusicDrag?: () => void }).__attachMusicDrag = attachDragBehavior;
 
-  const favBadgeHtml = currentMusicTrack.is_favorite
-    ? `<span class="hud-music-badge-fav">⭐ Favorita do ULTRON</span>`
-    : "";
-
   const coreBadgeHtml = `<span class="hud-music-badge-core">⚡ ULTRON AUDIO CORE</span>`;
 
   hudMusicContainer.innerHTML = `
@@ -7404,7 +7399,6 @@ function renderMusicHud(): void {
         <div class="hud-music-tag-group">
           <span class="hud-music-grip" aria-hidden="true">⋮⋮</span>
           ${coreBadgeHtml}
-          ${favBadgeHtml}
         </div>
         <button type="button" class="hud-music-close-btn" id="hud-music-close-btn" title="Fechar Player">✕</button>
       </div>
@@ -7591,7 +7585,6 @@ function syncMusicStateToBackend(
               title: track.title,
               artist: track.artist,
               path: track.path || "",
-              is_favorite: Boolean(track.is_favorite),
               source_folder: track.source_folder || "",
             }
           : null,
@@ -7916,18 +7909,18 @@ async function openMusicBrowserHud(
     for (const track of listToShow.slice(0, 60)) {
       const item = document.createElement("button");
       item.type = "button";
-      item.className = `hud-music-track-item ${track.is_favorite ? "is-fav" : ""}`;
+      item.className = "hud-music-track-item";
 
       const infoWrap = document.createElement("div");
       infoWrap.className = "hud-music-track-item-info";
 
       const titleSpan = document.createElement("span");
       titleSpan.className = "hud-music-track-item-title";
-      titleSpan.textContent = `${track.is_favorite ? "⭐ " : "🎵 "}${track.title || track.filename}`;
+      titleSpan.textContent = `🎵 ${track.title || track.filename}`;
 
       const artistSpan = document.createElement("span");
       artistSpan.className = "hud-music-track-item-artist";
-      artistSpan.textContent = `${track.artist || "Artista"}${track.is_favorite ? " • Favorita do ULTRON (Homem de Ferro)" : ""}`;
+      artistSpan.textContent = track.artist || "Artista";
 
       infoWrap.appendChild(titleSpan);
       infoWrap.appendChild(artistSpan);

@@ -58,8 +58,6 @@ export interface FileActionEffectPayload {
     | 'music_next'
     | 'music_prev'
     | 'music_pause'
-    | 'music_like'
-    | 'music_unlike'
     | 'music_shuffle'
     | 'music_repeat'
     | 'playlist_add'
@@ -169,8 +167,6 @@ const KICKER_LABELS: Record<string, string> = {
   music_next: 'Próxima faixa',
   music_prev: 'Faixa anterior',
   music_pause: 'Música pausada',
-  music_like: 'Música curtida',
-  music_unlike: 'Curtida removida',
   music_shuffle: 'Modo aleatório',
   music_repeat: 'Modo repetir',
   playlist_add: 'Fila & Playlist',
@@ -236,8 +232,6 @@ const STREAMING_KICKERS: Record<string, string> = {
   music_next: 'Avançando faixa…',
   music_prev: 'Voltando faixa…',
   music_pause: 'Pausando mídia…',
-  music_like: 'Curtindo faixa…',
-  music_unlike: 'Removendo curtida…',
   music_shuffle: 'Alternando aleatório…',
   music_repeat: 'Ajustando repetição…',
   playlist_add: 'Atualizando playlist…',
@@ -295,8 +289,6 @@ const ACTION_FALLBACK_NAMES: Record<string, string> = {
   music_next: 'próxima faixa',
   music_prev: 'faixa anterior',
   music_pause: 'música pausada',
-  music_like: 'favorita na biblioteca',
-  music_unlike: 'removida das favoritas',
   music_shuffle: 'modo aleatório',
   music_repeat: 'repetir faixa',
   playlist_add: 'playlist & fila',
@@ -363,8 +355,6 @@ const SUPPORTED_ACTIONS = new Set([
   'music_next',
   'music_prev',
   'music_pause',
-  'music_like',
-  'music_unlike',
   'music_shuffle',
   'music_repeat',
   'playlist_add',
@@ -791,25 +781,6 @@ function buildSvgMarkup(action: string, count: number): string {
         <rect class="elo-fx-pause-bar p2" x="13.1" y="8" width="2.6" height="8" rx="1" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.34)"/>
       </svg>
       <div class="elo-fx-sheen"></div>
-    `;
-  }
-  if (action === 'music_like') {
-    return `
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path class="elo-fx-heart-pop" d="M12 20.2s-6.8-4.2-8.7-8.1C2 9.2 4 5.8 7.4 5.8c2 0 3.5 1 4.6 2.5 1.1-1.5 2.6-2.5 4.6-2.5 3.4 0 5.4 3.4 4.1 6.3-1.9 3.9-8.7 8.1-8.7 8.1z" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.30)"/>
-        <circle class="elo-fx-heart-spark s1" cx="6" cy="5.5" r="1.2" fill="currentColor" stroke="none"/>
-        <circle class="elo-fx-heart-spark s2" cx="18" cy="5.5" r="1.2" fill="currentColor" stroke="none"/>
-        <circle class="elo-fx-heart-spark s3" cx="12" cy="3.5" r="1.1" fill="currentColor" stroke="none"/>
-      </svg>
-      <div class="elo-fx-sheen"></div>
-    `;
-  }
-  if (action === 'music_unlike') {
-    return `
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path class="elo-fx-heart-dim" d="M12 20.2s-6.8-4.2-8.7-8.1C2 9.2 4 5.8 7.4 5.8c2 0 3.5 1 4.6 2.5 1.1-1.5 2.6-2.5 4.6-2.5 3.4 0 5.4 3.4 4.1 6.3-1.9 3.9-8.7 8.1-8.7 8.1z" opacity="0.72"/>
-        <line class="elo-fx-close-x" x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke-width="2.2"/>
-      </svg>
     `;
   }
   if (action === 'music_shuffle') {

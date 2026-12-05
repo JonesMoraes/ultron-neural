@@ -64,13 +64,11 @@ class MicroAnimationsMappingTests(unittest.TestCase):
         self.assertEqual(missing_tools, [], f"Ferramentas sem micro-animação: {missing_tools}")
         self.assertEqual(unsupported_actions, [], f"Ações não suportadas no frontend: {unsupported_actions}")
 
-    def test_all_12_new_micro_animations_registered_in_frontend_and_persona_adaptive(self):
+    def test_all_10_new_micro_animations_registered_in_frontend_and_persona_adaptive(self):
         supported = self._frontend_supported_actions()
         expected_new = {
             "music_prev",
             "music_pause",
-            "music_like",
-            "music_unlike",
             "music_shuffle",
             "music_repeat",
             "playlist_add",

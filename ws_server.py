@@ -3989,8 +3989,7 @@ def _handle_api_music_list(handler: http.server.BaseHTTPRequestHandler) -> None:
     try:
         import elo_music
         tracks = elo_music.list_tracks()
-        fav = elo_music.get_favorite_track()
-        _json_response(handler, 200, {"tracks": tracks, "favorite": fav, "count": len(tracks)})
+        _json_response(handler, 200, {"tracks": tracks, "count": len(tracks)})
     except Exception as exc:
         _api_failure(handler, 'api/music', exc)
 
@@ -5497,7 +5496,7 @@ def start() -> None:
 
     try:
         import elo_music
-        elo_music.seed_favorite_track()
+        elo_music.seed_bundled_tracks()
     except Exception:
         pass
 
