@@ -185,7 +185,7 @@ function renderAttachmentPreview(att: ChatAttachment): void {
   sendBtn.type = "button";
   sendBtn.title = "Enviar este arquivo agora";
   sendBtn.textContent = "Enviar ➔";
-  sendBtn.style.cssText = "margin-left: 8px; padding: 4px 10px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; font-weight: 700; border: none; border-radius: 6px; font-size: 0.78rem; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: transform 0.15s;";
+  sendBtn.style.cssText = "margin-left: 8px; padding: 4px 10px; background: linear-gradient(135deg, #b22222, #7f1d1d); color: #000; font-weight: 700; border: none; border-radius: 6px; font-size: 0.78rem; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: transform 0.15s;";
   sendBtn.onclick = (e) => {
     e.stopPropagation();
     void sendChatMessage(chatInputEl.value);
@@ -2433,7 +2433,7 @@ function renderHardwareTelemetryDashboard(data: ServerTelemetryHudData): void {
       ramColor = "#ff3b6b";
       ramTag = "ALTA";
     } else if (ramPct >= 65) {
-      ramColor = "#f59e0b";
+      ramColor = "#b22222";
       ramTag = "ATIVA";
     } else {
       ramColor = "#00ffcc";
@@ -3950,27 +3950,27 @@ const LUNA_EMOTIONS_DEFAULT_PALETTE: ConatusEmotionPill[] = [
   { label: "satisfação", color: "#f472b6", category: "Positiva" },
   { label: "confiança", color: "#34d399", category: "Positiva" },
   { label: "esperança", color: "#67e8f9", category: "Positiva" },
-  { label: "brincalhona", color: "#fb923c", category: "Positiva" },
+  { label: "brincalhona", color: "#b22222", category: "Positiva" },
   // 🧠 Cognitivas
   { label: "curiosidade", color: "#c084fc", category: "Cognitiva" },
   { label: "determinação", color: "#f43f5e", category: "Cognitiva" },
   { label: "focada", color: "#22d3ee", category: "Cognitiva" },
-  { label: "criativa", color: "#fbbf24", category: "Cognitiva" },
+  { label: "criativa", color: "#b22222", category: "Cognitiva" },
   { label: "inspirada", color: "#e879f9", category: "Cognitiva" },
   { label: "analítica", color: "#3b82f6", category: "Cognitiva" },
   { label: "contemplativa", color: "#818cf8", category: "Cognitiva" },
   // 💚 Sociais
   { label: "empatia", color: "#fb7185", category: "Social" },
   { label: "protetora", color: "#10b981", category: "Social" },
-  { label: "surpresa", color: "#fcd34d", category: "Social" },
+  { label: "surpresa", color: "#ff6b6b", category: "Social" },
   // 🌊 Serenas
   { label: "calma", color: "#e9d5ff", category: "Serena" },
   { label: "serenidade", color: "#a78bfa", category: "Serena" },
   { label: "saudade", color: "#d946ef", category: "Serena" },
   // ⚠️ Alerta / Negativas
   { label: "alerta", color: "#e11d48", category: "Alerta" },
-  { label: "preocupação", color: "#f97316", category: "Alerta" },
-  { label: "ansiosa", color: "#fb923c", category: "Alerta" },
+  { label: "preocupação", color: "#b22222", category: "Alerta" },
+  { label: "ansiosa", color: "#b22222", category: "Alerta" },
   { label: "frustração", color: "#ef4444", category: "Negativa" },
   { label: "tristeza", color: "#60a5fa", category: "Negativa" },
   { label: "envergonhada", color: "#f87171", category: "Negativa" },
@@ -4523,7 +4523,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
         <svg viewBox="0 0 460 220" class="blackboard-h2o-svg" aria-label="Diagrama da Molécula de Água H2O">
           <defs>
             <filter id="chalk-glow-o" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ffd56b" flood-opacity="0.8"/>
+              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#fca5a5" flood-opacity="0.8"/>
             </filter>
             <filter id="chalk-glow-h" x="-30%" y="-30%" width="160%" height="160%">
               <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#70d6ff" flood-opacity="0.8"/>
@@ -4534,11 +4534,11 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           <line x1="230" y1="20" x2="230" y2="190" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" />
           
           <!-- Covalent Bonds (Ligações Covalentes Polares) -->
-          <line x1="230" y1="75" x2="135" y2="165" class="chalk-bond-line" stroke="#ffd700" stroke-width="4.5" stroke-linecap="round" />
-          <line x1="230" y1="75" x2="325" y2="165" class="chalk-bond-line" stroke="#ffd700" stroke-width="4.5" stroke-linecap="round" />
+          <line x1="230" y1="75" x2="135" y2="165" class="chalk-bond-line" stroke="#b22222" stroke-width="4.5" stroke-linecap="round" />
+          <line x1="230" y1="75" x2="325" y2="165" class="chalk-bond-line" stroke="#b22222" stroke-width="4.5" stroke-linecap="round" />
 
           <!-- Bond Angle Arc (104.5°) -->
-          <path d="M 195 108 A 45 45 0 0 1 265 108" fill="none" stroke="#fff3b0" stroke-width="2.2" stroke-dasharray="3 3" />
+          <path d="M 195 108 A 45 45 0 0 1 265 108" fill="none" stroke="#fca5a5" stroke-width="2.2" stroke-dasharray="3 3" />
           <text x="230" y="132" class="chalk-angle-text" text-anchor="middle">104.5°</text>
 
           <!-- Central Oxygen Atom -->
@@ -4546,10 +4546,10 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
             <circle r="36" class="atom-oxygen" filter="url(#chalk-glow-o)" />
             <text y="9" class="atom-text-o" text-anchor="middle">O</text>
             <!-- Lone electron pairs (Pares de Elétrons Livres) -->
-            <circle cx="-16" cy="-28" r="3.2" fill="#ffd700" />
-            <circle cx="-8" cy="-33" r="3.2" fill="#ffd700" />
-            <circle cx="8" cy="-33" r="3.2" fill="#ffd700" />
-            <circle cx="16" cy="-28" r="3.2" fill="#ffd700" />
+            <circle cx="-16" cy="-28" r="3.2" fill="#b22222" />
+            <circle cx="-8" cy="-33" r="3.2" fill="#b22222" />
+            <circle cx="8" cy="-33" r="3.2" fill="#b22222" />
+            <circle cx="16" cy="-28" r="3.2" fill="#b22222" />
             <text x="0" y="-44" class="chalk-partial-charge" text-anchor="middle">δ⁻ (parcialmente negativo)</text>
           </g>
 
@@ -4579,7 +4579,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
         <svg viewBox="0 0 480 230" class="blackboard-hydrogen-svg" aria-label="Diagrama do Átomo de Hidrogênio e Molécula H2">
           <defs>
             <filter id="chalk-glow-p" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ffd56b" flood-opacity="0.85"/>
+              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#fca5a5" flood-opacity="0.85"/>
             </filter>
             <filter id="chalk-glow-e" x="-30%" y="-30%" width="160%" height="160%">
               <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#70d6ff" flood-opacity="0.9"/>
@@ -4616,7 +4616,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           <ellipse cx="360" cy="120" rx="72" ry="46" fill="rgba(0, 180, 216, 0.08)" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 4" />
           
           <!-- Linha de ligação simples H - H -->
-          <line x1="322" y1="120" x2="398" y2="120" stroke="#ffd700" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="6 3" />
+          <line x1="322" y1="120" x2="398" y2="120" stroke="#b22222" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="6 3" />
 
           <!-- Núcleo H1 -->
           <g transform="translate(318, 120)">
@@ -4631,8 +4631,8 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           </g>
 
           <!-- Par de Elétrons Compartilhados no centro -->
-          <circle cx="360" cy="112" r="4.5" fill="#ffd700" filter="url(#chalk-glow-p)" />
-          <circle cx="360" cy="128" r="4.5" fill="#ffd700" filter="url(#chalk-glow-p)" />
+          <circle cx="360" cy="112" r="4.5" fill="#b22222" filter="url(#chalk-glow-p)" />
+          <circle cx="360" cy="128" r="4.5" fill="#b22222" filter="url(#chalk-glow-p)" />
           <text x="360" y="96" class="chalk-partial-charge" text-anchor="middle">2 e⁻ compartilhados</text>
           <text x="360" y="180" class="chalk-angle-text" text-anchor="middle" font-size="16">H : H (H — H)</text>
           <text x="360" y="202" class="chalk-caption-text" text-anchor="middle" font-size="15">Ligação Covalente Simples</text>
@@ -4645,7 +4645,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
         <svg viewBox="0 0 460 220" class="blackboard-atom-svg" aria-label="Modelo Atômico de Bohr">
           <defs>
             <filter id="chalk-glow-nucleus" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="0" stdDeviation="5" flood-color="#ffd56b" flood-opacity="0.85"/>
+              <feDropShadow dx="0" dy="0" stdDeviation="5" flood-color="#fca5a5" flood-opacity="0.85"/>
             </filter>
             <filter id="chalk-glow-electron" x="-30%" y="-30%" width="160%" height="160%">
               <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#38bdf8" flood-opacity="0.9"/>
@@ -4660,9 +4660,9 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
 
           <!-- Núcleo Central (Prótons + Nêutrons) -->
           <g transform="translate(230, 110)">
-            <circle r="26" fill="#e63946" stroke="#ffd700" stroke-width="2.5" filter="url(#chalk-glow-nucleus)" />
+            <circle r="26" fill="#e63946" stroke="#b22222" stroke-width="2.5" filter="url(#chalk-glow-nucleus)" />
             <text y="-2" fill="#ffffff" font-family="'Kalam', cursive, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Núcleo</text>
-            <text y="14" fill="#ffd700" font-family="'Kalam', cursive, sans-serif" font-size="11" font-weight="700" text-anchor="middle">p⁺ e n⁰</text>
+            <text y="14" fill="#b22222" font-family="'Kalam', cursive, sans-serif" font-size="11" font-weight="700" text-anchor="middle">p⁺ e n⁰</text>
           </g>
 
           <!-- Elétrons Camada K (2 elétrons) -->
@@ -4688,13 +4688,13 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
         <svg viewBox="0 0 460 200" class="blackboard-molecule-svg" aria-label="Geometria Molecular e Ligações Covalentes">
           <defs>
             <filter id="chalk-glow-mol" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ffd56b" flood-opacity="0.8"/>
+              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#fca5a5" flood-opacity="0.8"/>
             </filter>
           </defs>
           <!-- Ligações Químicas -->
-          <line x1="230" y1="100" x2="130" y2="60" stroke="#ffd700" stroke-width="4" stroke-dasharray="6 3" />
-          <line x1="230" y1="100" x2="330" y2="60" stroke="#ffd700" stroke-width="4" stroke-dasharray="6 3" />
-          <line x1="230" y1="100" x2="230" y2="175" stroke="#ffd700" stroke-width="4" stroke-dasharray="6 3" />
+          <line x1="230" y1="100" x2="130" y2="60" stroke="#b22222" stroke-width="4" stroke-dasharray="6 3" />
+          <line x1="230" y1="100" x2="330" y2="60" stroke="#b22222" stroke-width="4" stroke-dasharray="6 3" />
+          <line x1="230" y1="100" x2="230" y2="175" stroke="#b22222" stroke-width="4" stroke-dasharray="6 3" />
 
           <!-- Átomo Central -->
           <g transform="translate(230, 100)">
@@ -4725,11 +4725,11 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
       <div class="blackboard-diagram-wrap">
         <svg viewBox="0 0 460 110" class="blackboard-flowchart-svg" aria-label="Fluxograma Didático">
           <!-- Passo 1 -->
-          <rect x="15" y="30" width="115" height="48" rx="8" fill="rgba(255,255,255,0.06)" stroke="#ffd700" stroke-width="2" stroke-dasharray="4 3" />
+          <rect x="15" y="30" width="115" height="48" rx="8" fill="rgba(255,255,255,0.06)" stroke="#b22222" stroke-width="2" stroke-dasharray="4 3" />
           <text x="72" y="59" fill="#ffffff" font-family="'Kalam', cursive, sans-serif" font-size="13" font-weight="700" text-anchor="middle">1. Entrada / Dados</text>
 
           <!-- Seta 1 -->
-          <path d="M 135 54 L 165 54 M 157 48 L 165 54 L 157 60" fill="none" stroke="#ffd700" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M 135 54 L 165 54 M 157 48 L 165 54 L 157 60" fill="none" stroke="#b22222" stroke-width="2.5" stroke-linecap="round" />
 
           <!-- Passo 2 -->
           <rect x="172" y="30" width="115" height="48" rx="8" fill="rgba(255,255,255,0.06)" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" />
@@ -4752,8 +4752,8 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
             <filter id="chalk-glow-red" x="-20%" y="-20%" width="140%" height="140%">
               <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ef4444" flood-opacity="0.85"/>
             </filter>
-            <filter id="chalk-glow-gold" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#f59e0b" flood-opacity="0.9"/>
+            <filter id="chalk-glow-red" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#b22222" flood-opacity="0.9"/>
             </filter>
             <filter id="chalk-glow-cyan" x="-20%" y="-20%" width="140%" height="140%">
               <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#38bdf8" flood-opacity="0.85"/>
@@ -4764,7 +4764,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           </defs>
 
           <!-- Título Superior do Diagrama -->
-          <text x="270" y="16" fill="#ffd700" font-family="'Kalam', cursive, sans-serif" font-size="13" font-weight="700" text-anchor="middle" letter-spacing="1">DEFESA EM PROFUNDIDADE • 5 CAMADAS (Servidor & Servidor)</text>
+          <text x="270" y="16" fill="#b22222" font-family="'Kalam', cursive, sans-serif" font-size="13" font-weight="700" text-anchor="middle" letter-spacing="1">DEFESA EM PROFUNDIDADE • 5 CAMADAS (Servidor & Servidor)</text>
 
           <!-- 1. BLOCO EXTERNO: INTERNET & SCANNERS -->
           <rect x="10" y="28" width="100" height="60" rx="8" fill="rgba(239, 68, 68, 0.12)" stroke="#ef4444" stroke-width="2" stroke-dasharray="4 3" filter="url(#chalk-glow-red)" />
@@ -4777,10 +4777,10 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           <text x="125" y="53" fill="#ef4444" font-family="'Kalam', cursive, sans-serif" font-size="14" font-weight="700" text-anchor="middle">✕</text>
 
           <!-- 2. CAMADA 1: FIREWALL UFW (INBOUND) -->
-          <rect x="140" y="24" width="115" height="66" rx="8" fill="rgba(245, 158, 11, 0.1)" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3" filter="url(#chalk-glow-gold)" />
-          <text x="197" y="42" fill="#ffd700" font-family="'Kalam', cursive, sans-serif" font-size="12" font-weight="700" text-anchor="middle">🛡️ 1. UFW Inbound</text>
+          <rect x="140" y="24" width="115" height="66" rx="8" fill="rgba(178, 34, 34, 0.1)" stroke="#b22222" stroke-width="2" stroke-dasharray="5 3" filter="url(#chalk-glow-red)" />
+          <text x="197" y="42" fill="#b22222" font-family="'Kalam', cursive, sans-serif" font-size="12" font-weight="700" text-anchor="middle">🛡️ 1. UFW Inbound</text>
           <text x="197" y="58" fill="#ffffff" font-family="'Caveat', cursive, sans-serif" font-size="13" text-anchor="middle">DENY Anywhere</text>
-          <text x="197" y="74" fill="#fbbf24" font-family="'Caveat', cursive, sans-serif" font-size="12" text-anchor="middle">IPs Dropados na Borda</text>
+          <text x="197" y="74" fill="#b22222" font-family="'Caveat', cursive, sans-serif" font-size="12" text-anchor="middle">IPs Dropados na Borda</text>
 
           <!-- Seta 1 -> 2 -->
           <path d="M 257 58 L 273 58" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" />
@@ -4802,8 +4802,8 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           <text x="475" y="88" fill="#38bdf8" font-family="'Kalam', cursive, sans-serif" font-size="13" font-weight="700" text-anchor="middle">🖥️ HOST 2</text>
           <text x="475" y="104" fill="#ffffff" font-family="'Caveat', cursive, sans-serif" font-size="13" text-anchor="middle">Rede Interna</text>
           <line x1="432" y1="114" x2="518" y2="114" stroke="rgba(255,255,255,0.15)" stroke-dasharray="3 3" />
-          <rect x="432" y="124" width="86" height="36" rx="6" fill="rgba(255, 215, 0, 0.12)" stroke="#ffd700" stroke-width="1.2" />
-          <text x="475" y="139" fill="#ffd700" font-family="'Kalam', cursive, sans-serif" font-size="11" font-weight="700" text-anchor="middle">NÚCLEO LABS</text>
+          <rect x="432" y="124" width="86" height="36" rx="6" fill="rgba(178, 34, 34, 0.12)" stroke="#b22222" stroke-width="1.2" />
+          <text x="475" y="139" fill="#b22222" font-family="'Kalam', cursive, sans-serif" font-size="11" font-weight="700" text-anchor="middle">NÚCLEO LABS</text>
           <text x="475" y="152" fill="#a7f3d0" font-family="'Caveat', cursive, sans-serif" font-size="11" text-anchor="middle">100% Protegido</text>
 
           <!-- 5. CAMADA 4: FAIL2BAN DINÂMICO (INFERIOR ESQUERDO) -->
@@ -4832,7 +4832,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
         <svg viewBox="0 0 540 190" class="blackboard-geometry-svg" aria-label="Diagrama de Geometria e Formas (Pitágoras, Círculo e Ângulos)">
           <defs>
             <filter id="chalk-glow-geo" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ffd56b" flood-opacity="0.85"/>
+              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#fca5a5" flood-opacity="0.85"/>
             </filter>
             <filter id="chalk-glow-cyan" x="-20%" y="-20%" width="140%" height="140%">
               <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#38bdf8" flood-opacity="0.85"/>
@@ -4841,22 +4841,22 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           <line x1="270" y1="15" x2="270" y2="175" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4"/>
           <!-- 1. Triângulo Retângulo (Teorema de Pitágoras) -->
           <g transform="translate(25, 15)">
-            <line x1="20" y1="125" x2="160" y2="25" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round" filter="url(#chalk-glow-geo)"/>
-            <text x="80" y="65" fill="#ffd166" font-family="'Kalam', cursive, sans-serif" font-size="15" font-weight="700">c (hipotenusa)</text>
+            <line x1="20" y1="125" x2="160" y2="25" stroke="#ff6b6b" stroke-width="3.5" stroke-linecap="round" filter="url(#chalk-glow-geo)"/>
+            <text x="80" y="65" fill="#ff6b6b" font-family="'Kalam', cursive, sans-serif" font-size="15" font-weight="700">c (hipotenusa)</text>
             <line x1="20" y1="125" x2="160" y2="125" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
             <text x="85" y="146" fill="#f8fafc" font-family="'Kalam', cursive, sans-serif" font-size="14">a (cateto base)</text>
             <line x1="160" y1="25" x2="160" y2="125" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
             <text x="168" y="80" fill="#f8fafc" font-family="'Kalam', cursive, sans-serif" font-size="14">b (altura)</text>
-            <rect x="142" y="107" width="18" height="18" fill="none" stroke="#ffd166" stroke-width="1.8"/>
-            <circle cx="151" cy="116" r="2" fill="#ffd166"/>
-            <text x="90" y="12" fill="#ffd166" font-family="'Kalam', cursive, sans-serif" font-size="16" font-weight="700" text-anchor="middle">a² + b² = c² (Pitágoras)</text>
+            <rect x="142" y="107" width="18" height="18" fill="none" stroke="#ff6b6b" stroke-width="1.8"/>
+            <circle cx="151" cy="116" r="2" fill="#ff6b6b"/>
+            <text x="90" y="12" fill="#ff6b6b" font-family="'Kalam', cursive, sans-serif" font-size="16" font-weight="700" text-anchor="middle">a² + b² = c² (Pitágoras)</text>
           </g>
           <!-- 2. Círculo Trigonométrico & Área -->
           <g transform="translate(300, 15)">
             <circle cx="95" cy="75" r="50" fill="rgba(56, 189, 248, 0.08)" stroke="#38bdf8" stroke-width="3" stroke-dasharray="6 3" filter="url(#chalk-glow-cyan)"/>
-            <circle cx="95" cy="75" r="4" fill="#ffd166"/>
-            <line x1="95" y1="75" x2="145" y2="75" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round"/>
-            <text x="115" y="69" fill="#ffd166" font-family="'Kalam', cursive, sans-serif" font-size="14" font-weight="700">raio (r)</text>
+            <circle cx="95" cy="75" r="4" fill="#ff6b6b"/>
+            <line x1="95" y1="75" x2="145" y2="75" stroke="#ff6b6b" stroke-width="2.5" stroke-linecap="round"/>
+            <text x="115" y="69" fill="#ff6b6b" font-family="'Kalam', cursive, sans-serif" font-size="14" font-weight="700">raio (r)</text>
             <text x="95" y="12" fill="#38bdf8" font-family="'Kalam', cursive, sans-serif" font-size="16" font-weight="700" text-anchor="middle">Círculo & Formas</text>
             <text x="95" y="146" fill="#fffdf5" font-family="'Kalam', cursive, sans-serif" font-size="13" text-anchor="middle">Área: A = π·r²  |  Comp: 2π·r</text>
           </g>
@@ -4935,7 +4935,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
 
       <div class="hud-blackboard-footer">
         <div class="chalk-palette-bar">
-          <span class="chalk-stylus-chip gold"><span class="stylus-dot"></span>Giz Ouro</span>
+          <span class="chalk-stylus-chip blood-red"><span class="stylus-dot"></span>Giz Vermelho</span>
           <span class="chalk-stylus-chip cyan"><span class="stylus-dot"></span>Ciano Neon</span>
           <span class="chalk-stylus-chip green"><span class="stylus-dot"></span>Esmeralda</span>
           <span class="chalk-stylus-chip pink"><span class="stylus-dot"></span>Jinx Glow</span>
@@ -8768,7 +8768,7 @@ function appendMessage(
     btn.type = "button";
     btn.textContent = "⚙ Abrir Painel para Trocar Chave API";
     btn.style.cssText =
-      "display:block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid rgba(245,158,11,0.55);background:rgba(245,158,11,0.16);color:#fde68a;font-size:0.78rem;font-weight:600;cursor:pointer;";
+      "display:block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid rgba(178, 34, 34,0.55);background:rgba(178, 34, 34,0.16);color:#fca5a5;font-size:0.78rem;font-weight:600;cursor:pointer;";
     btn.addEventListener("click", () => {
       window.dispatchEvent(new CustomEvent("elo:open-settings"));
       setTimeout(() => {

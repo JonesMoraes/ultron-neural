@@ -132,7 +132,7 @@ EMOTION_PALETTE: List[Dict[str, Any]] = [
     },
     {
         "label": "brincalhona",
-        "color": "#fb923c",
+        "color": "#b22222",
         "category": "Positiva",
         "affect": "Hilaritas / Descontração",
         "word": "HUMOR",
@@ -174,7 +174,7 @@ EMOTION_PALETTE: List[Dict[str, Any]] = [
     },
     {
         "label": "criativa",
-        "color": "#fbbf24",
+        "color": "#b22222",
         "category": "Cognitiva",
         "affect": "Cupiditas Criativa",
         "word": "CRIAR",
@@ -236,7 +236,7 @@ EMOTION_PALETTE: List[Dict[str, Any]] = [
     },
     {
         "label": "surpresa",
-        "color": "#fcd34d",
+        "color": "#ff6b6b",
         "category": "Social",
         "affect": "Stupor / Admiração",
         "word": "SURPRESA",
@@ -290,7 +290,7 @@ EMOTION_PALETTE: List[Dict[str, Any]] = [
     },
     {
         "label": "preocupação",
-        "color": "#f97316",
+        "color": "#b22222",
         "category": "Alerta",
         "affect": "Sollicitudo / Cuidado",
         "word": "CUIDADO",
@@ -300,7 +300,7 @@ EMOTION_PALETTE: List[Dict[str, Any]] = [
     },
     {
         "label": "ansiosa",
-        "color": "#fb923c",
+        "color": "#b22222",
         "category": "Alerta",
         "affect": "Anxietas / Inquietação",
         "word": "INQUIETA",

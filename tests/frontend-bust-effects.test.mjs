@@ -32,7 +32,7 @@ test('chestCorePulse intensifies chest heart scale and radiance during task exec
   assert.ok(exec.haloOpacity > base.haloOpacity);
 });
 
-test('evaluateChestGatherParticle streams outer particles directly into chest core for Elo gold and Jinx pink', () => {
+test('evaluateChestGatherParticle streams outer particles into chest core with Elo blood red and Jinx pink', () => {
   const mod = loadBustEffects();
   assert.equal(typeof mod.CHEST_GATHER_COUNT, 'number');
   assert.ok(mod.CHEST_GATHER_COUNT >= 48 && mod.CHEST_GATHER_COUNT <= 120);
@@ -57,13 +57,13 @@ test('evaluateChestGatherParticle streams outer particles directly into chest co
   }
 
   const elo = mod.evaluateChestGatherParticle(3, 0.55, cx, cy, cz, 1.0, false, false, 1.0);
-  assert.ok(elo.r > elo.g && elo.g > elo.b, 'Elo chest stream must be radiant amber/gold');
+  assert.ok(elo.r > elo.g && elo.g > elo.b, 'Elo chest stream must stay in a blood-red range');
 
   const jinx = mod.evaluateChestGatherParticle(3, 0.55, cx, cy, cz, 1.0, true, false, 1.0);
   assert.ok(jinx.r > jinx.b && jinx.b > jinx.g, 'Jinx chest stream must be vibrant pink/rose');
 });
 
-test('writeChestLightRays radiates golden Elo and pink Jinx beams around chest during active tasks', () => {
+test('writeChestLightRays radiates blood-red Elo and pink Jinx beams around chest during active tasks', () => {
   const mod = loadBustEffects();
   assert.equal(typeof mod.CHEST_RAY_COUNT, 'number');
   assert.ok(mod.CHEST_RAY_COUNT >= 16 && mod.CHEST_RAY_COUNT <= 48);
@@ -84,7 +84,7 @@ test('writeChestLightRays radiates golden Elo and pink Jinx beams around chest d
     sumB += col[j + 2] + col[j + 5];
   }
   assert.ok(maxLen >= 8, 'rays should project clearly around chest/silhouette');
-  assert.ok(sumR > sumG && sumG > sumB, 'Elo light rays must be luminous gold');
+  assert.ok(sumR > sumG && sumG > sumB, 'Elo light rays must be luminous blood red');
 
   mod.writeChestLightRays(pos, col, mod.CHEST_RAY_COUNT, 0, -22.5, 0.92, 1.8, 1.0, true, false);
   let mR = 0, mG = 0, mB = 0;

@@ -23,7 +23,7 @@
     <!-- Three.js renders here -->
     <canvas id="orb-canvas"></canvas>
 
-    <!-- Subtle Static Corner Ambient Lighting (ULTRON: Cyan+Gold | Jinx: Pink+Purple) -->
+    <!-- Subtle Static Corner Ambient Lighting (ULTRON: Cyan+Blood Red | Jinx: Pink+Purple) -->
     <div id="corner-ambient-lighting" aria-hidden="true">
       <div class="corner-glow corner-glow-bl"></div>
       <div class="corner-glow corner-glow-tr"></div>
@@ -684,13 +684,41 @@
                     <input id="setting-anthropic-model" class="settings-input" maxlength="200" value="claude-sonnet-4-6" />
                   </label>
                 </div>
+                <section class="provider-manual-keys" aria-labelledby="provider-manual-keys-title">
+                  <h4 id="provider-manual-keys-title" class="provider-manual-keys-title">Adicionar chave de API</h4>
+                  <p class="settings-desc">As chaves são salvas no cofre local criptografado e aparecem mascaradas no banco abaixo.</p>
+                  <div class="provider-manual-key-grid">
+                    <form class="provider-manual-key-card" data-provider-key-form="openai">
+                      <h4>OpenAI</h4>
+                      <label class="settings-label" for="provider-openai-api-key">Chave API</label>
+                      <input id="provider-openai-api-key" class="settings-input" type="password" maxlength="1000" autocomplete="new-password" placeholder="Cole sua chave OpenAI aqui" required />
+                      <div class="provider-manual-key-actions">
+                        <label class="settings-label" for="provider-openai-key-label">Apelido opcional
+                          <input id="provider-openai-key-label" class="settings-input" type="text" maxlength="60" autocomplete="off" placeholder="Ex.: Principal" />
+                        </label>
+                        <button class="settings-btn-inline settings-btn-primary-soft" type="submit">Salvar chave</button>
+                      </div>
+                    </form>
+                    <form class="provider-manual-key-card" data-provider-key-form="anthropic">
+                      <h4>Anthropic Claude</h4>
+                      <label class="settings-label" for="provider-anthropic-api-key">Chave API</label>
+                      <input id="provider-anthropic-api-key" class="settings-input" type="password" maxlength="1000" autocomplete="new-password" placeholder="Cole sua chave Anthropic aqui" required />
+                      <div class="provider-manual-key-actions">
+                        <label class="settings-label" for="provider-anthropic-key-label">Apelido opcional
+                          <input id="provider-anthropic-key-label" class="settings-input" type="text" maxlength="60" autocomplete="off" placeholder="Ex.: Principal" />
+                        </label>
+                        <button class="settings-btn-inline settings-btn-primary-soft" type="submit">Salvar chave</button>
+                      </div>
+                    </form>
+                  </div>
+                </section>
+                <div id="provider-keys-status" role="status" aria-live="polite" class="provider-keys-status"></div>
                 <label class="settings-label" for="provider-keys-json">Importar chaves de vários provedores (arquivo JSON, até 1 MiB)</label>
                 <p class="settings-desc">Aceita provedores na raiz ou dentro de <code>providers</code>. As chaves ficam no cofre local criptografado e são exibidas mascaradas.</p>
                 <div class="settings-input-row">
                   <input id="provider-keys-json" class="settings-input" type="file" accept=".json,application/json" />
                   <button id="provider-keys-import-btn" class="settings-btn-inline settings-btn-primary-soft" type="button">Importar chaves</button>
                 </div>
-                <div id="provider-keys-status" role="status" aria-live="polite" class="provider-keys-status"></div>
                 <div id="provider-key-banks" class="provider-key-banks"></div>
               </section>
 
@@ -1107,7 +1135,7 @@
                   <div class="mcp-section-subheader" style="margin-top:24px;">
                     <div>
                       <span class="mcp-section-label">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:6px; color:var(--settings-accent-primary, #f59e0b);">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:6px; color:var(--settings-accent-primary, #b22222);">
                           <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
                           <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
                           <line x1="12" y1="22.08" x2="12" y2="12"></line>
@@ -1203,9 +1231,9 @@
               </div>
 
               <div class="conatus-settings-controls">
-                <div class="conatus-persona-switch" role="tablist" aria-label="Selecionar consciência para consultar Conatus">
-                  <button type="button" id="conatus-view-elo-btn" class="conatus-persona-btn is-active" data-conatus-persona="elo">ULTRON</button>
-                  <button type="button" id="conatus-view-jinx-btn" class="conatus-persona-btn" data-conatus-persona="jinx">Jinx</button>
+                <div class="conatus-persona-switch" role="group" aria-label="Selecionar consciência para consultar Conatus">
+                  <button type="button" id="conatus-view-elo-btn" class="conatus-persona-btn is-active" data-conatus-persona="elo" aria-pressed="true">ULTRON</button>
+                  <button type="button" id="conatus-view-jinx-btn" class="conatus-persona-btn" data-conatus-persona="jinx" aria-pressed="false">Jinx</button>
                 </div>
                 <div class="conatus-settings-actions">
                   <button type="button" id="conatus-project-hud-btn" class="conatus-action-btn" title="Projetar este painel na tela principal">
@@ -1217,8 +1245,8 @@
                 </div>
               </div>
 
-              <div id="conatus-settings-stage" class="conatus-settings-stage">
-                <div class="conatus-settings-loading">Carregando estado emocional do Conatus...</div>
+              <div id="conatus-settings-stage" class="conatus-settings-stage" aria-live="polite">
+                <div class="conatus-settings-loading" role="status">Carregando estado emocional do Conatus...</div>
               </div>
 
               <div class="conatus-settings-hint">
@@ -1290,7 +1318,7 @@
                   <option value="high">Alta (mais destaque, até 8 efeitos)</option>
                 </select>
 
-                <!-- Dropdown Holográfico Customizado com Efeito Dourado do ULTRON -->
+                <!-- Dropdown Holográfico Customizado com Efeito Vermelho-sangue do ULTRON -->
                 <div class="elo-custom-select-wrapper" id="custom-fx-intensity-wrapper">
                   <button type="button" class="elo-custom-select-trigger" id="custom-fx-intensity-trigger" aria-haspopup="listbox" aria-expanded="false">
                     <div class="elo-custom-select-trigger-content">
@@ -1353,7 +1381,7 @@
                   <option value="high">Qualidade Máxima (GPU dedicada / 60 FPS)</option>
                 </select>
 
-                <!-- Dropdown Holográfico Customizado (ULTRON Glass & Gold) -->
+                <!-- Dropdown Holográfico Customizado (ULTRON Glass & Blood Red) -->
                 <div class="elo-custom-select-wrapper" id="custom-performance-mode-wrapper">
                   <button type="button" class="elo-custom-select-trigger" id="custom-performance-mode-trigger" aria-haspopup="listbox" aria-expanded="false">
                     <div class="elo-custom-select-trigger-content">
@@ -1418,11 +1446,11 @@
 
               <div class="settings-form-group" id="face-backdrop-section">
                 <h3 class="settings-section-title">Fundo no Modo Rosto (ULTRON &amp; Jinx)</h3>
-                <p class="settings-desc">Escolha entre as ondas cósmicas animadas (PNG dourado no ULTRON e magenta na Jinx, preservando nuvem e estrelas) ou reverta para as montanhas 3D originais.</p>
+                <p class="settings-desc">Escolha entre as ondas cósmicas animadas (PNG vermelho-sangue no ULTRON e magenta na Jinx, preservando nuvem e estrelas) ou reverta para as montanhas 3D originais.</p>
                 <div class="face-backdrop-tabs" role="radiogroup" aria-label="Fundo no Modo Rosto">
                   <button type="button" class="face-backdrop-tab is-active" id="face-backdrop-btn-waves" data-mode="waves" role="radio" aria-checked="true">
                     <span class="face-backdrop-title">Ondas Cósmicas (Imagem PNG)</span>
-                    <span class="face-backdrop-sub">Dourado no ULTRON · Magenta na Jinx</span>
+                    <span class="face-backdrop-sub">Vermelho-sangue no ULTRON · Magenta na Jinx</span>
                   </button>
                   <button type="button" class="face-backdrop-tab" id="face-backdrop-btn-mountains" data-mode="mountains" role="radio" aria-checked="false">
                     <span class="face-backdrop-title">Montanhas 3D Originais (Reverter)</span>

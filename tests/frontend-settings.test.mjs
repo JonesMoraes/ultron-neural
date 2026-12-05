@@ -7,6 +7,7 @@ const { JSDOM } = require('jsdom');
 const ts = require('typescript');
 const html = readFileSync(new URL('../frontend/index.html', import.meta.url), 'utf8');
 const source = readFileSync(new URL('../frontend/src/settings.ts', import.meta.url), 'utf8');
+const styleCss = readFileSync(new URL('../frontend/src/style.css', import.meta.url), 'utf8');
 const capabilitySource = readFileSync(new URL('../frontend/src/settings-capabilities.js', import.meta.url), 'utf8');
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const cfg = {
@@ -840,7 +841,7 @@ test('settings preserves the selected city and confirmed coordinates when saving
   assert.deepEqual(writes[0].location, location);
 });
 
-test('HUD projection cards clip rounded corners with overflow hidden and settings panel uses cyan-orange dual glow underneath', () => {
+test('HUD projection cards clip rounded corners with overflow hidden and settings panel uses cyan and blood-red dual glow underneath', () => {
   const styleCss = readFileSync(new URL('../frontend/src/style.css', import.meta.url), 'utf8');
   const settingsCss = readFileSync(new URL('../frontend/src/settings.css', import.meta.url), 'utf8');
 
@@ -853,20 +854,20 @@ test('HUD projection cards clip rounded corners with overflow hidden and setting
   assert.ok(haloRuleMatch, 'HUD dual-gradient ::before rule missing in style.css');
   assert.doesNotMatch(haloRuleMatch[1], /inset\s*:\s*-/i, 'HUD card ::before must not bleed outside rounded border with negative inset');
   assert.match(haloRuleMatch[1], /0,\s*240,\s*255/, 'Sentiment & HUD cards ::before must carry cyan gradient');
-  assert.match(haloRuleMatch[1], /245,\s*158,\s*11/, 'Sentiment & HUD cards ::before must carry orange/amber gradient');
+  assert.match(haloRuleMatch[1], /178,\s*34,\s*34/, 'Sentiment & HUD cards ::before must carry blood-red gradient');
 
   const wordCardMatches = [...styleCss.matchAll(/\.hud-word-card\s*\{([^}]*)\}/g)];
   assert.ok(wordCardMatches.length >= 2, '.hud-word-card base rule missing');
   assert.ok(
-    wordCardMatches.some((m) => /0,\s*240,\s*255/.test(m[1]) && /245,\s*158,\s*11/.test(m[1])),
-    '.hud-word-card must carry dual cyan + orange/amber glow'
+    wordCardMatches.some((m) => /0,\s*240,\s*255/.test(m[1]) && /178,\s*34,\s*34/.test(m[1])),
+    '.hud-word-card must carry dual cyan + blood-red glow'
   );
 
   const conatusMatches = [...styleCss.matchAll(/\.hud-conatus-card\s*\{([^}]*)\}/g)];
   assert.ok(conatusMatches.length >= 3, '.hud-conatus-card base rule missing');
   assert.ok(
-    conatusMatches.some((m) => m[1].includes('--conatus-glow') && /245,\s*158,\s*11/.test(m[1])),
-    'Conatus must retain its emotion-dependent glow and amber highlight' 
+    conatusMatches.some((m) => m[1].includes('--conatus-glow') && /178,\s*34,\s*34/.test(m[1])),
+    'Conatus must retain its emotion-dependent glow and blood-red highlight'
   );
 
   const jinxThemeCss = readFileSync(new URL('../frontend/src/persona-theme.css', import.meta.url), 'utf8');
@@ -876,7 +877,7 @@ test('HUD projection cards clip rounded corners with overflow hidden and setting
   const overlayMatch = settingsCss.match(/\.settings-drawer-overlay\s*\{([^}]*)\}/);
   assert.ok(overlayMatch, '.settings-drawer-overlay rule missing');
   assert.match(overlayMatch[1], /0,\s*240,\s*255/, '.settings-drawer-overlay must carry cyan ambient glow underneath panel');
-  assert.match(overlayMatch[1], /245,\s*158,\s*11|255,\s*215,\s*0/, '.settings-drawer-overlay must carry orange/amber ambient glow underneath panel');
+  assert.match(overlayMatch[1], /178,\s*34,\s*34/, '.settings-drawer-overlay must carry blood-red ambient glow underneath panel');
 
   const modalMatch = settingsCss.match(/\.settings-modal\s*\{([^}]*)\}/);
   assert.ok(modalMatch, '.settings-modal rule missing');
@@ -1066,4 +1067,118 @@ test('official updater checks for updates and applies a safe fast-forward from s
     ['/api/update/check', 'GET'],
     ['/api/update/apply', 'POST'],
   ]);
+});
+
+test('Conatus ignores an older persona response and exposes the selected persona accessibly', async t => {
+  const { window, doc } = await setup(t);
+  doc.documentElement.dataset.persona = 'elo';
+  doc.querySelector('[data-tab="conatus"]').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+
+  const pending = {};
+  window.fetch = url => new Promise(resolve => {
+    const persona = new URL(String(url), window.location.href).searchParams.get('persona');
+    pending[persona] = resolve;
+  });
+  doc.getElementById('conatus-view-jinx-btn').click();
+  doc.getElementById('conatus-view-elo-btn').click();
+
+  const payload = (persona, affect) => ({
+    persona, score: 80, delta: 2, emotion: 'alegria', display_emotion: 'alegria', affect,
+    word: 'ALEGRIA', category: 'Positiva', reflection: 'Estado atual.', color: '#b22222',
+    mood_tier: 'alto', mood_label: 'Alegre', voice_tone: 'Tom natural',
+    palette: [{ label: 'alegria', color: '#b22222', category: 'Positiva', is_active: true }],
+    history: [], metrics: { errors_total: 2 },
+  });
+  pending.elo({ ok: true, json: async () => payload('elo', 'Estado atual do ULTRON') });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  pending.jinx({ ok: true, json: async () => payload('jinx', 'Resposta antiga da Jinx') });
+  await new Promise(resolve => setTimeout(resolve, 0));
+
+  assert.equal(doc.querySelector('.conatus-settings-affect').textContent, 'Estado atual do ULTRON');
+  assert.equal(doc.getElementById('conatus-view-elo-btn').getAttribute('aria-pressed'), 'true');
+  assert.equal(doc.getElementById('conatus-view-jinx-btn').getAttribute('aria-pressed'), 'false');
+  assert.equal(doc.getElementById('conatus-settings-stage').hasAttribute('aria-busy'), false);
+  assert.match(doc.querySelector('.conatus-history-empty').textContent, /Ainda não há transições/);
+  assert.match(doc.querySelector('.conatus-history-section').textContent, /2 erros registrados/);
+});
+
+test('Conatus reloads Jinx data and styles the selected persona independently from the app persona', async t => {
+  const { window, doc } = await setup(t);
+  doc.documentElement.dataset.persona = 'elo';
+  doc.getElementById('settings-drawer').classList.remove('is-closed');
+  doc.querySelector('[data-tab="conatus"]').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  const requests = [];
+  window.fetch = async url => {
+    const requestUrl = new URL(String(url), window.location.href);
+    const persona = requestUrl.searchParams.get('persona');
+    if (requestUrl.pathname === '/api/conatus') requests.push(persona);
+    return {
+      ok: true,
+      json: async () => ({
+        persona,
+        score: persona === 'jinx' ? 37 : 86,
+        delta: 0,
+        emotion: persona === 'jinx' ? 'coragem' : 'serenidade',
+        display_emotion: persona === 'jinx' ? 'coragem' : 'serenidade',
+        affect: persona === 'jinx' ? 'Estado próprio da Jinx' : 'Estado próprio do ULTRON',
+        word: persona === 'jinx' ? 'CORAGEM' : 'PAZ',
+        category: persona === 'jinx' ? 'Ativa' : 'Serena',
+        color: persona === 'jinx' ? '#ff0080' : '#b22222',
+        palette: [],
+        history: [],
+        metrics: {},
+      }),
+    };
+  };
+
+  doc.getElementById('conatus-view-jinx-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+
+  assert.equal(requests.at(-1), 'jinx');
+  assert.equal(doc.getElementById('conatus-view-jinx-btn').getAttribute('aria-pressed'), 'true');
+  assert.equal(doc.getElementById('conatus-view-elo-btn').getAttribute('aria-pressed'), 'false');
+  assert.equal(doc.querySelector('.conatus-settings-card').getAttribute('data-conatus-persona'), 'jinx');
+  assert.match(doc.querySelector('.conatus-settings-persona-label').textContent, /Aurora/);
+  assert.equal(doc.querySelector('.conatus-settings-score-num').textContent, '37%');
+  assert.equal(doc.querySelector('.conatus-settings-affect').textContent, 'Estado próprio da Jinx');
+  assert.match(styleCss, /\.conatus-persona-btn\.is-active\[data-conatus-persona="jinx"\]/);
+  assert.doesNotMatch(styleCss, /html\[data-persona="jinx"\]\s+\.conatus-persona-btn\.is-active/);
+});
+
+test('IA and providers settings save OpenAI and Anthropic keys into the masked provider bank', async t => {
+  const { window, doc } = await setup(t);
+  const secret = 'sk-proj-OpenAISecretExample123';
+  const savedConfig = {
+    ...cfg,
+    provider_api_key_banks: {
+      openai: { total: 1, keys: [{ id: 'openai-1', label: 'Projeto', masked: 'sk-p••••0123', active: true, status: 'untested' }] },
+      anthropic: { total: 0, keys: [] },
+    },
+  };
+  let posted;
+  window.fetch = async (url, options = {}) => {
+    if (String(url) === '/api/config/provider-keys/import') {
+      posted = JSON.parse(options.body);
+      return { ok: true, status: 200, json: async () => ({ ok: true, added: 1, duplicates: 0, config: savedConfig }) };
+    }
+    return { ok: true, status: 200, json: async () => structuredClone(cfg) };
+  };
+
+  doc.getElementById('provider-openai-api-key').value = secret;
+  doc.getElementById('provider-openai-key-label').value = 'Projeto';
+  const openAiForm = doc.querySelector('[data-provider-key-form="openai"]');
+  assert.ok(openAiForm.closest('.provider-chat-settings'), 'OpenAI key form belongs in IA & Provedores');
+  openAiForm.dispatchEvent(
+    new window.Event('submit', { bubbles: true, cancelable: true }),
+  );
+  await new Promise(resolve => setTimeout(resolve, 25));
+
+  assert.deepEqual(posted.providers.openai, [{ key: secret, label: 'Projeto' }]);
+  assert.equal(doc.getElementById('provider-openai-api-key').value, '');
+  assert.match(doc.getElementById('provider-keys-status').textContent, /salva\(s\) no cofre/);
+  assert.match(doc.getElementById('provider-key-banks').textContent, /sk-p••••0123/);
+  assert.doesNotMatch(doc.getElementById('provider-key-banks').textContent, new RegExp(secret));
+  assert.equal(doc.getElementById('provider-anthropic-api-key').type, 'password');
 });

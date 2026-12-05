@@ -2293,7 +2293,7 @@ def create_document(
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
     }}
     .btn-action {{
-      background: #d97706;
+      background: #b22222;
       color: #ffffff;
       border: none;
       padding: 8px 16px;
@@ -2308,7 +2308,7 @@ def create_document(
       font-family: inherit;
     }}
     .btn-action:hover {{
-      background: #b45309;
+      background: #7f1d1d;
       transform: translateY(-1px);
     }}
     .doc-header {{ border-bottom: 2px solid #f1f5f9; padding-bottom: 24px; margin-bottom: 36px; }}
@@ -2318,9 +2318,9 @@ def create_document(
       font-weight: 700;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: #b45309;
-      background: #fef3c7;
-      border: 1px solid #fde68a;
+      color: #7f1d1d;
+      background: #fca5a5;
+      border: 1px solid #fca5a5;
       padding: 4px 10px;
       border-radius: 6px;
       margin-bottom: 14px;
@@ -2336,12 +2336,12 @@ def create_document(
     ul, ol {{ margin: 14px 0 18px 24px; color: #334155; font-size: 15px; }}
     li {{ margin-bottom: 6px; }}
     blockquote {{
-      border-left: 4px solid #d97706;
-      background: #fffbeb;
+      border-left: 4px solid #7f1d1d;
+      background: #fff1f2;
       padding: 14px 20px;
       border-radius: 0 8px 8px 0;
       font-style: italic;
-      color: #92400e;
+      color: #7f1d1d;
       margin: 22px 0;
     }}
     table.styled-table {{
@@ -2378,7 +2378,7 @@ def create_document(
     }}
     code {{
       background: #f1f5f9;
-      color: #b45309;
+      color: #7f1d1d;
       padding: 2px 6px;
       border-radius: 4px;
       font-family: Consolas, Monaco, monospace;
@@ -5307,7 +5307,7 @@ computer_restore_window = restore_application
 
 @_tool_hook
 def reset_orb_to_normal() -> str:
-    """Restaura o orbe de partículas douradas à sua forma esférica neural padrão imediatamente,
+    """Restaura o orbe de partículas vermelho-sangue à sua forma esférica neural padrão imediatamente,
     encerrando e desfazendo qualquer metamorfose ativa (seja planeta/corpo celeste 3D,
     rosto cibernético ou outra escultura), ignorando qualquer cronômetro ou tempo restante de exibição.
     
@@ -5336,13 +5336,13 @@ def reset_orb_to_normal() -> str:
         except Exception:
             pass
 
-    return "O orbe foi restaurado imediatamente: a exibição do planeta/escultura foi cancelada e as partículas voltaram à forma esférica neural dourada padrão diante do usuário."
+    return "O orbe foi restaurado imediatamente: a exibição do planeta/escultura foi cancelada e as partículas voltaram à forma esférica neural vermelho-sangue padrão diante do usuário."
 
 
 @_tool_hook
 def toggle_face_morph(show_face: bool) -> str:
     """Ativa ou desativa a projeção do rosto cibernético 3D do ULTRON na interface neural.
-    Quando ativado, as partículas douradas do orbe se rearranjam em um rosto tridimensional detalhado com olhos óticos luminosos.
+    Quando ativado, as partículas vermelho-sangue do orbe se rearranjam em um rosto tridimensional detalhado com olhos óticos luminosos.
     Quando desativado, as partículas retornam imediatamente à forma esférica do orbe normal.
     
     Args:

@@ -52,7 +52,7 @@ export function installParticleProjections() {
     if(!rect||rect.width<2||rect.height<2)return;
     rects.set(card,rect);
     flows.push({start:performance.now(),rect,returning,
-      color:document.documentElement.dataset.persona==='jinx'?'#ff6bb8':'#ffcb52',
+      color:document.documentElement.dataset.persona==='jinx'?'#ff6bb8':'#ff6b6b',
       source:{x:innerWidth*.5,y:innerHeight*.44}});
     if(flows.length>6)flows.shift();
     if(!frame)frame=requestAnimationFrame(draw);

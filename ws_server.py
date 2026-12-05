@@ -3209,16 +3209,26 @@ def _handle_api_conatus(handler: http.server.BaseHTTPRequestHandler) -> None:
             summary = elo_conatus.get_status_summary()
             raw_state = elo_conatus.load_state()
             history = raw_state.get("history") if isinstance(raw_state.get("history"), list) else []
+
+        def _safe_history_int(value: Any, fallback: int, low: int, high: int) -> int:
+            try:
+                parsed = int(float(value))
+            except (TypeError, ValueError, OverflowError):
+                return fallback
+            return max(low, min(high, parsed))
+
         compact_history = []
         for item in history[:5]:
             if not isinstance(item, dict):
                 continue
+            emotion = str(item.get("emotion") or "")
             compact_history.append({
                 "ts": str(item.get("ts") or ""),
                 "kind": str(item.get("kind") or ""),
-                "emotion": str(item.get("emotion") or ""),
-                "score": int(item.get("score", summary.get("score", 72))),
-                "delta": int(item.get("delta", 0)),
+                "emotion": emotion,
+                "display_emotion": elo_conatus.format_emotion_for_persona(emotion, persona),
+                "score": _safe_history_int(item.get("score"), int(summary.get("score", 72)), 0, 100),
+                "delta": _safe_history_int(item.get("delta"), 0, -100, 100),
                 "affect": str(item.get("affect") or ""),
                 "text": str(item.get("text") or "")[:140],
                 "reflection": str(item.get("reflection") or "")[:180],

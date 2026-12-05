@@ -1,4 +1,4 @@
-:root { --holo-color: #ffc64f; --holo-rgb: 255, 184, 35; }
+:root { --holo-color: #b22222; --holo-rgb: 178, 34, 34; }
 html[data-persona="jinx"] { --holo-color: #ff80c2; --holo-rgb: 255, 70, 163; }
 .holo-workspace { position:relative; z-index:42; color:#f6f1e8; font:12px/1.5 "Segoe UI",sans-serif; pointer-events:none; }
 .holo-column { position:fixed; top:100px; bottom:95px; width:min(310px,25vw); display:flex; flex-direction:column; gap:14px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:rgba(var(--holo-rgb),.3) transparent; padding:4px; }
@@ -22,7 +22,7 @@ html[data-persona="jinx"] { --holo-color: #ff80c2; --holo-rgb: 255, 70, 163; }
 .holo-grid { stroke:rgba(var(--holo-rgb),.13); stroke-width:.7; }
 .holo-axis { fill:#9c999b; font:9px monospace; }.holo-bar { fill:var(--holo-color); opacity:.82; }
 .holo-link { stroke:rgba(var(--holo-rgb),.38); stroke-width:1; }.holo-node { fill:var(--holo-color); stroke:rgba(var(--holo-rgb),.4); stroke-width:6; }
-.holo-node-label { fill:#f3dca8; font:10px "Segoe UI",sans-serif; } html[data-persona="jinx"] .holo-node-label { fill:#ffc6e5; }
+.holo-node-label { fill:#fca5a5; font:10px "Segoe UI",sans-serif; } html[data-persona="jinx"] .holo-node-label { fill:#ffc6e5; }
 .holo-data-row { display:flex; padding:5px 0; border-bottom:1px solid rgba(var(--holo-rgb),.1); overflow-wrap:anywhere; }
 .holo-visual-body details { margin-top:8px; max-height:170px; overflow:auto; }.holo-visual-body summary { cursor:pointer; color:var(--holo-color); }
 .holo-connections { padding-left:16px; font-size:11px; color:#c6c1c8; }.holo-connections li { margin:5px 0; }

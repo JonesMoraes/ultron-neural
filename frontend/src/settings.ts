@@ -161,6 +161,7 @@ export function initSettings() {
   const providerKeysImportBtn = document.getElementById("provider-keys-import-btn") as HTMLButtonElement | null;
   const providerKeysStatus = document.getElementById("provider-keys-status") as HTMLDivElement | null;
   const providerKeyBanks = document.getElementById("provider-key-banks") as HTMLDivElement | null;
+  const providerManualKeyForms = Array.from(document.querySelectorAll<HTMLFormElement>("[data-provider-key-form]"));
   const userNameInput = document.getElementById("setting-user-name") as HTMLInputElement | null;
   const agentNameInput = document.getElementById("setting-agent-name") as HTMLInputElement | null;
   const jinxNameInput = document.getElementById("setting-jinx-name") as HTMLInputElement | null;
@@ -576,6 +577,7 @@ export function initSettings() {
   const conatusProjectHudBtn = document.getElementById("conatus-project-hud-btn") as HTMLButtonElement | null;
   let conatusViewPersona: "elo" | "jinx" = document.documentElement.dataset.persona === "jinx" ? "jinx" : "elo";
   let lastLoadedConatusPayload: Record<string, any> | null = null;
+  let conatusLoadSequence = 0;
 
   function escapeConatusHtml(value: unknown): string {
     return String(value ?? "")
@@ -594,6 +596,8 @@ export function initSettings() {
     conatusViewPersona = persona;
     conatusViewEloBtn?.classList.toggle("is-active", persona === "elo");
     conatusViewJinxBtn?.classList.toggle("is-active", persona === "jinx");
+    conatusViewEloBtn?.setAttribute("aria-pressed", String(persona === "elo"));
+    conatusViewJinxBtn?.setAttribute("aria-pressed", String(persona === "jinx"));
     if (conatusViewEloBtn && agentNameInput?.value.trim()) {
       conatusViewEloBtn.textContent = agentNameInput.value.trim();
     }
@@ -606,17 +610,25 @@ export function initSettings() {
     if (!conatusStageEl) return;
     lastLoadedConatusPayload = data;
 
+    const persona: "elo" | "jinx" = data.persona === "jinx" ? "jinx" : "elo";
+    const personaLabel = String(
+      (persona === "jinx" ? conatusViewJinxBtn?.textContent : conatusViewEloBtn?.textContent)?.trim() ||
+        (persona === "jinx" ? "Jinx" : "ULTRON")
+    );
     const score = typeof data.score === "number" && Number.isFinite(data.score)
       ? Math.max(0, Math.min(100, Math.round(data.score)))
       : 72;
     const delta = typeof data.delta === "number" && Number.isFinite(data.delta) ? Math.round(data.delta) : 0;
-    const emotion = String(data.emotion || "serenidade").toLowerCase();
+    const emotionKey = String(data.canonical_emotion || data.emotion || "serenidade").toLowerCase();
+    const emotion = String(data.display_emotion || data.emotion || "serenidade");
     const affect = String(data.affect || "Serenitas / Harmonia");
     const word = String(data.word || "PAZ").toUpperCase();
     const category = String(data.category || "Serena");
     const reflection = String(data.reflection || "Equilíbrio natural pronto para evoluir ao lado do usuário.");
     const activeColor = safeHexColor(data.color, "#a78bfa");
-    const moodTier = String(data.mood_tier || (score <= 45 ? "baixo" : score <= 74 ? "mediano" : "alto")).toLowerCase();
+    const inferredMoodTier = score <= 45 ? "baixo" : score <= 74 ? "mediano" : "alto";
+    const requestedMoodTier = String(data.mood_tier || "").toLowerCase();
+    const moodTier = ["baixo", "mediano", "alto"].includes(requestedMoodTier) ? requestedMoodTier : inferredMoodTier;
     const moodLabel = String(
       data.mood_label ||
         (moodTier === "baixo" ? "Abatido / Sensível" : moodTier === "mediano" ? "Equilibrado / Focado" : "Alegre / Radiante")
@@ -631,13 +643,19 @@ export function initSettings() {
     );
     const voiceShort = moodTier === "baixo" ? "Voz Sensível" : moodTier === "mediano" ? "Voz Equilibrada" : "Voz Alegre";
     const metrics = (data.metrics && typeof data.metrics === "object") ? data.metrics : {};
-    const tasksCount = Number(metrics.tasks_completed ?? 0);
-    const praisesCount = Number(metrics.praises_received ?? 0);
-    const creativeCount = Number(metrics.creative_moments ?? 0);
-    const errorsCount = Number(metrics.errors_total ?? 0);
+    const safeCount = (value: unknown) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? Math.max(0, Math.round(parsed)) : 0;
+    };
+    const tasksCount = safeCount(metrics.tasks_completed);
+    const praisesCount = safeCount(metrics.praises_received);
+    const creativeCount = safeCount(metrics.creative_moments);
+    const errorsCount = safeCount(metrics.errors_total);
     const palette: Array<{ label: string; color: string; category: string; is_active?: boolean }> =
-      Array.isArray(data.palette) ? data.palette : [];
-    const history: Array<Record<string, any>> = Array.isArray(data.history) ? data.history : [];
+      Array.isArray(data.palette) ? data.palette.filter((item: unknown) => item && typeof item === "object") : [];
+    const history: Array<Record<string, any>> = Array.isArray(data.history)
+      ? data.history.filter((item: unknown) => item && typeof item === "object")
+      : [];
 
     const ringRadius = 34;
     const ringCirc = 2 * Math.PI * ringRadius;
@@ -650,7 +668,7 @@ export function initSettings() {
 
     const pillsHtml = palette
       .map((p) => {
-        const isActive = Boolean(p.is_active || String(p.label || "").toLowerCase() === emotion);
+        const isActive = Boolean(p.is_active || String(p.label || "").toLowerCase() === emotionKey);
         const col = safeHexColor(p.color, "#a78bfa");
         return `
           <div class="hud-conatus-pill ${isActive ? "is-active" : ""}" style="--pill-color: ${col}; --pill-color-bg: ${col}24; --pill-color-glow: ${col}55;" title="${escapeConatusHtml(p.category)}: ${escapeConatusHtml(String(p.label || "").toUpperCase())}">
@@ -666,8 +684,10 @@ export function initSettings() {
       const hDeltaLabel = hDelta > 0 ? `+${hDelta}` : hDelta < 0 ? `${hDelta}` : "0";
       const hDeltaCls = hDelta > 0 ? "is-up" : hDelta < 0 ? "is-down" : "is-flat";
       const hTs = String(h.ts || "").replace("T", " ").slice(0, 16);
-      const hEmo = String(h.emotion || "serenidade").toUpperCase();
+      const hEmo = String(h.display_emotion || h.emotion || "serenidade").toUpperCase();
       const hNote = String(h.text || h.reflection || "").trim();
+      const rawHistoryScore = Number(h.score);
+      const historyScore = Number.isFinite(rawHistoryScore) ? Math.max(0, Math.min(100, Math.round(rawHistoryScore))) : score;
       return `
         <div class="conatus-history-item">
           <div class="conatus-history-left">
@@ -675,7 +695,7 @@ export function initSettings() {
             <span class="conatus-history-note">${escapeConatusHtml(hNote || "Transição emocional registrada")}</span>
           </div>
           <div class="conatus-history-right">
-            <span class="conatus-history-score">${escapeConatusHtml(h.score)}/100</span>
+            <span class="conatus-history-score">${historyScore}/100</span>
             <span class="conatus-history-delta ${hDeltaCls}">${escapeConatusHtml(hDeltaLabel)}</span>
             ${hTs ? `<span class="conatus-history-ts">${escapeConatusHtml(hTs)}</span>` : ""}
           </div>
@@ -684,7 +704,8 @@ export function initSettings() {
     }).join("");
 
     conatusStageEl.innerHTML = `
-      <div class="conatus-settings-card" style="--conatus-accent: ${activeColor}; --conatus-glow: ${activeColor}33;">
+      <div class="conatus-settings-card" data-conatus-persona="${persona}" style="--conatus-accent: ${activeColor}; --conatus-glow: ${activeColor}33;">
+        <div class="conatus-settings-persona-label">ESTADO EMOCIONAL DE <strong>${escapeConatusHtml(personaLabel)}</strong></div>
         <div class="conatus-settings-hero">
           <div class="conatus-settings-ring-wrap">
             <svg class="conatus-settings-ring-svg" viewBox="0 0 84 84" aria-hidden="true">
@@ -750,17 +771,15 @@ export function initSettings() {
           </div>
         </div>
 
-        ${
-          historyItemsHtml
-            ? `<div class="conatus-history-section">
-                <div class="hud-conatus-matrix-header">
-                  <span>EVOLUÇÃO RECENTE (ÚLTIMAS 5 VARIAÇÕES)</span>
-                  <span>${errorsCount > 0 ? `${errorsCount} ajuste(s) registrados` : "Sintonia estável"}</span>
-                </div>
-                <div class="conatus-history-list">${historyItemsHtml}</div>
-              </div>`
-            : ""
-        }
+        <div class="conatus-history-section">
+          <div class="hud-conatus-matrix-header">
+            <span>EVOLUÇÃO RECENTE (ÚLTIMAS 5 VARIAÇÕES)</span>
+            <span>${errorsCount > 0 ? `${errorsCount} ${errorsCount === 1 ? "erro registrado" : "erros registrados"}` : "Nenhum erro registrado"}</span>
+          </div>
+          ${historyItemsHtml
+            ? `<div class="conatus-history-list">${historyItemsHtml}</div>`
+            : `<p class="conatus-history-empty">Ainda não há transições emocionais registradas para esta persona.</p>`}
+        </div>
       </div>
     `;
   }
@@ -768,15 +787,26 @@ export function initSettings() {
   async function loadConatusPanel(personaOverride?: "elo" | "jinx") {
     const target: "elo" | "jinx" =
       personaOverride || (document.documentElement.dataset.persona === "jinx" ? "jinx" : conatusViewPersona);
+    const requestSequence = ++conatusLoadSequence;
     syncConatusPersonaButtons(target);
     if (!conatusStageEl) return;
+    conatusStageEl.setAttribute("aria-busy", "true");
+    conatusStageEl.innerHTML = `<div class="conatus-settings-loading" role="status">Carregando Conatus de ${target === "jinx" ? "Jinx" : "ULTRON"}...</div>`;
     try {
       const resp = await fetch(`/api/conatus?persona=${encodeURIComponent(target)}`, { cache: "no-store" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
+      if (requestSequence !== conatusLoadSequence || target !== conatusViewPersona) return;
+      if (!data || typeof data !== "object" || Array.isArray(data) || data.persona !== target || typeof data.score !== "number" || !Number.isFinite(data.score)) {
+        throw new Error("Resposta do Conatus inválida.");
+      }
       renderConatusSettingsPanel(data);
     } catch {
-      conatusStageEl.innerHTML = `<div class="conatus-settings-loading">Não foi possível consultar o Conatus agora. Tente clicar em Atualizar.</div>`;
+      if (requestSequence !== conatusLoadSequence || target !== conatusViewPersona) return;
+      lastLoadedConatusPayload = null;
+      conatusStageEl.innerHTML = `<div class="conatus-settings-loading" role="status">Não foi possível consultar o Conatus agora. Tente clicar em Atualizar.</div>`;
+    } finally {
+      if (requestSequence === conatusLoadSequence) conatusStageEl.removeAttribute("aria-busy");
     }
   }
 
@@ -2528,7 +2558,7 @@ export function initSettings() {
         const authMsg = data.message || "Chave autenticada com sucesso no Google.";
         if (testKeyStatus) {
           testKeyStatus.textContent = authMsg;
-          testKeyStatus.style.color = "#fbbf24";
+          testKeyStatus.style.color = "#b22222";
         }
         finishKeyConnectionHud("auth_only", authMsg);
         return "auth_only";
@@ -2699,7 +2729,7 @@ export function initSettings() {
       startKeyConnectionHud("test");
       if (testKeyStatus) {
         testKeyStatus.textContent = "Testando conexão com o Google...";
-        testKeyStatus.style.color = "#ffd700";
+        testKeyStatus.style.color = "#b22222";
       }
     }
     let parsed: { ok: boolean; status: number; data: any };
@@ -2896,57 +2926,103 @@ export function initSettings() {
     const testableProviders = new Set(['openai', 'anthropic', 'deepseek', 'huggingface', 'nvidia', 'vercel', 'openrouter', 'groq']);
     const providerOrder = ['openai', 'anthropic', ...Object.keys(banks).filter(provider => !['openai', 'anthropic'].includes(provider)).sort()];
     for (const provider of providerOrder) {
-      const bank = banks[provider] || { total: 0, keys: [] };
-      const section = document.createElement('section');
-      section.className = 'provider-key-bank';
-      const heading = document.createElement('h4');
-      heading.textContent = provider.replace(/[_-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
-      const summary = document.createElement('span');
-      summary.className = 'api-key-bank-summary';
-      summary.textContent = `${Number(bank.total) || 0} chave(s) cadastrada(s)`;
-      section.append(heading, summary);
-      for (const entry of Array.isArray(bank.keys) ? bank.keys : []) {
-        const row = document.createElement('div');
-        row.className = 'provider-key-row';
-        const label = document.createElement('span');
-        const keyStatus = entry.status === 'available' ? 'Disponível'
-          : entry.status === 'invalid' ? 'Inválida'
-            : entry.status === 'rate_limit' ? 'Sem cota' : 'Não testada';
-        label.textContent = `${entry.label || provider} · ${entry.masked || '••••'}${entry.active ? ' · Ativa' : ''} · ${keyStatus}`;
-        row.appendChild(label);
-        const action = (title: string, route: string, text: string) => {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'api-key-action-btn';
-          button.textContent = title;
-          button.addEventListener('click', async () => {
-            button.disabled = true;
-            try {
-              const response = await fetch(`/api/config/provider-keys/${route}`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ provider, id: entry.id }),
-              });
-              const parsed = await parseJsonSafe(response);
-              if (parsed.data.config) {
-                currentConfig = parsed.data.config;
-                renderConfig(parsed.data.config);
-              }
-              if (!parsed.ok || !parsed.data?.ok) throw new Error(parsed.data?.error || parsed.data?.message || `Falha HTTP ${parsed.status}`);
-              if (providerKeysStatus) providerKeysStatus.textContent = text;
-            } catch (error: any) {
-              if (providerKeysStatus) providerKeysStatus.textContent = error?.message || 'Não foi possível concluir a ação.';
-            } finally { button.disabled = false; }
-          });
-          row.appendChild(button);
-        };
-        if (!entry.active) action('Ativar', 'activate', 'Chave ativada.');
-        if (testableProviders.has(provider)) action('Testar', 'test', 'Chave validada.');
-        action('Remover', 'remove', 'Chave removida.');
-        section.appendChild(row);
-      }
-      providerKeyBanks.appendChild(section);
+        const bank = banks[provider] || { total: 0, keys: [] };
+        const section = document.createElement('section');
+        section.className = 'provider-key-bank';
+        const heading = document.createElement('h4');
+        heading.textContent = provider.replace(/[_-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
+        const summary = document.createElement('span');
+        summary.className = 'api-key-bank-summary';
+        summary.textContent = `${Number(bank.total) || 0} chave(s) cadastrada(s)`;
+        section.append(heading, summary);
+        for (const entry of Array.isArray(bank.keys) ? bank.keys : []) {
+          const row = document.createElement('div');
+          row.className = 'provider-key-row';
+          const label = document.createElement('span');
+          const keyStatus = entry.status === 'available' ? 'Disponível'
+            : entry.status === 'invalid' ? 'Inválida'
+              : entry.status === 'rate_limit' ? 'Sem cota' : 'Não testada';
+          label.textContent = `${entry.label || provider} · ${entry.masked || '••••'}${entry.active ? ' · Ativa' : ''} · ${keyStatus}`;
+          row.appendChild(label);
+          const action = (title: string, route: string, successMessage: string) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'api-key-action-btn';
+            button.textContent = title;
+            button.addEventListener('click', async () => {
+              button.disabled = true;
+              try {
+                const response = await fetch(`/api/config/provider-keys/${route}`, {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ provider, id: entry.id }),
+                });
+                const parsed = await parseJsonSafe(response);
+                if (parsed.data.config) {
+                  currentConfig = parsed.data.config;
+                  renderConfig(parsed.data.config);
+                }
+                if (!parsed.ok || !parsed.data?.ok) throw new Error(parsed.data?.error || parsed.data?.message || `Falha HTTP ${parsed.status}`);
+                if (providerKeysStatus) providerKeysStatus.textContent = successMessage;
+              } catch (error: any) {
+                const message = error?.message || 'Não foi possível concluir a ação.';
+                if (providerKeysStatus) providerKeysStatus.textContent = message;
+              } finally { button.disabled = false; }
+            });
+            row.appendChild(button);
+          };
+          if (!entry.active) action('Ativar', 'activate', 'Chave ativada.');
+          if (testableProviders.has(provider)) action('Testar', 'test', 'Chave validada.');
+          action('Remover', 'remove', 'Chave removida.');
+          section.appendChild(row);
+        }
+        providerKeyBanks.appendChild(section);
     }
   }
+
+  providerManualKeyForms.forEach((form) => {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const provider = form.dataset.providerKeyForm;
+      const keyInput = form.querySelector<HTMLInputElement>('input[type="password"]');
+      const labelInput = form.querySelector<HTMLInputElement>('input[type="text"]');
+      const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const key = keyInput?.value.trim() || '';
+      if (!provider || !key || !keyInput) {
+        if (providerKeysStatus) providerKeysStatus.textContent = 'Cole uma chave válida antes de salvar.';
+        return;
+      }
+
+      if (submitButton) submitButton.disabled = true;
+      if (providerKeysStatus) providerKeysStatus.textContent = 'Salvando no cofre local criptografado...';
+      try {
+        const response = await fetch('/api/config/provider-keys/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ providers: { [provider]: [{ key, label: labelInput?.value.trim() || '' }] } }),
+        });
+        const parsed = await parseJsonSafe(response);
+        if (!parsed.ok || !parsed.data?.ok) throw new Error(parsed.data?.error || `Falha HTTP ${parsed.status}.`);
+        const config = parsed.data.config as EloConfig | undefined;
+        if (config) {
+          currentConfig = config;
+          renderConfig(config);
+          window.dispatchEvent(new CustomEvent('elo:config-updated', { detail: config }));
+        }
+        if (keyInput) keyInput.value = '';
+        const added = Number(parsed.data.added) || 0;
+        const duplicates = Number(parsed.data.duplicates) || 0;
+        if (providerKeysStatus) {
+          providerKeysStatus.textContent = added
+            ? `${added} chave(s) salva(s) no cofre. Use Testar para validar a conexão.`
+            : duplicates ? 'Essa chave já estava cadastrada.' : 'Nenhuma chave nova foi adicionada.';
+        }
+      } catch (error: any) {
+        if (providerKeysStatus) providerKeysStatus.textContent = error?.message || 'Não foi possível salvar a chave.';
+      } finally {
+        if (submitButton) submitButton.disabled = false;
+      }
+    });
+  });
 
   providerKeysImportBtn?.addEventListener('click', async () => {
     const file = providerKeysFile?.files?.[0];
@@ -3172,7 +3248,7 @@ export function initSettings() {
       addKeyBtn.disabled = true;
       if (testKeyStatus) {
         testKeyStatus.textContent = "Salvando chave no cofre seguro...";
-        testKeyStatus.style.color = "#ffd700";
+        testKeyStatus.style.color = "#b22222";
       }
       let parsed: { ok: boolean; status: number; data: any };
       try {
@@ -3230,7 +3306,7 @@ export function initSettings() {
       startKeyConnectionHud("test");
       if (testKeyStatus) {
         testKeyStatus.textContent = "Testando conexão com o Google...";
-        testKeyStatus.style.color = "#ffd700";
+        testKeyStatus.style.color = "#b22222";
       }
 
       let parsed: { ok: boolean; status: number; data: any };

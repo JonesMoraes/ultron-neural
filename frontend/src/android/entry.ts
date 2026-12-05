@@ -40,6 +40,7 @@ const voiceLimitInput = document.getElementById("voice-limit") as HTMLInputEleme
 type LocalRecord = { id: string; category: string; title: string; content: string };
 let activeCategory: "memory" | "diary" = "memory";
 let voiceActive = false;
+let sendingMessage = false;
 
 function showNotice(message: string, isError = false): void {
   notice.textContent = message;
@@ -234,7 +235,10 @@ async function refreshDeviceStatus(): Promise<void> {
 chatForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const text = chatInput.value.trim();
-  if (!text) return;
+  if (!text || sendingMessage) return;
+  sendingMessage = true;
+  chatInput.disabled = true;
+  sendButton.disabled = true;
   appendMessage("VOCÊ", text);
   chatInput.value = "";
   showNotice("Enviando mensagem…");
@@ -243,9 +247,11 @@ chatForm.addEventListener("submit", async (event) => {
     notice.hidden = true;
     appendMessage("ULTRON", result.text);
     if (result.usageWarning) showNotice(result.usageWarning);
-    await refreshDeviceStatus();
   } catch (error) {
     showNotice(error instanceof Error ? error.message : "Não foi possível enviar a mensagem.", true);
+  } finally {
+    sendingMessage = false;
+    await refreshDeviceStatus();
   }
 });
 

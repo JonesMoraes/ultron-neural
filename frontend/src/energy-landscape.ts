@@ -77,9 +77,9 @@ const fragmentShader = /* glsl */`
     float floorFade=smoothstep(-30.0,-21.0,vWorld.y);
     float visibility=edge*floorFade*vis;
     if(visibility<.008) discard;
-    vec3 gold=vec3(1.0,.46,.065), pink=vec3(1.0,.12,.48);
-    vec3 base=mix(gold,pink,uPink);
-    vec3 hot=mix(vec3(1.0,.91,.62),vec3(1.0,.70,.88),uPink);
+    vec3 blood=vec3(.70,.13,.13), pink=vec3(1.0,.12,.48);
+    vec3 base=mix(blood,pink,uPink);
+    vec3 hot=mix(vec3(1.0,.48,.48),vec3(1.0,.70,.88),uPink);
     float depth=mix(1.0,.48,vInfo.y);
     float slope=.3+.7*max(0.0,dot(normalize(vNormal),normalize(vec3(-.45,1.0,.6))));
     float crest=clamp(vInfo.x,0.0,1.0);

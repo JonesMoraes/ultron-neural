@@ -1,7 +1,7 @@
 {
   "name": "com.openai.codexextension",
   "description": "OpenAI Codex Browser Use Bridge",
-  "path": "C:\\Users\\Windows 10 MF\\Desktop\\ultron-neural\\tools\\browser-agent\\native-host\\extension-host.exe",
+  "path": "C:\\Users\\Jones Moraes\\Desktop\\ultron-neural-github-latest\\tools\\browser-agent\\native-host\\extension-host.exe",
   "type": "stdio",
   "allowed_origins": [
     "chrome-extension://hehggadaopoacecdllhhajmbjkdcmajg/"

@@ -61,7 +61,7 @@ button { color: inherit; }
   border: 1px solid #263141; border-radius: 12px; background: rgba(17, 23, 35, .9);
   color: var(--muted); font-size: 12px;
 }
-.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #f0ad4e; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #b22222; }
 .connection-strip.is-ready .status-dot { background: #30d798; }
 .connection-strip.is-error .status-dot { background: #ff647c; }
 

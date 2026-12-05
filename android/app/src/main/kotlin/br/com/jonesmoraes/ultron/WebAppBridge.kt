@@ -93,8 +93,8 @@ class WebAppBridge(
                             val history = localDataRepository.list(RecordCategory.CONVERSATION)
                                 .takeLast(GeminiTextGateway.MAX_HISTORY_TURNS)
                                 .map { GeminiTextTurn(it.title, it.content) }
-                            localDataRepository.appendConversation("user", text)
                             val answer = textGateway.reply(text, history)
+                            localDataRepository.appendConversation("user", text)
                             localDataRepository.appendConversation("assistant", answer.text)
                             JSONObject()
                                 .put("requestId", requestId)

@@ -52,7 +52,7 @@ test('gathering particle count stays subtle and particles travel monotonically i
   }
 });
 
-test('writeGatheringParticles fills buffers safely and matches Elo gold and Jinx rose palettes', () => {
+test('writeGatheringParticles fills buffers safely and matches Elo blood-red and Jinx rose palettes', () => {
   const mod = loadGatheringModule();
   const count = mod.GATHERING_PARTICLE_COUNT;
   const pos = new Float32Array(count * 3);
@@ -65,7 +65,7 @@ test('writeGatheringParticles fills buffers safely and matches Elo gold and Jinx
     totalG += col[i * 3 + 1];
     totalB += col[i * 3 + 2];
   }
-  assert.ok(totalR > totalG && totalG > totalB, 'Elo gathering particles should preserve warm amber/gold balance');
+  assert.ok(totalR > totalG && totalG > totalB, 'Elo gathering particles should preserve a blood-red balance');
 
   mod.writeGatheringParticles(pos, col, count, 1.5, 1.77, 1.0, 0.0, true, false);
   let mR = 0, mG = 0, mB = 0;

@@ -1,6 +1,13 @@
 package br.com.jonesmoraes.ultron.conversation
 
-data class GeminiTextResponse(val statusCode: Int, val text: String? = null, val totalTokens: Long? = null)
+data class GeminiTextResponse(
+    val statusCode: Int,
+    val text: String? = null,
+    val totalTokens: Long? = null,
+    val errorMessage: String? = null,
+    val errorStatus: String? = null,
+    val errorReason: String? = null
+)
 data class GeminiTextReply(val text: String, val usageWarning: String? = null)
 
 data class GeminiTextTurn(val role: String, val text: String)
@@ -46,7 +53,26 @@ class GeminiTextGateway(
             throw when (response.statusCode) {
                 401, 403 -> GeminiTextException("O Gemini recusou a chave. Confira ou substitua a chave configurada.")
                 429 -> GeminiTextException("A cota do Gemini foi atingida. Aguarde ou confira os limites da sua conta.")
-                else -> GeminiTextException("O Gemini não conseguiu processar a mensagem (HTTP ${response.statusCode}).")
+                400 -> {
+                    if (response.errorReason == "API_KEY_INVALID") {
+                        GeminiTextException("O Google rejeitou a chave Gemini (API_KEY_INVALID). Confira se ela está ativa e restrita à Gemini API.")
+                    } else {
+                        val detail = response.errorMessage?.take(300)
+                        val status = response.errorStatus?.takeIf(String::isNotBlank)
+                        val diagnostic = listOfNotNull(status, detail).joinToString(": ")
+                        GeminiTextException(
+                            if (diagnostic.isNotBlank()) "O Gemini recusou a solicitação (HTTP 400): $diagnostic"
+                            else "O Gemini recusou a solicitação (HTTP 400)."
+                        )
+                    }
+                }
+                else -> {
+                    val detail = response.errorMessage?.take(300)
+                    GeminiTextException(
+                        if (!detail.isNullOrBlank()) "O Gemini respondeu HTTP ${response.statusCode}: $detail"
+                        else "O Gemini não conseguiu processar a mensagem (HTTP ${response.statusCode})."
+                    )
+                }
             }
         }
 

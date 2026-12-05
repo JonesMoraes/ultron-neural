@@ -113,7 +113,7 @@ for (const section of document.querySelectorAll("[data-provider-keys]")) {
 
   function message(text, tone) {
     status.textContent = text;
-    status.style.color = { error: "#f87171", success: "#4ade80", pending: "#fbbf24" }[tone] || "";
+    status.style.color = { error: "#f87171", success: "#4ade80", pending: "#b22222" }[tone] || "";
   }
 
   async function activate(value) {

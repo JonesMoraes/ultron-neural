@@ -83,7 +83,7 @@ class MicroAnimationsMappingTests(unittest.TestCase):
         missing = sorted(expected_new - supported)
         self.assertEqual(missing, [], f"Novas ações ausentes em SUPPORTED_ACTIONS: {missing}")
 
-        # Todos os ícones devem se adaptar à persona ativa (Elo Dourado / Jinx Rosa) via --holo-color/--holo-rgb,
+        # Todos os ícones devem se adaptar à persona ativa (Elo vermelho-sangue / Jinx Rosa) via --holo-color/--holo-rgb,
         # sem forçar .cyan-theme nem --holo-cyan fixo.
         self.assertNotIn("chipEl.classList.add('cyan-theme')", self.ts_src)
         self.assertNotIn("--holo-cyan-rgb", self.ts_src)

@@ -145,8 +145,8 @@ export function evaluateChestGatherParticle(
   const alpha = fadeIn * fadeOut * twinkle * (0.68 + 0.32 * boost);
 
   const r = isJinx ? 0.96 : 0.98;
-  const g = isJinx ? 0.16 + 0.22 * boost : 0.66 + 0.18 * boost;
-  const b = isJinx ? 0.62 + 0.20 * boost : 0.08 + 0.10 * boost;
+  const g = isJinx ? 0.16 + 0.22 * boost : 0.12 + 0.06 * boost;
+  const b = isJinx ? 0.62 + 0.20 * boost : 0.03 + 0.02 * boost;
 
   return {
     x: cx + dx,
@@ -200,7 +200,7 @@ export function writeChestGatheringParticles(
 }
 
 /**
- * Gera raios de luz radiantes ao redor do peito e silhueta (Dourado brilhante no ULTRON, Rosa luminoso na Jinx).
+ * Gera raios de luz radiantes ao redor do peito e silhueta (Vermelho-sangue no ULTRON, rosa luminoso na Jinx).
  */
 export function writeChestLightRays(
   positions: Float32Array,
@@ -246,13 +246,13 @@ export function writeChestLightRays(
     const innerIntensity = alpha * (0.72 + 0.28 * shimmer);
     const outerIntensity = alpha * 0.08 * shimmer;
 
-    // Cor interna quente (dourado solar / rosa luminoso) suavizando nas pontas
+    // Cor interna vermelha no ULTRON e rosa na Jinx, suavizando nas pontas
     const r0 = isJinx ? 1.0 : 1.0;
-    const g0 = isJinx ? 0.36 : 0.84;
-    const b0 = isJinx ? 0.78 : 0.28;
+    const g0 = isJinx ? 0.36 : 0.12;
+    const b0 = isJinx ? 0.78 : 0.07;
     const r1 = isJinx ? 0.96 : 0.98;
-    const g1 = isJinx ? 0.14 : 0.60;
-    const b1 = isJinx ? 0.58 : 0.05;
+    const g1 = isJinx ? 0.14 : 0.03;
+    const b1 = isJinx ? 0.58 : 0.015;
 
     colors[j] = r0 * innerIntensity;
     colors[j + 1] = g0 * innerIntensity;

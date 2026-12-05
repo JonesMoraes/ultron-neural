@@ -30,7 +30,17 @@ class HttpGeminiTextTransport : GeminiTextTransport {
             }
 
             val status = connection.responseCode
-            if (status !in 200..299) return GeminiTextResponse(status)
+            if (status !in 200..299) {
+                val errorBody = connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val error = runCatching { JSONObject(errorBody).optJSONObject("error") }.getOrNull()
+                val firstDetail = error?.optJSONArray("details")?.optJSONObject(0)
+                return GeminiTextResponse(
+                    statusCode = status,
+                    errorMessage = error?.optString("message")?.takeIf { it.isNotBlank() && it != "null" },
+                    errorStatus = error?.optString("status")?.takeIf { it.isNotBlank() && it != "null" },
+                    errorReason = firstDetail?.optString("reason")?.takeIf { it.isNotBlank() && it != "null" }
+                )
+            }
             val responseBody = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val response = JSONObject(responseBody)
             val candidates = response.optJSONArray("candidates")

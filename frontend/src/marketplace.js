@@ -2,10 +2,10 @@
 // Catálogo curado servido por /api/mcp/presets e instalado via
 // /api/mcp/presets/install (as credenciais vão para o cofre do ULTRON).
 const mktColors = {
-    "IA & Código": "#f59e0b", "Produtividade": "#3b82f6", "Dados": "#10b981",
+    "IA & Código": "#b22222", "Produtividade": "#3b82f6", "Dados": "#10b981",
     "Automação & Web": "#8b5cf6", "Pesquisa & Web": "#06b6d4",
-    "Comunicação": "#ec4899", "Conhecimento": "#f97316", "Arquivos & Pastas": "#84cc16",
-    "Repositórios & Código": "#f59e0b", "Observabilidade": "#ec4899",
+    "Comunicação": "#ec4899", "Conhecimento": "#b22222", "Arquivos & Pastas": "#84cc16",
+    "Repositórios & Código": "#b22222", "Observabilidade": "#ec4899",
 };
 let mktFilter = "all";
 let mktQuery = "";
@@ -75,7 +75,7 @@ export function renderMarketplace(presets) {
         card.className = "mkt-card";
         card.dataset.presetId = mktText(p.id);
         const icon = mktText(p.icon || "🔌");
-        const color = mktColors[p.category] || "#f59e0b";
+        const color = mktColors[p.category] || "#b22222";
         const installed = p.installed === true;
         card.innerHTML = '<div class="mkt-card-head"><span class="mkt-icon" style="background:' + color + '22;color:' + color + ';"></span><span class="mkt-card-name"></span></div>'
             + '<p class="mkt-card-desc"></p>'
