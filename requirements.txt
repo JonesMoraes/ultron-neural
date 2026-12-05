@@ -4,6 +4,7 @@ psutil>=7.2.0
 requests>=2.31.0
 pillow>=10.0.0
 ddgs>=9.0.0
+# Fallback usado por elo_tools.py quando o pacote ddgs nao estiver disponivel.
 duckduckgo-search>=7.0.0
 pymupdf>=1.24.0
 pypdf>=5.0.0

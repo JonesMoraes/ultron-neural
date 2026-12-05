@@ -28,7 +28,7 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 ### Backend Python (Raiz do Projeto)
 | Arquivo | Responsabilidade |
 |---|---|
-| `web_gemini_server.py` | Ponto de entrada principal da aplicação (`ultron.spec` / `INICIAR-ELO.cmd`). Inicializa o backend, logging de falhas (`faulthandler`) e a janela dedicada da interface. |
+| `web_gemini_server.py` | Ponto de entrada principal da aplicação (`ultron.spec` / `INICIAR-ULTRON.cmd`). Inicializa o backend, logging de falhas (`faulthandler`) e a janela dedicada da interface. |
 | `elo_desktop_app.py` | Orquestrador desktop que gerencia os servidores locais, abre a janela dedicada do Chrome/Edge/Chromium em modo `--app` e encerra processos filhos ao fechar. |
 | `ws_server.py` | Coração da comunicação: servidor HTTP/REST (`13000` / `8765`), proxy WebSocket do Gemini Live (`18765` / `8766`) e barramento WebSocket de eventos holográficos (`18766` / `8767`). Conecta os callbacks de HUD de `elo_tools.py` para enviar eventos JSON em tempo real ao frontend. |
 | `elo_tools.py` | Registro central de mais de 85 ferramentas (`TOOL_REGISTRY` e `get_all_tools()`) que o Elo e a Jinx podem chamar durante a conversa por voz ou texto (incluindo `computer_move_window`, previsão meteorológica multi-dias, Mapa Planetário 3D + Satélite e `open_chrome_chatgpt_extension`). |
@@ -53,7 +53,7 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 | `tools/computer-use/` | Motor nativo de visão e automação desktop no Windows (`SendInput`, UI Automation, `SetWindowPos`, captura DWM). |
 | `tools/browser-agent/` | Ponte de automação do navegador Google Chrome via extensão ChatGPT / Codex (`hehggadaopoacecdllhhajmbjkdcmajg`). |
 | `tools/codex-bridge/` | Servidor MCP de integração direta com o OpenAI Codex CLI / Desktop. |
-| `ultron.spec` & `installer.iss` | Especificações do PyInstaller (`Elo.exe`) e Inno Setup (`Instalar_Elo_v2.8.1_final.exe`). |
+| `ultron.spec` & `installer.iss` | Especificações do PyInstaller (`Elo.exe`) e Inno Setup (`Instalar_ULTRON_Neural-2.8.1.exe`). |
 
 ### Frontend TypeScript / Three.js (`frontend/`)
 | Arquivo | Responsabilidade |
@@ -118,7 +118,7 @@ No modo desktop padrão (`elo_desktop_app.py` / `ws_server.py`):
      ```
 
 ### Receita C: Como Alterar a Personalidade Padrão do Elo ou da Jinx
-- Edite [`ELO_SOUL.md`](./ELO_SOUL.md) (para o Elo) ou [`JINX_SOUL.md`](./JINX_SOUL.md) (para a Jinx).
+- Edite [`ULTRON_SOUL.md`](./ULTRON_SOUL.md) (para o Elo) ou [`JINX_SOUL.md`](./JINX_SOUL.md) (para a Jinx).
 - Se o usuário já tiver um perfil salvo em `%LOCALAPPDATA%\EloCommercial\ELO_SOUL.md`, ele também pode clicar em **Restaurar Padrão** na aba **SOUL do Agente** do Painel de Controle para carregar o novo arquivo padrão do código-fonte.
 
 ---

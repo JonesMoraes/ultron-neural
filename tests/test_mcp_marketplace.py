@@ -61,7 +61,12 @@ class McpMarketplaceCatalogTests(unittest.TestCase):
         self.assertNotIn("Desktop", allowed.parts)
 
         sqlite = entries["sqlite-mcp"]
-        self.assertEqual(sqlite["args"][1], "mcp-server-sqlite@0.0.2")
+        if sqlite["command"] == "npx":
+            self.assertEqual(sqlite["args"][0], "-y")
+            self.assertEqual(sqlite["args"][1], "mcp-server-sqlite@0.0.2")
+        else:
+            # Com o executável já instalado, o comando é direto e não usa npx.
+            self.assertEqual(sqlite["args"][0], "--db")
         self.assertIn("--db", sqlite["args"])
         self.assertNotIn("Desktop", str(sqlite["args"][-1]))
 

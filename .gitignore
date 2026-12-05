@@ -60,3 +60,10 @@ Thumbs.db
 
 # MCP bundle grande (dependências externas, não fazer commit)
 /mcp-bundle/
+.session.json
+/tools/browser-agent/.session.json
+/cronres.txt
+/regtest.txt
+/snapshot-data
+/resultado_testes.txt
+/.codex-attachments/
