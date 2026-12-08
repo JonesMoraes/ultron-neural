@@ -1,5 +1,7 @@
 # CLAUDE.md — Instruções para Claude Code / IA (ULTRON Neural v2.8.1)
 
+Se existir `HANDOFF.md` na raiz, leia-o primeiro para retomar o contexto de onde o agente anterior parou.
+
 Leia integralmente o arquivo [`AGENTS.md`](./AGENTS.md), o [`README.md`](./README.md) e [`COMO_USAR_CODIGO_FONTE.md`](./docs/referencia-oficial/COMO_USAR_CODIGO_FONTE.md) na raiz deste repositório antes de realizar qualquer alteração.
 
 Resumo rápido de comandos:

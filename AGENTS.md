@@ -43,3 +43,14 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 - Entregar diff mínimo, sem explicações, salvo pedido explícito.
 - Rodar testes/lint localmente e reportar apenas falhas relevantes; preservar o checklist obrigatório para mudanças de código-fonte.
 - Sugerir `/compact` em sessões longas e `/new` ao trocar de tarefa.
+
+## Continuidade e Handoff (Troca de Agente)
+
+- Se existir um arquivo `HANDOFF.md` na raiz do projeto, leia-o antes de qualquer outra ação e continue a partir do próximo passo indicado.
+- Ao concluir qualquer etapa, atingir cerca de 80% da cota ou quando o usuário solicitar pausa, atualize o `HANDOFF.md` na raiz com:
+  1. Objetivo atual (o que está sendo implementado ou corrigido).
+  2. Arquivos alterados (lista exata e motivo de cada mudança).
+  3. Build e testes (comandos executados como `npm run build`, `unittest` e `node --test`, e se passaram ou falharam).
+  4. Riscos, dependências e abordagens descartadas (para o próximo agente não repetir erros ou quebrar módulos existentes).
+  5. Próximo passo exato que o próximo agente deve executar primeiro.
+- Regra de escopo mínimo (projeto legado): altere apenas o estritamente necessário para a tarefa atual; é proibido refatorar código antigo fora do escopo ou atualizar dependências sem autorização explícita.
