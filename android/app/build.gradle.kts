@@ -24,8 +24,8 @@ android {
         applicationId = "br.com.jonesmoraes.ultron"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20803
-        versionName = "2.8.3"
+        versionCode = 20805
+        versionName = "2.8.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

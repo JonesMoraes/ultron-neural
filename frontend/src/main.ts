@@ -16,7 +16,7 @@ import "./settings.css";
 import { initSettings } from "./settings.ts";
 import { initFileActionApproval } from "./file-action-approval.ts";
 import "./second-brain.js";
-import "./ultron-remote-panel.js";
+import { ultronSocketAddress } from "./ultron-remote-panel.js";
 import "./settings-capabilities.js";
 import "./settings-background.js";
 import "./settings-personalization.js";
@@ -40,8 +40,8 @@ import {
 } from './planetary-map-hud.ts';
 
 // â”€â”€ Config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-const WS_URL = `ws://${window.location.hostname || "127.0.0.1"}:${(typeof URLSearchParams !== "undefined" ? Number(new URLSearchParams(window.location.search || "").get("ws_port")) : 0) || 18765}`;
-const LIVE_WS_URL = `ws://${window.location.hostname || "127.0.0.1"}:${(typeof URLSearchParams !== "undefined" ? Number(new URLSearchParams(window.location.search || "").get("live_port")) : 0) || 18766}`;
+const WS_URL = ultronSocketAddress("events", "ws_port", 18765);
+const LIVE_WS_URL = ultronSocketAddress("live", "live_port", 18766);
 const RECONNECT_INTERVAL_MS = 2_000;
 
 // â”€â”€ DOM refs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -9466,7 +9466,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
     liveInputSilencer.gain.value = 0;
 
     const socketQuery = new URLSearchParams({ persona: activePersona });
-    const socket = new WebSocket(`${LIVE_WS_URL}/?${socketQuery.toString()}`);
+    const socket = new WebSocket(`${LIVE_WS_URL}?${socketQuery.toString()}`);
     liveWs=socket;
     liveServerReady = false;
     let announcedLiveReady = false;
@@ -10404,7 +10404,7 @@ function connect(): void {
   }
 
   const previousSocket = ws;
-  const socket = new WebSocket(`${WS_URL}/?persona=${activePersona}`);
+  const socket = new WebSocket(`${WS_URL}?persona=${activePersona}`);
   ws = socket;
   previousSocket?.close();
 

@@ -18,7 +18,7 @@ function fixture() {
     close(){this.listeners.close?.();}
     emit(data){this.listeners.message({data:JSON.stringify(data)});}
   }
-  const ctx=vm.createContext({WebSocket:Socket,WS_URL:'ws://127.0.0.1:18765',activePersona:'jinx',
+  const ctx=vm.createContext({WebSocket:Socket,WS_URL:'ws://127.0.0.1:18765/',activePersona:'jinx',
     setConnected:value=>status.push(value),applyState(){},scheduleReconnect:()=>status.push('reconnect'),
     clearTimeout(){},holoWorkspace:{message:data=>events.push(data)},
     isDuplicateHudEvent:()=>false,showHolographicDiaryHud:data=>events.push(data),diaryDrawerEl:null});

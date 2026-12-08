@@ -223,6 +223,11 @@ keyButton.addEventListener("click", () => {
     .catch((error: unknown) => showNotice(error instanceof Error ? error.message : "Não foi possível abrir o cofre de chaves.", true));
 });
 
+document.getElementById("remote-connect")?.addEventListener("click", () => {
+  void bridge.request("remote.open")
+    .catch((error: unknown) => showNotice(error instanceof Error ? error.message : "Não foi possível abrir a conexão com o PC.", true));
+});
+
 async function refreshDeviceStatus(): Promise<void> {
   try {
     const { version, keyConfigured, canSendText, canStartVoice } = await bridge.request<{

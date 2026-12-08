@@ -1,6 +1,7 @@
 package br.com.jonesmoraes.ultron
 
 import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
 import android.text.method.PasswordTransformationMethod
@@ -41,6 +42,15 @@ class MainActivity : AppCompatActivity() {
 
     private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startLiveSession() else emitVoiceEvent("error", "Permita o acesso ao microfone nas configurações do Android para usar voz.")
+    }
+    private val pairingResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            result.data?.getStringExtra(PairingActivity.EXTRA_PAIR_URL)?.let(::openRemoteConnection)
+        }
+    }
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) pairingResult.launch(Intent(this, PairingActivity::class.java))
+        else Toast.makeText(this, "Permita a câmera para ler o QR Code ou use Colar link.", Toast.LENGTH_LONG).show()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,7 +94,8 @@ class MainActivity : AppCompatActivity() {
             usagePolicy,
             ::showApiKeyDialog,
             ::requestLiveSession,
-            { liveGateway.stop() }
+            { liveGateway.stop() },
+            ::showRemoteConnectionDialog
         )
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(
@@ -94,6 +105,52 @@ class MainActivity : AppCompatActivity() {
                 webAppBridge
             )
         }
+    }
+
+    private fun showRemoteConnectionDialog() {
+        val previous = RemoteActivity.lastOrigin(this)
+        val options = mutableListOf("Ler QR Code", "Colar link de acesso")
+        if (previous != null) options.add("Reconectar ao PC")
+        AlertDialog.Builder(this)
+            .setTitle("Conectar ao PC")
+            .setItems(options.toTypedArray()) { _, selected ->
+                when (selected) {
+                    0 -> cameraPermission.launch(Manifest.permission.CAMERA)
+                    1 -> showRemoteLinkDialog()
+                    2 -> previous?.let(::openRemoteConnection)
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showRemoteLinkDialog() {
+        val input = EditText(this).apply {
+            hint = "Cole o link gerado no computador"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            setSingleLine(true)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Link de acesso ao PC")
+            .setMessage("Mantenha o computador ligado e gere o convite em Painel de Controle → Acesso remoto.")
+            .setView(input)
+            .setPositiveButton("Conectar", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val url = RemoteUrlPolicy.pairingUrl(input.text.toString())
+                if (url == null) input.error = "Use um link de convite HTTPS válido gerado no computador."
+                else { input.text?.clear(); dialog.dismiss(); openRemoteConnection(url) }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun openRemoteConnection(url: String) {
+        val validated = RemoteUrlPolicy.pairingUrl(url) ?: RemoteUrlPolicy.savedOrigin(url) ?: return
+        startActivity(Intent(this, RemoteActivity::class.java).putExtra(RemoteActivity.EXTRA_URL, validated))
     }
 
     private fun showApiKeyDialog() {

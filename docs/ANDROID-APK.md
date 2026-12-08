@@ -36,7 +36,7 @@ Na verificação mais recente, os testes Node passaram (206/206), os testes unit
 
 ## Ainda não migrado
 
-- UI Android para agenda e ferramentas móveis adicionais, matriz completa de paridade e encaminhamento autenticado ao Windows.
+- UI Android para agenda e ferramentas móveis adicionais, matriz completa de paridade e ferramentas do Windows dentro da conversa nativa. Para operar o desktop, use Conectar ao PC (2.8.4).
 - Login, pareamento e sincronização na nuvem, que são marcos posteriores.
 - Build de release e assinatura. A keystore de publicação deve pertencer ao responsável, ficar fora do Git e ser configurada separadamente.
 
@@ -55,3 +55,30 @@ versionCode 20802. O indicador usa BuildConfig.VERSION_NAME em vez da versão fi
 ## 2.8.3 — identidade e memórias
 
 Memórias inclui um botão para preencher Meu perfil. Os registros continuam editáveis e cifrados. Texto e novas sessões de voz recebem a personalidade ULTRON e até 30 memórias recentes (1500 caracteres cada). O diário não é enviado automaticamente. Alterações em memória durante uma sessão de voz entram ao reiniciar a voz. Não há extração automática de fatos da conversa.
+
+## 2.8.4 — acesso ao PC pela internet
+
+`versionCode 20804`. O botão **Conectar ao PC** abre as opções **Ler QR Code**, **Colar link de acesso** e, depois do primeiro vínculo, **Reconectar ao PC**. O modo independente e seus registros locais continuam disponíveis ao voltar ao app.
+
+1. No computador, abra o ULTRON atualizado desta pasta e vá a **Painel de Controle → Acesso remoto**.
+2. Selecione **Cloudflare Quick Tunnel**, informe o e-mail autorizado e gere o QR Code. A versão portátil do `cloudflared` pode ficar em `mcp-bundle/cloudflared/cloudflared.exe`, fora do Git; o backend também procura no PATH e nos diretórios de instalação do Windows.
+3. No APK, toque em **Conectar ao PC → Ler QR Code** e permita a câmera, ou use **Colar link de acesso**.
+4. Confirme o código de e-mail quando solicitado e toque em **Vincular este navegador**. Para testar fora de casa, desligue o Wi-Fi do celular e use os dados móveis.
+
+O computador e o túnel precisam permanecer ligados. O convite dura dez minutos e só pode ser usado uma vez; a sessão vinculada dura até trinta dias, salvo revogação. Reconectar usa a sessão salva enquanto o endereço do túnel continua válido. Se o túnel reiniciar ou a sessão for revogada, gere outro QR Code no computador. Tailscale Funnel também é aceito quando já estiver instalado, autenticado e habilitado no PC.
+
+A conexão abre em uma WebView separada, sem a ponte nativa de chaves ou dados Android. Convites exigem HTTPS, host Cloudflare/Tailscale válido e token; microfone e câmera remotos só são liberados para o computador vinculado e com a permissão Android correspondente. Ao sair para segundo plano, a sessão de áudio do desktop é encerrada; ao voltar, a página do PC é reaberta. O PIN de e-mail pode ser consultado em outro app antes do pareamento sem descartar a tela de entrada.
+
+Build `assembleDebug` e 21 testes unitários Android passaram, incluindo quatro testes da validação de URLs. O fluxo local do gateway também foi testado com pareamento, autenticação, API, WebSockets de voz/eventos e revogação. Não há aparelho conectado por ADB; leitura da câmera, voz e autenticação pelo túnel real no celular ainda precisam de validação no dispositivo.
+
+## 2.8.5 — recuperação do convite e ícone original
+
+`versionCode 20805`. O ícone do launcher agora usa o frame original de 256 × 256 de `ultron.ico`, sem redesenhar a arte. Os pixels do recurso empacotado no APK foram comparados com o original.
+
+A página de vinculação sempre oferece um formulário para colar o link completo ou o código do convite, inclusive quando o endereço chega sem o fragmento após autenticação. O formulário também funciona sem JavaScript; falhas de rede permitem tentar novamente. Uma sessão já vinculada é encaminhada à interface do PC.
+
+O APK reaplica o convite original somente na página de pareamento do mesmo computador. A WebView permite os frames específicos do desafio Cloudflare (`challenges.cloudflare.com`, `about:blank` e `about:srcdoc`) e cookies de terceiros apenas no transporte Cloudflare. Navegações principais para outros hosts e acesso dessas páginas ao microfone/câmera ou à ponte nativa continuam bloqueados. Referência: [requisitos para WebView da Cloudflare](https://developers.cloudflare.com/turnstile/get-started/mobile-implementation/).
+
+Atualize o APK, reinicie o ULTRON atualizado no computador e gere um novo convite. No APK, use **Conectar ao PC → Colar link de acesso**, conclua a verificação do Cloudflare e toque em **Vincular este navegador**. No navegador, se o código não vier preenchido, cole o link completo nesse formulário.
+
+`assembleDebug` e 23 testes unitários Android passaram. Os testes locais do gateway cobrem o formulário sem JavaScript, recuperação de convite, repetição após falha de rede, rejeição de convites de outro host e redirecionamento de sessão já vinculada. Foi acrescentado um teste instrumentado da WebView; sua execução ficou bloqueada pela ausência de dependências AndroidX de teste no cache offline e do driver de aceleração do emulador. O comportamento no aparelho e a autenticação real ainda precisam ser conferidos; não foram marcados como aprovados.

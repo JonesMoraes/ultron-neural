@@ -23,7 +23,8 @@ class WebAppBridge(
     private val usagePolicy: GeminiUsagePolicy,
     private val onRequestApiKeyEntry: () -> Unit,
     private val onRequestVoiceStart: () -> Unit,
-    private val onRequestVoiceStop: () -> Unit
+    private val onRequestVoiceStop: () -> Unit,
+    private val onRequestRemoteConnection: () -> Unit = {}
 ) : WebViewCompat.WebMessageListener, AutoCloseable {
     private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
@@ -56,6 +57,14 @@ class WebAppBridge(
                     val voiceLimit = parseOptionalLimit(payload, "voiceMinuteLimit")
                     usagePolicy.configureLimits(tokenLimit, voiceLimit)
                     JSONObject().put("requestId", requestId).put("ok", true).put("data", usageJson())
+                }
+                "remote.open" -> {
+                    view.post {
+                        onRequestRemoteConnection()
+                        replyProxy.postMessage(JSONObject().put("requestId", requestId).put("ok", true)
+                            .put("data", JSONObject().put("opened", true)).toString())
+                    }
+                    return
                 }
                 "key.open" -> {
                     val result = JSONObject()

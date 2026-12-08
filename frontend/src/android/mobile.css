@@ -66,7 +66,8 @@ button { color: inherit; }
 .connection-strip.is-error .status-dot { background: #ff647c; }
 
 .local-tabs { display: flex; gap: 8px; padding: 12px 0 0; }
-.local-tab { min-width: 0; min-height: 38px; flex: 1; padding: 0 8px; border: 1px solid #303a4a; border-radius: 999px; color: var(--muted); background: rgba(17, 23, 35, .8); white-space: nowrap; }
+.local-tab, .remote-connect { min-width: 0; min-height: 38px; flex: 1; padding: 0 8px; border: 1px solid #303a4a; border-radius: 999px; color: var(--muted); background: rgba(17, 23, 35, .8); white-space: nowrap; }
+.remote-connect { flex: none; margin-top: 12px; }
 .local-tab.is-active { color: #fff; border-color: rgba(255, 57, 121, .55); background: var(--accent-soft); }
 
 .conversation { flex: 1; min-height: 240px; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px 0; overscroll-behavior: contain; }

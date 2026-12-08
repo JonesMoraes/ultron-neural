@@ -27,24 +27,44 @@ allow("GET", "status memory/recent mcp/presets mcp/image conatus diary agenda mu
 allow("GET POST", "config memory/facts holographic/family holographic/telemetry ui/state tasks");
 allow("POST", "agenda/list agenda/reminder agenda/task app/desktop-shortcut app/installer chat config/geocode config/keys/activate config/keys/add config/keys/remove config/keys/test config/reasoning/test-key config/test-key diary/delete diary/note diary/open-folder doctor/run mcp/test music/action music/load-folder music/next music/open-folder music/pick-folder music/prev mute open-external-url telemetry/quota/project voice-preview");
 
-const pairingPage = '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vincular ULTRON</title><link rel="stylesheet" href="/remote/pair.css"><main><h1>Vincular ULTRON</h1><p id="pair-status" role="status">Use o link gerado no Painel de Controle do computador.</p><button id="pair-button" hidden>Vincular este navegador</button></main><script type="module" src="/remote/pair.js"></script></html>';
-const pairingCss = ":root{font-family:system-ui;color-scheme:dark}body{margin:0;background:#101421;color:#edf1fc}main{max-width:34rem;margin:14vh auto;padding:24px}button{padding:12px 18px;border:0;border-radius:10px;background:#a8b9ff;color:#111b3d;font:inherit;font-weight:650}";
+const pairingPage = '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vincular ULTRON</title><link rel="stylesheet" href="/remote/pair.css"><main><h1>Vincular ULTRON</h1><p id="pair-status" role="status">Cole o link completo gerado no computador. Se você acabou de confirmar o e-mail, o código do convite pode precisar ser informado novamente.</p><form id="pair-form" method="post" action="/remote/pair"><label for="pair-token">Link de convite ou código de acesso</label><input id="pair-token" name="token" type="password" autocomplete="off" maxlength="2048" required><button id="pair-button" type="submit">Vincular este navegador</button></form></main><script type="module" src="/remote/pair.js"></script></html>';
+const pairingCss = ":root{font-family:system-ui;color-scheme:dark}body{margin:0;background:#101421;color:#edf1fc}main{max-width:34rem;margin:14vh auto;padding:24px}form{display:grid;gap:14px}input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #52617d;border-radius:8px;background:#171d2d;color:inherit;font:inherit}button{padding:12px 18px;border:0;border-radius:10px;background:#a8b9ff;color:#111b3d;font:inherit;font-weight:650}";
+function readPairingToken(value, expectedOrigin) {
+  if (typeof value !== "string") return null;
+  const candidate = value.trim();
+  if (/^[A-Za-z0-9_-]{43}$/.test(candidate)) return candidate;
+  try {
+    const url = new URL(candidate);
+    if (url.origin === expectedOrigin && url.pathname === "/remote/pair" && !url.search &&
+        !url.username && !url.password && /^[A-Za-z0-9_-]{43}$/.test(url.hash.slice(1))) return url.hash.slice(1);
+  } catch {}
+  return null;
+}
 const pairingJs = [
-  'const token = location.hash.slice(1);',
-  'history.replaceState(null, "", "/remote/pair");',
+  readPairingToken.toString(),
   'const status = document.getElementById("pair-status");',
   'const button = document.getElementById("pair-button");',
-  'if (/^[A-Za-z0-9_-]{43}$/.test(token)) {',
-  '  button.hidden = false;',
-  '  button.onclick = async () => {',
+  'const input = document.getElementById("pair-token");',
+  'function readHash() {',
+  '  const token = readPairingToken(location.hash.slice(1), location.origin);',
+  '  if (token) { input.value = token; status.textContent = "Convite recebido. Toque em Vincular este navegador."; }',
+  '  if (location.hash) history.replaceState(null, "", "/remote/pair");',
+  '}',
+  'readHash();',
+  'window.addEventListener("hashchange", readHash);',
+  'document.getElementById("pair-form").onsubmit = async event => {',
+  '    event.preventDefault();',
+  '    const token = readPairingToken(input.value, location.origin);',
+  '    if (!token) { status.textContent = "Cole o link completo ou o código do convite deste computador."; input.focus(); return; }',
   '    button.disabled = true;',
   '    try {',
   '      const reply = await fetch("/remote/pair", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({token})});',
-  '      if (reply.ok) { location.replace("/"); return; }',
+  '      const result = await reply.json();',
+  '      if (reply.ok && result.linked) { input.value = ""; location.replace("/"); return; }',
   '      status.textContent = "O link perdeu a validade ou já foi usado. Gere outro no computador.";',
-  '    } catch { status.textContent = "Falha na conexão. Abra o link novamente."; }',
-  '  };',
-  '}',
+  '    } catch { status.textContent = "Falha na conexão. Tente vincular novamente."; }',
+  '    finally { button.disabled = false; }',
+  '};',
 ].join("\n");
 
 function headers(origin) {
@@ -55,7 +75,7 @@ function headers(origin) {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(self), microphone=(self), geolocation=()",
-    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' wss://" + new URL(origin).host + " https://api.github.com https://server.arcgisonline.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https://challenges.cloudflare.com wss://" + new URL(origin).host + " https://api.github.com https://server.arcgisonline.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
   };
 }
 
@@ -175,6 +195,18 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
     };
   }
 
+  function closeAtSessionExpiry(stream, expiresAt) {
+    let timer;
+    function schedule() {
+      const remaining = expiresAt - now();
+      if (remaining <= 0) { stream.destroy(); return; }
+      timer = setTimeout(schedule, Math.min(remaining, 2_147_483_647));
+      timer.unref();
+    }
+    stream.once("close", () => clearTimeout(timer));
+    schedule();
+  }
+
   async function localControl(req, res, path) {
     const cors = localOrigins.has(req.headers.origin)
       ? { "Access-Control-Allow-Origin": req.headers.origin, "Vary": "Origin" }
@@ -227,9 +259,8 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
       return;
     }
     activeResponses.add(res);
-    const expires = setTimeout(() => res.destroy(), Math.max(1, session.until - now()));
-    expires.unref();
-    res.once("close", () => { clearTimeout(expires); activeResponses.delete(res); });
+    closeAtSessionExpiry(res, requestSession.until);
+    res.once("close", () => { activeResponses.delete(res); });
     const outgoing = { host: loopback + ":" + appPort };
     for (const header of ["accept", "content-type", "range"]) {
       if (typeof req.headers[header] === "string") outgoing[header] = req.headers[header];
@@ -275,6 +306,7 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
         respond(res, 403, { error: "Origem inválida." }, remoteHeaders); return;
       }
       if (pathname === "/remote/pair" && req.method === "GET") {
+        if (authenticated(req)) { respond(res, 302, "", { ...remoteHeaders, Location: "/" }); return; }
         respond(res, 200, pairingPage, { ...remoteHeaders, "Content-Type": "text/html; charset=utf-8" });
         return;
       }
@@ -290,13 +322,16 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
         if (!pairAllowed(req)) {
           respond(res, 429, { error: "Muitas tentativas. Aguarde 10 minutos." }, remoteHeaders); return;
         }
-        const data = JSON.parse(await requestBody(req, 2048));
-        if (!invite || invite.until <= now() || !safeEqual(data.token, invite.token)) {
+        const form = req.headers["content-type"]?.startsWith("application/x-www-form-urlencoded");
+        const body = await requestBody(req, 4096);
+        const data = form ? { token: new URLSearchParams(body.toString()).get("token") } : JSON.parse(body);
+        if (!invite || invite.until <= now() || !safeEqual(readPairingToken(data.token, origin), invite.token)) {
           respond(res, 403, { error: "Convite inválido." }, remoteHeaders); return;
         }
         invite = undefined;
         session = { token: randomBytes(32).toString("base64url"), until: now() + ttl };
-        respond(res, 200, { linked: true, sessionDays }, { ...remoteHeaders,
+        respond(res, form ? 303 : 200, form ? "" : { linked: true, sessionDays }, { ...remoteHeaders,
+          ...(form && { Location: "/" }),
           "Set-Cookie": [
             cookieName + "=" + session.token + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" + Math.floor(ttl / 1000),
             markerCookie + "=1; Path=/; Secure; SameSite=Strict; Max-Age=" + Math.floor(ttl / 1000),
@@ -365,9 +400,8 @@ export function createGateway({ origin, capture, now = Date.now, appPort = 13000
     const persona = new URLSearchParams(route.query).get("persona") === "jinx" ? "jinx" : "elo";
     const upstream = connect(socketPorts[kind], loopback);
     activeSockets.add(client);
-    const expires = setTimeout(() => client.destroy(), Math.max(1, session.until - now()));
-    expires.unref();
-    client.once("close", () => { clearTimeout(expires); activeSockets.delete(client); upstream.destroy(); });
+    closeAtSessionExpiry(client, session.until);
+    client.once("close", () => { activeSockets.delete(client); upstream.destroy(); });
     client.on("error", () => upstream.destroy());
     upstream.on("error", () => client.destroy());
     upstream.once("close", () => client.destroy());

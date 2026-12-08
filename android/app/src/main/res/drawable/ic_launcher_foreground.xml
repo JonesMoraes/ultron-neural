@@ -1,22 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FF286F"
-        android:strokeWidth="4"
-        android:pathData="M54,12 L88,31.5 L88,70.5 L54,90 L20,70.5 L20,31.5 Z" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#53E7F2"
-        android:strokeWidth="5"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M39,35 L39,61 C39,72 45,77 54,77 C63,77 69,72 69,61 L69,35" />
-    <path
-        android:fillColor="#FF286F"
-        android:pathData="M17,29 L25,29 L25,37 L17,37 Z M83,29 L91,29 L91,37 L83,37 Z M50,7 L58,7 L58,15 L50,15 Z M50,87 L58,87 L58,95 L50,95 Z" />
-</vector>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="66dp" android:height="66dp" android:gravity="center">
+        <bitmap android:src="@drawable/ultron_desktop_icon" android:gravity="fill" android:filter="true" />
+    </item>
+</layer-list>

@@ -21,6 +21,8 @@ class PairingActivity : AppCompatActivity() {
     private lateinit var previewView: PreviewView
     private val cameraExecutor = Executors.newSingleThreadExecutor()
     private var scanned = false
+    private val scanner = BarcodeScanning.getClient(BarcodeScannerOptions.Builder()
+        .setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,17 +34,17 @@ class PairingActivity : AppCompatActivity() {
     private fun startCamera() {
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
-            val provider = future.get()
+            val provider = runCatching { future.get() }.getOrElse {
+                Toast.makeText(this, "Câmera indisponível. Use Colar link de acesso.", Toast.LENGTH_LONG).show()
+                finish()
+                return@addListener
+            }
             val preview = Preview.Builder().build().also {
                 it.setSurfaceProvider(previewView.surfaceProvider)
             }
             val analysis = ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build()
-            val options = BarcodeScannerOptions.Builder()
-                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                .build()
-            val scanner = BarcodeScanning.getClient(options)
             analysis.setAnalyzer(cameraExecutor) { imageProxy ->
                 val mediaImage = imageProxy.image
                 if (mediaImage != null && !scanned) {
@@ -74,13 +76,7 @@ class PairingActivity : AppCompatActivity() {
     }
 
     private fun isValidPairUrl(url: String): Boolean {
-        return try {
-            val uri = android.net.Uri.parse(url)
-            uri.scheme == "https" && uri.path == "/remote/pair" &&
-                (uri.fragment?.matches(Regex("^[A-Za-z0-9_-]{43}$")) == true)
-        } catch (_: Exception) {
-            false
-        }
+        return RemoteUrlPolicy.pairingUrl(url) != null
     }
 
     private fun returnResult(url: String) {
@@ -90,6 +86,7 @@ class PairingActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        scanner.close()
         cameraExecutor.shutdown()
     }
 
