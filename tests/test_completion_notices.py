@@ -1,7 +1,11 @@
 import unittest
+import tempfile
+import threading
 from unittest.mock import patch
 
+import elo_memory
 import elo_process_watchdog
+import elo_subagent_engine
 import ws_server
 
 
@@ -98,6 +102,58 @@ class SubagentNoticeTests(unittest.TestCase):
         self.assertEqual(len(chat), 1)
         self.assertIn('falhou', chat[0]['text'])
         self.assertIn('Codex offline', chat[0]['text'])
+
+
+class PersonaRoutingTests(unittest.TestCase):
+    """Regressao: avisos enviados fora do turno do chat (handler HTTP, threads de segundo plano)
+    caiam na persona padrao 'elo' e sumiam para quem usa a JINX."""
+
+    def setUp(self):
+        self.seen = []
+
+        def fake_send(event):
+            self.seen.append((elo_memory.current_persona(), event))
+
+        patcher = patch.object(ws_server, 'send_event', side_effect=fake_send)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_send_event_as_uses_the_requested_persona(self):
+        ws_server._send_event_as('jinx', {'type': 'chat_injected'})
+        self.assertEqual(self.seen[0][0], 'jinx')
+        self.assertEqual(elo_memory.current_persona(), 'elo')
+
+    def test_send_event_as_without_persona_follows_the_active_screen_persona(self):
+        # Caso do clique em "aprovar": o handler HTTP nao tem persona propria.
+        with patch.object(ws_server, 'get_active_persona', return_value='jinx'):
+            ws_server._send_event_as(None, {'type': 'chat_injected'})
+        self.assertEqual(self.seen[0][0], 'jinx')
+
+    def test_watchdog_notice_returns_to_the_persona_that_started_the_task(self):
+        elo_process_watchdog.reset_for_testing()
+        self.addCleanup(elo_process_watchdog.reset_for_testing)
+        ws_server._register_background_task_notices()
+        with elo_memory.persona_scope('jinx'):
+            task_id = elo_process_watchdog.register_task(name='Build', command='npm run build', pid=1)
+        # Conclui fora do escopo da persona, como faria o monitor de travamento.
+        elo_process_watchdog.mark_task_completed(task_id, exit_code=0, final_output='ok')
+        chat = [(persona, event) for persona, event in self.seen if event.get('type') == 'chat_injected']
+        self.assertEqual(len(chat), 1)
+        self.assertEqual(chat[0][0], 'jinx')
+
+    def test_subagent_worker_thread_keeps_the_dispatching_persona(self):
+        seen_in_worker = {}
+        done = threading.Event()
+
+        def worker(task_id, plan):
+            seen_in_worker['persona'] = elo_memory.current_persona()
+            done.set()
+
+        with tempfile.TemporaryDirectory() as project_dir, elo_memory.persona_scope('jinx'):
+            elo_subagent_engine.dispatch_subagent_task(
+                prompt='Teste de persona do subagente', project_dir=project_dir, _worker_fn=worker)
+            self.assertTrue(done.wait(5))
+        self.assertEqual(seen_in_worker['persona'], 'jinx')
 
 
 if __name__ == '__main__':

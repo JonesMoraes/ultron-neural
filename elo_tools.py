@@ -12421,7 +12421,11 @@ def _watch_codex_background_task_for_hud(
             except Exception:
                 continue
 
-    threading.Thread(target=_poller, daemon=True, name=f"elo-codex-hud-{clean_id}").start()
+    # Mantém a persona (ELO/JINX) da conversa na thread do poller; sem isso o card e o aviso
+    # de conclusão seriam entregues à persona padrão e sumiriam para quem usa a JINX.
+    import contextvars
+    poller_ctx = contextvars.copy_context()
+    threading.Thread(target=poller_ctx.run, args=(_poller,), daemon=True, name=f"elo-codex-hud-{clean_id}").start()
 
 
 @_tool_hook

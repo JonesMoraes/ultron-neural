@@ -77,10 +77,17 @@ def register_task(
     clean_name = str(name or f"Processo {task_id}").strip()
     clean_cmd = str(command or "").strip()
     now_ts = time.time()
+    try:
+        # Persona da conversa que iniciou a tarefa; o aviso de conclusão/travamento volta para ela.
+        import elo_memory
+        persona = elo_memory.current_persona()
+    except Exception:
+        persona = None
 
     with _lock:
         _tasks[task_id] = {
             "task_id": task_id,
+            "persona": persona,
             "name": clean_name,
             "command": clean_cmd[:180],
             "pid": int(pid) if pid is not None else None,

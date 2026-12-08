@@ -2451,6 +2451,20 @@ def _read_json_body(handler: http.server.BaseHTTPRequestHandler) -> dict:
     return data
 
 
+def _send_event_as(persona, event: dict) -> None:
+    """Entrega um evento ao cliente da persona indicada (ou da persona ativa na tela, se None).
+
+    Handlers HTTP e threads de segundo plano nascem sem persona e send_event cai na padrao ('elo'),
+    descartando o evento para quem usa a JINX. Este helper fixa a persona antes de enviar.
+    """
+    import elo_memory
+    target = persona if persona in ('elo', 'jinx') else get_active_persona()
+    if target not in ('elo', 'jinx'):
+        target = 'elo'
+    with elo_memory.persona_scope(target):
+        send_event(event)
+
+
 def _register_background_task_notices() -> None:
     """Mostra no chat quando uma tarefa em segundo plano termina, falha ou trava."""
     import elo_process_watchdog
@@ -2462,7 +2476,7 @@ def _register_background_task_notices() -> None:
         if text and tail and task.get('status') != 'completed':
             text += f"\n\u00daltima sa\u00edda: {tail[-300:]}"
         if text:
-            send_event({"type": "chat_injected", "role": "assistant", "text": text})
+            _send_event_as(task.get('persona'), {"type": "chat_injected", "role": "assistant", "text": text})
 
     elo_process_watchdog.set_notification_callback(_notice)
 
@@ -4418,8 +4432,8 @@ def _handle_api_file_actions(handler: http.server.BaseHTTPRequestHandler, action
         else:
             raise ValueError('Ação de arquivo inválida.')
         try:
-            send_event({'type': 'chat_injected', 'role': 'assistant',
-                        'text': _file_action_chat_notice(action, result)})
+            _send_event_as(None, {'type': 'chat_injected', 'role': 'assistant',
+                                  'text': _file_action_chat_notice(action, result)})
         except Exception:
             logger.debug('[file-actions] aviso de conclusao nao enviado ao chat', exc_info=True)
         _json_response(handler, 200 if result.get('ok') else 400, result)
