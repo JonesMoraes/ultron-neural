@@ -30,7 +30,7 @@ REM ------------------------------------------------------------
 REM 0. Cria/atualiza atalho na Area de Trabalho com o icone do projeto
 REM ------------------------------------------------------------
 set "ULTRON_SHORTCUT_TARGET=%~f0"
-set "ULTRON_SHORTCUT_ICON=%~dp0ultron.ico"
+set "ULTRON_SHORTCUT_ICON=%~dp0frontend\public\jinx-icons\01.ico"
 set "ULTRON_SHORTCUT_DIR=%~dp0"
 powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$shortcutPath = Join-Path ([Environment]::GetFolderPath('Desktop')) 'ULTRON Neural.lnk'; $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath); $shortcut.TargetPath = $env:ULTRON_SHORTCUT_TARGET; $shortcut.WorkingDirectory = $env:ULTRON_SHORTCUT_DIR; $shortcut.IconLocation = $env:ULTRON_SHORTCUT_ICON + ',0'; $shortcut.Description = 'Iniciar ULTRON Neural'; $shortcut.Save()" >nul 2>&1
 if not errorlevel 1 (

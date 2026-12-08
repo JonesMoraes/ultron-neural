@@ -34,6 +34,22 @@ def _selected_ultron_icon(dist: Path) -> Path:
     return icon if icon.is_file() else dist / "ultron-icons" / "04.ico"
 
 
+def _selected_jinx_icon(dist: Path) -> Path:
+    """Ícone principal do app: o da JINX escolhido em Configurações ('default' usa jinx-icons/01.ico)."""
+    import elo_config
+
+    try:
+        selected = elo_config._read_config_json()["app_settings"]["jinx_app_icon"]
+    except (OSError, ValueError, KeyError, TypeError):
+        selected = "default"
+    if selected not in elo_config.APP_ICON_IDS["jinx_app_icon"]:
+        selected = "default"
+    if selected == "default":
+        selected = "01"
+    icon = dist / "jinx-icons" / f"{selected}.ico"
+    return icon if icon.is_file() else _selected_ultron_icon(dist)
+
+
 def create_desktop_shortcut() -> Path:
     """Create or refresh the current user's Windows shortcut."""
     import pythoncom
@@ -46,7 +62,7 @@ def create_desktop_shortcut() -> Path:
     if not target.is_file():
         raise FileNotFoundError("Inicializador do ULTRON indisponível.")
 
-    icon = _selected_ultron_icon(root / "frontend" / "dist")
+    icon = _selected_jinx_icon(root / "frontend" / "dist")
 
     desktop = Path(shell.SHGetFolderPath(0, shellcon.CSIDL_DESKTOPDIRECTORY, None, 0))
     pythoncom.CoInitialize()
@@ -938,7 +954,7 @@ def main(*, ports=None, hide_console: bool = False) -> int:
         profile_dir.mkdir(parents=True, exist_ok=True)
         configure_profile_permissions(profile_dir, http_port)
         proc = subprocess.Popen(build_browser_launch_args(browser_exe, url, profile_dir))
-        window_icon = _selected_ultron_icon(Path(os.environ['ELO_DIST_DIR'])) if os.name == 'nt' else None
+        window_icon = _selected_jinx_icon(Path(os.environ['ELO_DIST_DIR'])) if os.name == 'nt' else None
         wait_for_app_exit(proc, profile_dir, ws_server, hide_console=hide_console, window_icon=window_icon)
     except OSError:
         _show_desktop_launch_error("Não foi possível abrir a janela dedicada do ULTRON.")

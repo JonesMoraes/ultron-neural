@@ -18,7 +18,7 @@ for (const [rootId, config] of Object.entries(iconOptions)) {
     radio.name = `${group}-icon-choice`;
     radio.value = entry.id;
     const preview = document.createElement("img");
-    preview.src = entry.id === "default" ? "/favicon.ico" : `/${config.group}/${entry.id}.ico`;
+    preview.src = entry.id === "default" ? "/jinx-icons/01.ico" : `/${config.group}/${entry.id}.ico`;
     preview.alt = "";
     preview.width = 40;
     preview.height = 40;
@@ -48,7 +48,7 @@ function updateFavicon(config) {
   if (!link) return;
   const persona = document.documentElement.dataset.persona === "jinx" ? "jinx" : "elo";
   const icon = String(config?.[persona === "jinx" ? "jinx_app_icon" : "app_icon"] || (persona === "jinx" ? "default" : "04"));
-  link.href = icon === "default" ? "/favicon.ico" : `/${persona === "jinx" ? "jinx-icons" : "ultron-icons"}/${icon}.ico`;
+  link.href = icon === "default" ? "/jinx-icons/01.ico" : `/${persona === "jinx" ? "jinx-icons" : "ultron-icons"}/${icon}.ico`;
 }
 
 window.addEventListener("elo:config-updated", event => applyConfig(event.detail));
