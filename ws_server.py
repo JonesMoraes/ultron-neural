@@ -1710,6 +1710,7 @@ async def _run_live_session_once(
                                 try:
                                     if kind == "camera_frame":
                                         elo_tools.set_camera_vision_active(True)
+                                        elo_tools.set_latest_camera_frame(data)
                                     else:
                                         elo_tools.set_screen_vision_active(True)
                                 except Exception as ex:

@@ -246,6 +246,7 @@ _on_guardian_security_hud: Optional[Callable[[dict[str, Any]], None]] = None
 _on_diary_hud: Optional[Callable[[dict[str, Any]], None]] = None
 _on_camera_toggle: Optional[Callable[[bool], None]] = None
 _camera_vision_active: bool = False
+_latest_camera_frame: Optional[tuple[bytes, float]] = None
 _latest_uploaded_document: Optional[dict[str, Any]] = None
 _on_screen_vision_toggle: Optional[Callable[[bool], None]] = None
 _screen_vision_active: bool = False
@@ -522,8 +523,15 @@ def set_camera_toggle_callback(cb: Optional[Callable[[bool], None]]) -> None:
 
 def set_camera_vision_active(active: bool) -> None:
     """Atualiza o estado de transmissão em tempo real da câmera/webcam."""
-    global _camera_vision_active
+    global _camera_vision_active, _latest_camera_frame
     _camera_vision_active = bool(active)
+    if not _camera_vision_active:
+        _latest_camera_frame = None
+
+def set_latest_camera_frame(data: Optional[bytes]) -> None:
+    """Guarda só o último frame JPEG da webcam (em memória) para o reconhecimento facial sob demanda."""
+    global _latest_camera_frame
+    _latest_camera_frame = (bytes(data), time.monotonic()) if data else None
 
 def is_camera_vision_active() -> bool:
     """Retorna True se o visor da webcam estiver ativo e transmitindo frames."""
@@ -1094,6 +1102,11 @@ _TOOL_EFFECT_ACTION_MAP: dict[str, tuple[str, bool]] = {
     "toggle_mic_anti_return": ("mic_mute", True),
     "toggle_camera_vision": ("camera_vision", True),
     "toggle_screen_vision": ("screen_vision", True),
+    "register_face": ("memory_learn", True),
+    "identify_face_on_camera": ("camera_vision", True),
+    "list_known_faces": ("memory_recall", True),
+    "forget_face": ("delete", True),
+    "sync_face_database": ("system_diag", True),
     "toggle_face_morph": ("face_open", True),
     "reset_orb_to_normal": ("orb_reset", True),
     "end_conversation": ("call_end", True),
@@ -1155,6 +1168,11 @@ _TOOL_EFFECT_DEFAULT_NAMES: dict[str, str] = {
     "delete_diary_entry": "Excluir Nota Diário",
     "toggle_camera_vision": "Câmera Ao Vivo",
     "toggle_screen_vision": "Visão de Tela",
+    "register_face": "Cadastro Facial",
+    "identify_face_on_camera": "Reconhecimento Facial",
+    "list_known_faces": "Rostos Cadastrados",
+    "forget_face": "Esquecer Rosto",
+    "sync_face_database": "Sincronizar Rostos",
     "toggle_face_morph": "Modo Rosto 3D",
     "project_planetary_map": "Mapa Planetário",
     "close_planetary_map": "Fechar Mapa",
@@ -13626,3 +13644,162 @@ TOOL_REGISTRY['start_background_job'] = start_background_job
 TOOL_REGISTRY['check_background_job'] = check_background_job
 TOOL_REGISTRY['cancel_background_job'] = cancel_background_job
 TOOL_REGISTRY['delegate_task'] = delegate_task
+
+
+# ---------------------------------------------------------------------------
+# Reconhecimento facial local (banco em elo_face_db.py; Supabase é opcional).
+# ---------------------------------------------------------------------------
+_FACE_FRAME_MAX_AGE_SECONDS = 10.0
+_face_db_instance: Any = None
+_face_db_lock = threading.Lock()
+
+
+def _get_face_db() -> Any:
+    global _face_db_instance
+    with _face_db_lock:
+        if _face_db_instance is None:
+            import elo_face_db
+            _face_db_instance = elo_face_db.FaceDB()
+        return _face_db_instance
+
+
+def _fresh_camera_frame() -> Optional[bytes]:
+    """Último frame da webcam, só se a câmera estiver ligada e o frame for recente."""
+    frame = _latest_camera_frame
+    if not _camera_vision_active or not frame:
+        return None
+    data, captured_at = frame
+    if time.monotonic() - captured_at > _FACE_FRAME_MAX_AGE_SECONDS:
+        return None
+    return data
+
+
+def _face_error(exc: Exception, action: str) -> str:
+    import elo_face_db
+    if isinstance(exc, (elo_face_db.FaceDependencyError, elo_face_db.FaceCloudError,
+                        PermissionError, ValueError)):
+        return f'Erro: {exc}'
+    return f'Erro ao {action}: {type(exc).__name__}'
+
+
+@_tool_hook
+def register_face(person_name: str, consent_given: bool = False, photo_paths: str = "") -> str:
+    """Cadastra o rosto de uma pessoa para o ULTRON reconhecê-la depois. Guarda só vetores numéricos, nunca a foto.
+    Use quando o usuário pedir 'ULTRON, memoriza meu rosto', 'cadastra o rosto da Maria', 'aprende quem sou eu'.
+    PRIVACIDADE: antes de chamar, a própria pessoa precisa dizer que autoriza guardar o rosto dela.
+    Se ela ainda não disse, pergunte e só então chame com consent_given=True. Nunca cadastre alguém sem esse consentimento.
+
+    Args:
+        person_name: Nome da pessoa.
+        consent_given: True somente se a pessoa confirmou que autoriza o cadastro.
+        photo_paths: Caminhos de fotos separados por ponto e vírgula (cada foto com um único rosto). Vazio usa o frame atual da webcam, que precisa estar ligada.
+    """
+    if consent_given is not True:
+        return ('Erro: não cadastro rosto sem o consentimento explícito da pessoa. '
+                'Pergunte se ela autoriza guardar o rosto e chame de novo com consent_given=True.')
+    try:
+        raw_paths = [p.strip().strip('"') for p in str(photo_paths or '').split(';') if p.strip()]
+        if raw_paths:
+            sources: list[Any] = [str(authorize_path(p)) for p in raw_paths[:10]]
+        else:
+            frame = _fresh_camera_frame()
+            if frame is None:
+                return 'Erro: ligue a webcam (toggle_camera_vision) ou informe photo_paths.'
+            sources = [frame]
+        result = _get_face_db().register(person_name, sources, consent=True)
+    except Exception as exc:
+        return _face_error(exc, 'cadastrar o rosto')
+    ignored = result['ignoradas']
+    if not result['aceitas']:
+        reasons = '; '.join(f'{name}: {why}' for name, why in ignored) or 'nenhuma imagem utilizável'
+        return (f"Não consegui cadastrar {result['nome']}: {reasons}. "
+                'Preciso de fotos nítidas com um único rosto.')
+    cloud = {
+        'sincronizado': ' Também sincronizei com a nuvem.',
+        'somente_local': ' A nuvem falhou: ficou salvo só neste computador e sincroniza depois.',
+    }.get(result['nuvem'], '')
+    skipped = f' ({len(ignored)} foto(s) ignorada(s))' if ignored else ''
+    return (f"Cadastrei {result['aceitas']} amostra(s) do rosto de {result['nome']}{skipped}.{cloud} "
+            'Amostras com ângulos e luzes diferentes melhoram a precisão.')
+
+
+@_tool_hook
+def identify_face_on_camera() -> str:
+    """Identifica quem está na frente da webcam, comparando com os rostos cadastrados (comparação 100% local).
+    Use quando o usuário perguntar 'quem sou eu?', 'quem está na câmera?', 'você me reconhece?'.
+    A webcam precisa estar ligada (toggle_camera_vision). É uma estimativa, não serve como autenticação de segurança.
+    """
+    frame = _fresh_camera_frame()
+    if frame is None:
+        return 'A webcam não está transmitindo. Ligue-a com toggle_camera_vision e tente de novo.'
+    try:
+        import elo_face_db
+        db = _get_face_db()
+        if not db.status()['amostras']:
+            return 'Ainda não há rostos cadastrados. Use register_face primeiro.'
+        found = db.recognize(frame)
+    except Exception as exc:
+        return _face_error(exc, 'reconhecer o rosto')
+    if not found:
+        return 'Não vi nenhum rosto na câmera agora.'
+    parts = [
+        'um rosto que não reconheço' if item['nome'] == elo_face_db.UNKNOWN
+        else f"{item['nome']} (distância {item['distancia']:.2f})"
+        for item in found
+    ]
+    return 'Estou vendo: ' + '; '.join(parts) + '.'
+
+
+@_tool_hook
+def list_known_faces() -> str:
+    """Lista as pessoas com rosto cadastrado e quantas amostras cada uma tem.
+    Use quando o usuário perguntar 'quem você conhece?', 'quais rostos você guardou?'.
+    """
+    try:
+        db = _get_face_db()
+        people = db.people()
+        status = db.status()
+    except Exception as exc:
+        return _face_error(exc, 'listar os rostos')
+    if not people:
+        return 'Não há nenhum rosto cadastrado.'
+    listing = ', '.join(f'{name} ({count})' for name, count in people.items())
+    pending = status['pendentes_nuvem']
+    tail = f' {pending} amostra(s) ainda não sincronizadas com a nuvem.' if pending and status['nuvem_configurada'] else ''
+    return f'Rostos cadastrados: {listing}.{tail}'
+
+
+@_tool_hook
+def forget_face(person_name: str) -> str:
+    """Esquece (apaga) o rosto cadastrado de uma pessoa, no computador e na nuvem.
+    Use quando o usuário pedir 'esquece meu rosto', 'apaga o cadastro da Maria'.
+
+    Args:
+        person_name: Nome da pessoa a esquecer.
+    """
+    try:
+        result = _get_face_db().remove(person_name)
+    except Exception as exc:
+        return _face_error(exc, 'apagar o rosto')
+    if not result['removidas'] and result['nuvem'] != 'removido':
+        return f"Não encontrei ninguém chamado {result['nome']} no cadastro."
+    return f"Apaguei o cadastro facial de {result['nome']} ({result['removidas']} amostra(s) locais)."
+
+
+@_tool_hook
+def sync_face_database() -> str:
+    """Sincroniza os rostos cadastrados com o Supabase: envia o que está pendente e baixa o que houver na nuvem.
+    Use quando o usuário pedir 'sincroniza os rostos' ou depois de cadastrar alguém em outro dispositivo.
+    """
+    try:
+        total = _get_face_db().sync()
+    except Exception as exc:
+        return _face_error(exc, 'sincronizar os rostos')
+    return f'Sincronizado: {total} amostra(s) de rosto no cache local.'
+
+
+TOOL_REGISTRY['register_face'] = register_face
+TOOL_REGISTRY['identify_face_on_camera'] = identify_face_on_camera
+TOOL_REGISTRY['list_known_faces'] = list_known_faces
+TOOL_REGISTRY['forget_face'] = forget_face
+TOOL_REGISTRY['sync_face_database'] = sync_face_database
