@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import docx
+import httpx
 import openpyxl
 from PIL import Image
 
@@ -393,6 +394,42 @@ class LiveAttachmentRoutingTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body.get("routed"), "text")
         self.assertEqual(body.get("reply"), "Fallback texto: Oi Elo")
+
+    def test_typed_chat_uses_another_model_on_overload_and_keeps_tools_for_the_next_request(self):
+        port = self._start_http_server()
+        for label in ("Principal", "Reserva"):
+            elo_config.add_api_key(f"test-key-{label}", label=label, make_active=label == "Principal", status="available")
+        primary, backup, _ = elo_config.SUPPORTED_TEXT_MODELS
+        requests = []
+
+        def gemini(request):
+            model = request.url.path.split("/")[-1].split(":")[0]
+            payload = json.loads(request.content)
+            requests.append((model, payload))
+            if model == primary:
+                return httpx.Response(503, json={"error": {"code": 503, "status": "UNAVAILABLE", "message": "Busy"}})
+            return httpx.Response(200, json={"candidates": [{
+                "content": {"role": "model", "parts": [{"text": "Resposta do modelo de reserva."}]},
+                "finishReason": "STOP",
+            }]})
+
+        options = dict(chatbot_gemini_text._chat_http_options(), client_args={"transport": httpx.MockTransport(gemini)})
+        chatbot_gemini_text.reset_model_cooldowns()
+        self.addCleanup(chatbot_gemini_text.reset_model_cooldowns)
+        with patch.object(chatbot_gemini_text, "_chat_http_options", return_value=options), \
+             patch.object(ws_server, "_gemini_chat", {}), patch.object(ws_server, "send_event") as event:
+            for message in ("oi", "Oi, consulte o calendário"):
+                status, body = self._post_chat(port, {"message": message, "persona": "elo", "live_active": False})
+                self.assertEqual((status, body), (200, {"routed": "text", "reply": "Resposta do modelo de reserva."}))
+            self.assertFalse(any(call.args[0].get("type") == "api_key_failover" for call in event.call_args_list))
+
+        self.assertEqual([model for model, _ in requests], [primary, backup, backup])
+        self.assertFalse(requests[0][1].get("tools"))
+        self.assertFalse(requests[1][1].get("tools"))
+        self.assertTrue(requests[2][1]["tools"][0]["functionDeclarations"])
+        self.assertIn("Resposta do modelo de reserva.", str(requests[2][1]["contents"][:-1]))
+        self.assertEqual(elo_config.get_active_api_key()[1], "test-key-Principal")
+        self.assertTrue(all(k["status"] == "available" for k in elo_config.get_config()["api_key_bank"]["keys"]))
 
     def test_live_active_routes_typed_text_to_live_for_spoken_reply_even_for_local_shortcuts(self):
         live, _ = self._start_live_bridge("elo")

@@ -1110,6 +1110,7 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
     is_reconnect = False
     rapid_reconnects = 0
     unavailable_retries = 0
+    unavailable_bank_cooldowns = 0  # conta quantas vezes já esgotamos TODAS as chaves por sobrecarga
 
     while True:
         session_started_at = time.monotonic()
@@ -1251,6 +1252,33 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
                     with _gemini_lock:
                         _gemini_chat.clear()
                     send_event(_build_failover_event(nxt, code))
+                    continue
+                else:
+                    # Todas as chaves do banco já retornaram sobrecarga do Google agora.
+                    # Trocar de chave não ajuda (o problema é do modelo, não da chave),
+                    # então em vez de derrubar a sessão Live e recomeçar o ciclo inteiro
+                    # em segundos, aguardamos um resfriamento crescente e tentamos de novo
+                    # com as mesmas chaves, sem reiniciar a sessão de voz.
+                    unavailable_bank_cooldowns += 1
+                    cooldown_s = min(45 * unavailable_bank_cooldowns, 180)
+                    logger.warning(
+                        "[live bridge] Todas as chaves do banco retornaram sobrecarga do Google; "
+                        "aguardando %ss antes de tentar novamente (ciclo %d).",
+                        cooldown_s, unavailable_bank_cooldowns,
+                    )
+                    try:
+                        await ws.send(json.dumps({
+                            "type": "live_reconnecting",
+                            "model": model,
+                            "cooldown_s": cooldown_s,
+                        }))
+                    except Exception:
+                        pass
+                    await asyncio.sleep(cooldown_s)
+                    if _is_ws_closed(ws):
+                        break
+                    seen_keys = {current_key}
+                    unavailable_retries = 0
                     continue
 
             # ── 3. Fallback entre modelos (inclui service_unavailable após esgotar chaves) ──

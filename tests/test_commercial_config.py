@@ -218,6 +218,7 @@ class ConfigTests(unittest.TestCase):
     def test_provider_errors_explicitly_attribute_external_google_issues_while_elo_engine_is_healthy(self):
         for exc, expected_code in (
             (RuntimeError('503 UNAVAILABLE overloaded'), 'service_unavailable'),
+            (RuntimeError('504 Gateway Time-out'), 'connection_error'),
             (TimeoutError('timed out'), 'connection_error'),
             (RuntimeError('401 API_KEY_INVALID'), 'invalid_api_key'),
             (RuntimeError('404 not_found model'), 'model_not_found'),

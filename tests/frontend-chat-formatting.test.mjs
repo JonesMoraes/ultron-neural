@@ -165,6 +165,8 @@ test('buildChatApiPayload and interpretChatApiResponse handle Option 1 Live rout
   );
   const emptyErr = interpretChatApiResponse(true, { reply: '' });
   assert.equal(emptyErr.ok, false);
+  assert.doesNotMatch(emptyErr.error, /cota|chave|rate limit/i);
+  assert.doesNotMatch(interpretChatApiResponse(false, {}).error, /cota|chave|rate limit/i);
 });
 
 test('sendChatMessage in main.ts avoids duplicate text reply during active Live mode and keeps UI consistent', async () => {
