@@ -6,7 +6,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-class HttpGeminiTextTransport : GeminiTextTransport {
+class HttpGeminiTextTransport(private val instructionProvider: () -> String = { SYSTEM_INSTRUCTION }) : GeminiTextTransport {
     override fun generateContent(model: String, apiKey: String, history: List<GeminiTextTurn>, prompt: String): GeminiTextResponse {
         val connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
             .openConnection() as HttpURLConnection)
@@ -23,7 +23,7 @@ class HttpGeminiTextTransport : GeminiTextTransport {
                 .forEach { turn -> contents.put(content(turn.role, turn.text)) }
             contents.put(content("user", prompt))
             val body = JSONObject()
-                .put("systemInstruction", JSONObject().put("parts", listOf(JSONObject().put("text", SYSTEM_INSTRUCTION))))
+                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", instructionProvider()))))
                 .put("contents", contents)
             connection.outputStream.use { output ->
                 output.write(body.toString().toByteArray(Charsets.UTF_8))
@@ -64,5 +64,5 @@ class HttpGeminiTextTransport : GeminiTextTransport {
 
     private fun content(role: String, text: String) = JSONObject()
         .put("role", if (role == "assistant") "model" else "user")
-        .put("parts", listOf(JSONObject().put("text", text)))
+        .put("parts", JSONArray().put(JSONObject().put("text", text)))
 }

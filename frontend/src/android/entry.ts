@@ -39,6 +39,15 @@ const textLimitInput = document.getElementById("text-limit") as HTMLInputElement
 const voiceLimitInput = document.getElementById("voice-limit") as HTMLInputElement;
 type LocalRecord = { id: string; category: string; title: string; content: string };
 let activeCategory: "memory" | "diary" = "memory";
+const profileButton = document.createElement("button");
+profileButton.type = "button";
+profileButton.textContent = "Criar meu perfil";
+recordsTitle.after(profileButton);
+profileButton.addEventListener("click", () => {
+  recordTitle.value = "Meu perfil";
+  recordContent.value = "Meu nome: \nComo gosto de ser chamado: \nMinhas preferências: ";
+  recordContent.focus();
+});
 let voiceActive = false;
 let sendingMessage = false;
 
@@ -64,7 +73,7 @@ function appendMessage(author: "ULTRON" | "VOCÊ", text: string): void {
 function showConversation(records: Array<{ title: string; content: string }>): void {
   conversation.replaceChildren();
   if (!records.length) {
-    appendMessage("ULTRON", "Olá, Jones. Este app está abrindo no próprio Android. Configure sua chave Gemini para começar uma conversa.");
+    appendMessage("ULTRON", "Olá! Sou o ULTRON. Na aba Memórias, salve seu perfil com nome e preferências para eu usar nas nossas conversas de texto e voz.");
     return;
   }
   for (const record of records) appendMessage(record.title === "user" ? "VOCÊ" : "ULTRON", record.content);
@@ -93,6 +102,7 @@ function showView(view: "chat" | "memory" | "diary" | "usage"): void {
   });
   if (isRecords) {
     const diary = activeCategory === "diary";
+    profileButton.hidden = diary;
     recordsTitle.textContent = diary ? "Diário" : "Memórias";
     recordContent.placeholder = diary ? "Escreva uma nota do seu diário…" : "Escreva uma memória…";
     void loadRecords();

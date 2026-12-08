@@ -30,8 +30,10 @@ class GeminiLiveGateway(
     private val apiKeyProvider: () -> String?,
     private val tokenProvider: HttpGeminiLiveTokenProvider = HttpGeminiLiveTokenProvider(),
     private val usagePolicy: GeminiUsagePolicy = GeminiUsagePolicy(InMemoryUsageStateStore()),
+    private val instructionProvider: () -> String = { GeminiLiveProtocol.SYSTEM_INSTRUCTION },
     private val eventListener: (LiveUiEvent) -> Unit
 ) : AutoCloseable {
+    @Volatile private var sessionInstruction = GeminiLiveProtocol.SYSTEM_INSTRUCTION
     private val active = AtomicBoolean(false)
     private val client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
     private val startupExecutor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -57,7 +59,8 @@ class GeminiLiveGateway(
             try {
                 val apiKey = apiKeyProvider()?.takeIf(String::isNotBlank)
                     ?: throw GeminiTextException("Configure sua chave Gemini neste aparelho para usar voz.")
-                val token = tokenProvider.create(apiKey)
+                sessionInstruction = instructionProvider()
+                val token = tokenProvider.create(apiKey, sessionInstruction)
                 if (!active.get()) return@execute
                 val request = Request.Builder()
                     .url(GeminiLiveProtocol.WEBSOCKET_URL)
@@ -92,7 +95,7 @@ class GeminiLiveGateway(
 
     private val listener = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
-            webSocket.send(GeminiLiveProtocol.setupFrame(GeminiLiveProtocol.SYSTEM_INSTRUCTION))
+            webSocket.send(GeminiLiveProtocol.setupFrame(sessionInstruction))
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {

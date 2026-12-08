@@ -5,7 +5,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class HttpGeminiLiveTokenProvider {
-    fun create(apiKey: String): String {
+    fun create(apiKey: String, instruction: String = GeminiLiveProtocol.SYSTEM_INSTRUCTION): String {
         require(apiKey.isNotBlank()) { "Configure sua chave Gemini neste aparelho para usar voz." }
         val connection = (URL(GeminiLiveProtocol.TOKEN_URL).openConnection() as HttpURLConnection)
         try {
@@ -15,7 +15,7 @@ class HttpGeminiLiveTokenProvider {
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             connection.setRequestProperty("x-goog-api-key", apiKey)
-            connection.outputStream.use { it.write(GeminiLiveProtocol.tokenRequestBody().toByteArray(Charsets.UTF_8)) }
+            connection.outputStream.use { it.write(GeminiLiveProtocol.tokenRequestBody(instruction).toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             if (status !in 200..299) {
                 throw GeminiTextException(when (status) {

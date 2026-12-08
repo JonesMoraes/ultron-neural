@@ -41,3 +41,17 @@ Na verificação mais recente, os testes Node passaram (206/206), os testes unit
 - Build de release e assinatura. A keystore de publicação deve pertencer ao responsável, ficar fora do Git e ser configurada separadamente.
 
 Não trate este APK como substituto completo do desktop até esses itens serem concluídos. Recursos exclusivos do Windows continuarão exigindo um PC ligado e autorizado.
+
+## Correção de serialização Android
+
+Requisições de texto e voz agora usam JSONArray explícito nos campos parts e responseModalities, evitando listas Kotlin serializadas como texto no org.json nativo do Android. A validação com a conta Gemini do proprietário continua necessária.
+
+Build local da correção: assembleDebug e 15 testes unitários Android passaram; 214 testes Node passaram. O teste instrumentado de serialização nativa foi acrescentado, mas não executado: não há aparelho/emulador conectado. A assinatura debug local difere do APK fornecido na Área de Trabalho; uma atualização que preserve os dados exige a keystore original. Não desinstale o app com dados importantes para contornar essa diferença.
+
+## APK 2.8.2
+
+versionCode 20802. O indicador usa BuildConfig.VERSION_NAME em vez da versão fixa, permitindo identificar a instalação. Teste de regressão cobre o detalhe INVALID_ARGUMENT no HTTP 400. O erro real da conta ainda depende de reprodução no aparelho.
+
+## 2.8.3 — identidade e memórias
+
+Memórias inclui um botão para preencher Meu perfil. Os registros continuam editáveis e cifrados. Texto e novas sessões de voz recebem a personalidade ULTRON e até 30 memórias recentes (1500 caracteres cada). O diário não é enviado automaticamente. Alterações em memória durante uma sessão de voz entram ao reiniciar a voz. Não há extração automática de fatos da conversa.

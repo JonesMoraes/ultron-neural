@@ -8,6 +8,16 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class GeminiLiveProtocolTest {
     @Test
+    fun nativeAndroidSerializesLivePartsAndModalitiesAsArrays() {
+        val setup = org.json.JSONObject(GeminiLiveProtocol.setupFrame("Olá"))
+            .getJSONObject("setup")
+        assertEquals("Olá", setup.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text"))
+        assertEquals("AUDIO", setup.getJSONObject("generationConfig").getJSONArray("responseModalities").getString(0))
+        val tokenSetup = org.json.JSONObject(GeminiLiveProtocol.tokenRequestBody()).getJSONObject("bidiGenerateContentSetup")
+        assertEquals(1, tokenSetup.getJSONObject("systemInstruction").getJSONArray("parts").length())
+    }
+
+    @Test
     fun parsesTranscriptsAndPcmAudioFromLiveResponses() {
         val events = GeminiLiveProtocol.parseServerMessage(
             """{"serverContent":{"inputTranscription":{"text":"Oi"},"outputTranscription":{"text":"Olá"},"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AQID"}}]},"turnComplete":true}}"""

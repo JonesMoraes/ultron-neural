@@ -1664,6 +1664,7 @@ def _tool_hook(func: Callable[..., Any]) -> Callable[..., Any]:
                     if inflight_entry is not None:
                         inflight_entry[0].set()
             elapsed_ms = max(0, int((time.monotonic() - started_at) * 1000))
+            logger.info("[latency] tool=%s outcome=%s ms=%d", tool_name, outcome, elapsed_ms)
             progress(outcome, error_hint, elapsed_ms)
             if fx_resolved is not None:
                 _emit_file_action_effect(

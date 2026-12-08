@@ -2,6 +2,7 @@ package br.com.jonesmoraes.ultron.conversation
 
 import android.util.Base64
 import org.json.JSONObject
+import org.json.JSONArray
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -22,18 +23,18 @@ object GeminiLiveProtocol {
     fun setupFrame(systemInstruction: String): String = JSONObject()
         .put("setup", JSONObject()
             .put("model", "models/$MODEL")
-            .put("generationConfig", JSONObject().put("responseModalities", listOf("AUDIO")))
-            .put("systemInstruction", JSONObject().put("parts", listOf(JSONObject().put("text", systemInstruction))))
+            .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("AUDIO")))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemInstruction))))
             .put("inputAudioTranscription", JSONObject())
             .put("outputAudioTranscription", JSONObject()))
         .toString()
 
-    fun tokenRequestBody(): String {
+    fun tokenRequestBody(systemInstruction: String = SYSTEM_INSTRUCTION): String {
         val now = Instant.now()
         val setup = JSONObject()
             .put("model", "models/$MODEL")
-            .put("generationConfig", JSONObject().put("responseModalities", listOf("AUDIO")))
-            .put("systemInstruction", JSONObject().put("parts", listOf(JSONObject().put("text", SYSTEM_INSTRUCTION))))
+            .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("AUDIO")))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemInstruction))))
             .put("inputAudioTranscription", JSONObject())
             .put("outputAudioTranscription", JSONObject())
         return JSONObject()

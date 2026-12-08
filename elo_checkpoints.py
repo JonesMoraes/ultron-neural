@@ -35,7 +35,9 @@ def _git(repo: Path, *args: str, index: Path | None = None, data: bytes | None =
     env = {key: value for key, value in os.environ.items() if key not in _REPOSITORY_GIT_ENV}
     if index is not None:
         env['GIT_INDEX_FILE'] = str(index)
-    return subprocess.run(['git', '-C', str(repo), *args], check=True, capture_output=True, env=env, input=data)
+    # stdin fechado quando não há dados: impede que o Git herde e aguarde o stdin do processo pai.
+    stdin_kwargs = {'input': data} if data is not None else {'stdin': subprocess.DEVNULL}
+    return subprocess.run(['git', '-C', str(repo), *args], check=True, capture_output=True, env=env, timeout=60, **stdin_kwargs)
 
 
 def _allowed(path: str | Path) -> Path:

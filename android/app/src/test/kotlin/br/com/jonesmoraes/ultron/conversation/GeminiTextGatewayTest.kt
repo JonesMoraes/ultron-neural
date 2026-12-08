@@ -106,4 +106,16 @@ class GeminiTextGatewayTest {
         assertEquals("Resposta", reply.text)
         assertTrue(reply.usageWarning.orEmpty().contains("80%"))
     }
+    @Test
+    fun badRequestPreservesProviderDiagnosticInsteadOfLegacyGenericMessage() {
+        val gateway = GeminiTextGateway(
+            apiKeyProvider = { "test-key" },
+            transport = GeminiTextTransport { _, _, _, _ ->
+                GeminiTextResponse(400, errorMessage = "Invalid parts", errorStatus = "INVALID_ARGUMENT")
+            }
+        )
+        val error = runCatching { gateway.reply("Oi") }.exceptionOrNull()
+        assertTrue(error is GeminiTextException)
+        assertEquals("O Gemini recusou a solicitação (HTTP 400): INVALID_ARGUMENT: Invalid parts", error?.message)
+    }
 }

@@ -44,7 +44,7 @@ class WebAppBridge(
                     .put("requestId", requestId)
                     .put("ok", true)
                     .put("data", JSONObject()
-                        .put("version", "2.8.1")
+                        .put("version", BuildConfig.VERSION_NAME)
                         .put("keyConfigured", apiKeyStore.isConfigured())
                         .put("canSendText", usagePolicy.canSendText())
                         .put("canStartVoice", usagePolicy.canStartVoice()))

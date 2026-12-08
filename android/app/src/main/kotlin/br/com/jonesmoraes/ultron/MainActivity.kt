@@ -31,6 +31,7 @@ import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var personalContext: br.com.jonesmoraes.ultron.conversation.PersonalContext
     private lateinit var webView: WebView
     private lateinit var apiKeyStore: ApiKeyStore
     private lateinit var localDataRepository: LocalDataRepository
@@ -46,8 +47,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         apiKeyStore = ApiKeyStore(this)
         localDataRepository = LocalDataRepository(KeystoreEncryptedRecordStorage(this))
+        personalContext = br.com.jonesmoraes.ultron.conversation.PersonalContext(localDataRepository) { assets.open("ULTRON_SOUL.md").bufferedReader().use { it.readText() } }
         usagePolicy = GeminiUsagePolicy(AndroidUsageStateStore(this))
-        liveGateway = GeminiLiveGateway({ apiKeyStore.read() }, usagePolicy = usagePolicy, eventListener = ::handleLiveEvent)
+        liveGateway = GeminiLiveGateway({ apiKeyStore.read() }, usagePolicy = usagePolicy, instructionProvider = { personalContext.instruction() }, eventListener = ::handleLiveEvent)
         webView = WebView(this)
         setContentView(webView)
         configureWebView()
@@ -77,7 +79,7 @@ class MainActivity : AppCompatActivity() {
 
         webAppBridge = WebAppBridge(
             apiKeyStore,
-            GeminiTextGateway({ apiKeyStore.read() }, HttpGeminiTextTransport()),
+            GeminiTextGateway({ apiKeyStore.read() }, HttpGeminiTextTransport { personalContext.instruction() }, usagePolicy),
             localDataRepository,
             usagePolicy,
             ::showApiKeyDialog,
