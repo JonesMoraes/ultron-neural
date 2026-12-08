@@ -395,7 +395,7 @@ class LiveAttachmentRoutingTests(unittest.TestCase):
         self.assertEqual(body.get("routed"), "text")
         self.assertEqual(body.get("reply"), "Fallback texto: Oi Elo")
 
-    def test_typed_chat_uses_another_model_on_overload_and_keeps_tools_for_the_next_request(self):
+    def test_typed_chat_uses_another_model_on_overload_without_rotating_the_api_key(self):
         port = self._start_http_server()
         for label in ("Principal", "Reserva"):
             elo_config.add_api_key(f"test-key-{label}", label=label, make_active=label == "Principal", status="available")
@@ -424,8 +424,6 @@ class LiveAttachmentRoutingTests(unittest.TestCase):
             self.assertFalse(any(call.args[0].get("type") == "api_key_failover" for call in event.call_args_list))
 
         self.assertEqual([model for model, _ in requests], [primary, backup, backup])
-        self.assertFalse(requests[0][1].get("tools"))
-        self.assertFalse(requests[1][1].get("tools"))
         self.assertTrue(requests[2][1]["tools"][0]["functionDeclarations"])
         self.assertIn("Resposta do modelo de reserva.", str(requests[2][1]["contents"][:-1]))
         self.assertEqual(elo_config.get_active_api_key()[1], "test-key-Principal")

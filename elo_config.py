@@ -927,7 +927,7 @@ def classify_provider_error(exc: Exception, context: str = 'chat') -> tuple[str,
                 else 'Não foi possível concluir a chamada ao provedor Google (o sistema local do ULTRON está operacional). Confira a configuração e tente novamente.',
             )
     if any(token in raw for token in (
-        'timeout', 'timed out', 'readtimeout', 'connecttimeout', 'pooltimeout', 'writetimeout', 'deadline_exceeded',
+        'timeout', 'timed out', 'time-out', 'readtimeout', 'connecttimeout', 'pooltimeout', 'writetimeout', 'deadline_exceeded',
     )):
         return (
             'connection_error',

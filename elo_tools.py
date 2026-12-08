@@ -12408,6 +12408,15 @@ def _watch_codex_background_task_for_hud(
                             "images": norm_images,
                             "agent": agent_name,
                         })
+                    if _on_chat_broadcast:
+                        try:
+                            if st == "completed":
+                                _on_chat_broadcast(f"{server_label} terminou a tarefa solicitada.")
+                            else:
+                                detail = (out_txt or "sem detalhes").replace("\n", " ")[:300]
+                                _on_chat_broadcast(f"{server_label} n\u00e3o conseguiu concluir a tarefa: {detail}")
+                        except Exception:
+                            pass
                     return
             except Exception:
                 continue

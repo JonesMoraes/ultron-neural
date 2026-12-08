@@ -1007,6 +1007,24 @@ class GeminiTextChat:
                         enable_thinking=False,
                     )
                     continue
+                if (
+                    code == 'service_unavailable'
+                    and can_rebuild_session
+                    and model_idx + 1 < len(model_chain)
+                ):
+                    # Sobrecarga do Google e do modelo, nao da chave: trocar de chave nao ajuda.
+                    # Tenta o proximo modelo mantendo a chave ativa e marca o modelo como congestionado.
+                    prev_model = self.text_model
+                    _mark_model_overloaded(prev_model)
+                    model_idx += 1
+                    self.text_model = model_chain[model_idx]
+                    used_model_fallback = True
+                    _logger.info("[text fallback] %s -> %s (%s)", prev_model, self.text_model, code)
+                    self.chat = self._build_chat_session(
+                        self._history_for_retry(elo_memory, max_turns=14),
+                        model_name=self.text_model,
+                    )
+                    continue
                 if code in ('rate_limit', 'invalid_api_key', 'service_unavailable'):
                     nxt = elo_config.failover_to_next_api_key(
                         current_key, reason_code=code, excluded_keys=seen_keys,

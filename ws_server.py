@@ -2451,6 +2451,55 @@ def _read_json_body(handler: http.server.BaseHTTPRequestHandler) -> dict:
     return data
 
 
+def _register_background_task_notices() -> None:
+    """Mostra no chat quando uma tarefa em segundo plano termina, falha ou trava."""
+    import elo_process_watchdog
+
+    def _notice(message: str, task: dict) -> None:
+        text = str(message or '').strip()
+        task = task or {}
+        tail = str(task.get('output_tail') or '').strip()
+        if text and tail and task.get('status') != 'completed':
+            text += f"\n\u00daltima sa\u00edda: {tail[-300:]}"
+        if text:
+            send_event({"type": "chat_injected", "role": "assistant", "text": text})
+
+    elo_process_watchdog.set_notification_callback(_notice)
+
+
+_subagent_notified_ids: set = set()
+_subagent_notified_lock = threading.Lock()
+
+
+def _subagent_hud_with_chat_notice(payload: dict) -> None:
+    """Repassa o HUD do subagente e avisa no chat, uma unica vez, quando ele termina, falha ou e cancelado."""
+    send_event(payload)
+    try:
+        status = str((payload or {}).get('status') or '').lower()
+        if status not in ('completed', 'failed', 'cancelled'):
+            return
+        task_id = str(payload.get('task_id') or '')
+        with _subagent_notified_lock:
+            if task_id in _subagent_notified_ids:
+                return
+            _subagent_notified_ids.add(task_id)
+        prompt = ' '.join(str(payload.get('prompt') or '').split())
+        label = prompt if len(prompt) <= 80 else prompt[:79] + '\u2026'
+        agent = str(payload.get('agent_type') or 'subagente').upper()
+        if status == 'completed':
+            text = f"O subagente {agent} terminou com sucesso: {label}"
+        elif status == 'cancelled':
+            text = f"O subagente {agent} foi cancelado: {label}"
+        else:
+            text = f"O subagente {agent} falhou: {label}"
+            tail = str(payload.get('output_tail') or '').strip()
+            if tail:
+                text += f"\n\u00daltima sa\u00edda: {tail[-300:]}"
+        send_event({"type": "chat_injected", "role": "assistant", "text": text})
+    except Exception:
+        logger.exception("[subagent] Falha ao avisar a conclusao no chat")
+
+
 def _register_default_elo_tool_callbacks() -> None:
     """Registra os callbacks padrão de ferramentas (modo texto/HTTP/boot) para o WebSocket principal."""
     import elo_tools
@@ -2467,6 +2516,7 @@ def _register_default_elo_tool_callbacks() -> None:
     elo_tools.set_chat_broadcast_callback(
         lambda text: send_event({"type": "chat_injected", "role": "assistant", "text": text})
     )
+    _register_background_task_notices()
     elo_tools.set_web_search_hud_callback(
         lambda query, res: send_event({"type": "web_search_hud", "query": query, "results": res})
     )
@@ -2550,9 +2600,7 @@ def _register_default_elo_tool_callbacks() -> None:
     elo_tools.set_quota_telemetry_hud_callback(
         lambda payload: send_event({"type": "quota_telemetry_hud", **payload})
     )
-    elo_tools.set_subagent_hud_callback(
-        lambda payload: send_event(payload)
-    )
+    elo_tools.set_subagent_hud_callback(_subagent_hud_with_chat_notice)
     elo_tools.set_music_hud_callback(
         lambda payload: send_event({"type": "music_hud", **payload})
     )
@@ -4322,6 +4370,32 @@ def _handle_api_config(handler: http.server.BaseHTTPRequestHandler) -> None:
         _api_failure(handler, 'api/config/read', exc)
 
 
+def _file_action_chat_notice(action: str, result: dict) -> str:
+    """Texto curto para o chat quando uma operacao de arquivo e aprovada, cancelada, desfeita ou falha.
+
+    O cartao de aprovacao so atualiza a si mesmo. Sem este aviso o assistente diz que vai mover
+    arquivos e a conclusao nunca chega ao chat (so aparece quando o usuario pergunta).
+    """
+    if not result.get('ok'):
+        error = str(result.get('error') or 'erro desconhecido').strip()
+        what = {
+            'approve': 'aplicar as opera\u00e7\u00f5es de arquivo',
+            'undo': 'desfazer a opera\u00e7\u00e3o de arquivo',
+        }.get(action, 'concluir a opera\u00e7\u00e3o de arquivo')
+        return f"N\u00e3o foi poss\u00edvel {what}: {error}"
+    if action == 'approve':
+        operations = [item for item in (result.get('history') or []) if isinstance(item, dict)]
+        lines = [f"Conclu\u00eddo: {result.get('message') or 'opera\u00e7\u00f5es de arquivo conclu\u00eddas.'}"]
+        for item in operations[:5]:
+            verb = 'Exclu\u00eddo' if item.get('action') == 'delete' else 'Movido'
+            lines.append(f"\u2022 {verb}: {item.get('label') or item.get('id') or 'item'}")
+        if len(operations) > 5:
+            lines.append(f"\u2022 e mais {len(operations) - 5}")
+        lines.append('Voc\u00ea pode desfazer pelo cart\u00e3o "Arquivos recentes".')
+        return "\n".join(lines)
+    return f"Conclu\u00eddo: {result.get('message') or 'opera\u00e7\u00e3o conclu\u00edda.'}"
+
+
 def _handle_api_file_actions(handler: http.server.BaseHTTPRequestHandler, action: str = 'status') -> None:
     try:
         import elo_file_guard
@@ -4343,6 +4417,11 @@ def _handle_api_file_actions(handler: http.server.BaseHTTPRequestHandler, action
             result = elo_file_guard.undo_file_operation(str(body.get('operation_id') or ''))
         else:
             raise ValueError('Ação de arquivo inválida.')
+        try:
+            send_event({'type': 'chat_injected', 'role': 'assistant',
+                        'text': _file_action_chat_notice(action, result)})
+        except Exception:
+            logger.debug('[file-actions] aviso de conclusao nao enviado ao chat', exc_info=True)
         _json_response(handler, 200 if result.get('ok') else 400, result)
     except ValueError as exc:
         _json_response(handler, 400, {'ok': False, 'error': str(exc)})
