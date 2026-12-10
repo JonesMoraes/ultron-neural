@@ -1,4 +1,4 @@
-# 🚀 Como Conectar o Elo ao seu OpenAI Codex (Guia Oficial Moreira Labs)
+# 🚀 Como Conectar o Elo ao seu OpenAI Codex (Guia Oficial Jones Moraes)
 
 O **ULTRON Neural** possui suporte nativo ao **Model Context Protocol (MCP)** oficial. Isso permite conectar o Elo diretamente ao **OpenAI Codex CLI** instalado no seu computador.
 
@@ -23,7 +23,7 @@ Com essa conexão, o **Elo atua como o seu Comandante / Orquestrador por voz e c
                               ▼
    ┌─────────────────────────────────────────────────────────┐
    │                 PONTE MCP (Codex Bridge)                │
-   │                 (mcp_server.py / Moreira Labs)          │
+   │                 (mcp_server.py / Jones Moraes)          │
    └──────────────────────────┬──────────────────────────────┘
                               │ codex exec --skip-git-repo-check
                               ▼
@@ -107,4 +107,4 @@ Uma vez conectado, o Elo ganha superpoderes de desenvolvedor e pode acionar as s
 
 ---
 
-**Moreira Labs — Inovação, IA e Alta Performance** 💙
+**Jones Moraes — Inovação, IA e Alta Performance** 💙

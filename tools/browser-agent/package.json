@@ -10,6 +10,9 @@
   "scripts": {
     "test": "node bin/browser-agent.mjs status"
   },
+  "dependencies": {
+    "ws": "^8.21.3"
+  },
   "keywords": ["browser", "agent", "chrome", "automation"],
   "author": "Sol & Dani",
   "license": "MIT"

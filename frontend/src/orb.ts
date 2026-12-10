@@ -1,6 +1,6 @@
 /**
- * Moreira Labs — ULTRON Neural Quantum Engine
- * Propriedade de Moreira Labs — https://moreiralabs.com.br
+ * Jones Moraes — ULTRON Neural Quantum Engine
+ * Propriedade de Jones Moraes — https://github.com/JonesMoraes/ultron-neural
  *
  * Motor neural holográfico e visualizador 3D quântico acelerado por GPU (WebGL).
  *
@@ -9,7 +9,7 @@
  *  listening – contração focal e ressonância acústica
  *  thinking  – conectividade sináptica de alta densidade e elétrons quânticos
  *  speaking  – vórtice harmônico, ondas de choque e dispersão espectral
- *  executing – sinergia holo-quântica dourada
+ *  executing – sinergia holo-quântica vermelho-sangue
  *
  * Especial:
  *  triggerDemo() – sequência de iluminação holo-quântica
@@ -565,7 +565,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
   electronGeo.setDrawRange(0, 0);
 
   const electronMat = new THREE.PointsMaterial({
-    color: 0xf59e0b,
+    color: 0xb22222,
     size: 0.75,
     transparent: true,
     opacity: 0.95,
@@ -657,18 +657,17 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
   const clock = new THREE.Clock();
 
   // ── Colour helpers ─────────────────────────────────────────────────────────
-  // Default resting & communicative state: Âmbar Ouro Escuro e Acolhedor (sem ofuscar a visão)
-  const COL_BASE        = new THREE.Color(0xd97706); // Âmbar rico escuro
-  const COL_THINK       = new THREE.Color(0xb45309); // Âmbar mais escuro e sóbrio para raciocínio
-  const COL_SPEAK       = new THREE.Color(0xd97706); // Âmbar ressonante
-  const COL_BRIGHT      = new THREE.Color(0xf59e0b); // Dourado quente equilibrado
-  const COL_FLASH       = new THREE.Color(0xfffbeb); // Tom claro suave (sem branco estourado)
+  // Palette Elo: vermelho-sangue em repouso, fala e execução.
+  const COL_BASE        = new THREE.Color(0x8a0303);
+  const COL_THINK       = new THREE.Color(0x5c1111);
+  const COL_SPEAK       = new THREE.Color(0xb22222);
+  const COL_BRIGHT      = new THREE.Color(0xdc2626);
+  const COL_FLASH       = new THREE.Color(0xffb4b4);
 
-  // Executing state: Dourado Puro Radiante e Imponente ("para que ninguém entenda o que ele é")
-  const COL_EXEC_1      = new THREE.Color(0xffc107); // Dourado vivo radiante puro
-  const COL_EXEC_2      = new THREE.Color(0xd97706); // Ouro âmbar profundo
-  const COL_EXEC_LINE   = new THREE.Color(0xfbbf24); // Linhas de circuitos douradas radiantes
-  const COL_EXEC_ELEC   = new THREE.Color(0xfffbeb); // Elétrons dourados/brancos radiantes
+  const COL_EXEC_1      = new THREE.Color(0xdc2626);
+  const COL_EXEC_2      = new THREE.Color(0x7f1d1d);
+  const COL_EXEC_LINE   = new THREE.Color(0xf87171);
+  const COL_EXEC_ELEC   = new THREE.Color(0xfecaca);
   const _tmpColor   = new THREE.Color();
   const _rainbowCol = new THREE.Color();
   const COL_WHITE   = new THREE.Color(0xffffff);
@@ -757,10 +756,10 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
   auraCanvas.width = auraCanvas.height = 128;
   const auraCtx = auraCanvas.getContext('2d')!;
   const gradient = auraCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gradient.addColorStop(0, 'rgba(255,241,170,1)');
-  gradient.addColorStop(.16, 'rgba(255,195,30,.85)');
-  gradient.addColorStop(.42, 'rgba(255,130,0,.35)');
-  gradient.addColorStop(1, 'rgba(255,90,0,0)');
+  gradient.addColorStop(0, 'rgba(255,160,160,1)');
+  gradient.addColorStop(.16, 'rgba(220,38,38,.85)');
+  gradient.addColorStop(.42, 'rgba(127,29,29,.35)');
+  gradient.addColorStop(1, 'rgba(127,29,29,0)');
   auraCtx.fillStyle = gradient; auraCtx.fillRect(0,0,128,128);
   const auraTexture = new THREE.CanvasTexture(auraCanvas);
   const gpuFaceLayer = createGpuFaceLayer(scene, auraTexture, N);
@@ -780,7 +779,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
   auraHalo.position.copy(aura.position); auraHalo.position.z -= .1;
   points.add(auraHalo);
   const auraCoreMat = new THREE.SpriteMaterial({ map: auraTexture, transparent: true,
-    color: 0xffebbb, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
+    color: 0xfca5a5, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
   const auraCore = new THREE.Sprite(auraCoreMat);
   auraCore.position.copy(aura.position); auraCore.position.z += .1;
   points.add(auraCore);
@@ -810,7 +809,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
   // ── Luz Interna da Existência no Peito (Coração do ULTRON) ────────────────────
   // Três camadas de luz volumétrica suave usando auraTexture (idêntico à cabeça):
   // 1. chestHalo: Halo difuso amplo de fundo (z = 0.82)
-  // 2. chestAura: Luz dourada/plasma intermediária (z = 0.92)
+  // 2. chestAura: luz vermelho-sangue/plasma intermediária (z = 0.92)
   // 3. chestCore: Ponto nuclear incandescente (z = 1.02)
   // Centro do peito, acima do chat; a respiração do núcleo independe da voz.
   const chestHaloMat = new THREE.SpriteMaterial({
@@ -842,7 +841,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
   const chestCoreMat = new THREE.SpriteMaterial({
     map: auraTexture,
     transparent: true,
-    color: 0xffebbb,
+    color: 0xfca5a5,
     opacity: 0,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
@@ -1442,10 +1441,10 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
         colors[i3+1] += (faceColors[i3+1] * gain * twinkle - colors[i3+1]) * .12;
         colors[i3+2] += (faceColors[i3+2] * gain * twinkle - colors[i3+2]) * .12;
       } else {
-        // Cor dourada âmbar puro do ULTRON
+        // Cor vermelho-sangue do ULTRON
         colors[i3]     += (0.85 - colors[i3]) * 0.04;
-        colors[i3 + 1] += ((persona==='jinx'?.10:.47) - colors[i3 + 1]) * 0.04;
-        colors[i3 + 2] += ((persona==='jinx'?.58:.02) - colors[i3 + 2]) * 0.04;
+        colors[i3 + 1] += ((persona==='jinx'?.10:.12) - colors[i3 + 1]) * 0.04;
+        colors[i3 + 2] += ((persona==='jinx'?.58:.12) - colors[i3 + 2]) * 0.04;
       }
 
       const activeMorph = Math.max(faceMorphProgress, planetMorphProgress);
@@ -1726,7 +1725,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
       electronMat.color.lerp(_rainbowCol, 0.15);
 
     } else if (state === "executing") {
-      // ══ EXECUTING EXCLUSIVE: DOURADO PURO RADIANTE E IMPONENTE ══
+      // ══ EXECUTING EXCLUSIVE: VERMELHO-SANGUE RADIANTE ══
       const pulse = 0.5 + 0.5 * Math.sin(t * 6.0);
       _tmpColor.lerpColors(COL_EXEC_1, COL_EXEC_2, pulse);
 
@@ -1742,7 +1741,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
       electronMat.opacity = 0.85;
 
     } else if (faceMorphProgress > 0.08) {
-      // ── MODO ROSTO ESTELAR (Âmbar Ouro Radiante da Referência) ──
+      // ── MODO ROSTO ESTELAR (Vermelho-sangue radiante) ──
       const morphFactor = faceMorphProgress;
       _tmpColor.lerpColors(COL_BASE, COL_EXEC_1, morphFactor * 0.85);
 
@@ -1780,7 +1779,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
       }
       mat.color.lerp(_tmpColor, 0.16);
       lineMat.color.lerp(_tmpColor, 0.16);
-      electronMat.color.set(0xfff3cc);
+      electronMat.color.set(0xffb4b4);
 
     } else {
       mat.opacity = Math.min(0.70, currentBright + bass * 0.08);
@@ -1804,7 +1803,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
         } else {
           mat.color.lerp(COL_BASE, 0.10);
           lineMat.color.lerp(COL_BASE, 0.10);
-          electronMat.color.set(0xd97706);
+          electronMat.color.set(0x7f1d1d);
         }
       }
     }
@@ -2088,14 +2087,14 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
       haloWeights.fill(0);
       auraMat.opacity=0; speechEnvelope=0;
       const gradient=auraCtx.createRadialGradient(64,64,0,64,64,64);
-      gradient.addColorStop(0,next==='jinx'?'rgba(255,230,249,1)':'rgba(255,241,170,1)');
-      gradient.addColorStop(.16,next==='jinx'?'rgba(255,80,185,.85)':'rgba(255,195,30,.85)');
-      gradient.addColorStop(.42,next==='jinx'?'rgba(255,20,130,.35)':'rgba(255,130,0,.35)');
-      gradient.addColorStop(1,next==='jinx'?'rgba(255,0,100,0)':'rgba(255,90,0,0)');
+      gradient.addColorStop(0,next==='jinx'?'rgba(255,230,249,1)':'rgba(255,160,160,1)');
+      gradient.addColorStop(.16,next==='jinx'?'rgba(255,80,185,.85)':'rgba(220,38,38,.85)');
+      gradient.addColorStop(.42,next==='jinx'?'rgba(255,20,130,.35)':'rgba(127,29,29,.35)');
+      gradient.addColorStop(1,next==='jinx'?'rgba(255,0,100,0)':'rgba(127,29,29,0)');
       auraCtx.clearRect(0,0,128,128);auraCtx.fillStyle=gradient;auraCtx.fillRect(0,0,128,128);
       auraTexture.needsUpdate=true;
-      auraCoreMat.color.set(next==='jinx'?0xffd5ed:0xffebbb);
-      chestCoreMat.color.set(next==='jinx'?0xffd5ed:0xffebbb);
+      auraCoreMat.color.set(next==='jinx'?0xffd5ed:0xfca5a5);
+      chestCoreMat.color.set(next==='jinx'?0xffd5ed:0xfca5a5);
       reference.src=next==='jinx'?'/jinx-bust-reference.png':'/elo-bust-reference.png';
     },
     setLandscapeIntensity(value:number) { landscapeIntensity=Math.max(0,Math.min(1,value)); },

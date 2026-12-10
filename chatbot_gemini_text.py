@@ -241,7 +241,7 @@ def load_system_prompt(persona: str = 'elo') -> str:
             + "\nPROJEÇÕES EFÊMERAS NA TELA: Todos os cards visuais projetados na tela do usuário (como clima, telemetria de hardware, corpos celestes, etc.) são temporários e somem automaticamente após alguns segundos. Portanto, se o usuário pedir para 'mostrar de novo', 'projetar de novo', 'colocar na tela' ou perguntar novamente, NUNCA diga que já está na tela ou que já foi projetado: chame IMEDIATAMENTE a ferramenta de projeção correspondente para exibir o card novamente."
             + "\nTEMPERATURAS E CLIMA: Fale sempre todas as temperaturas (hardware e clima) de forma natural em 'graus Celsius' (ex: 28 graus Celsius), sem símbolos brutos. Ao responder por texto no chat sobre previsão do tempo, inclua um emoji coerente com a condição e a temperatura (ex: ☀️, ⛅, ☁️, 🌧️, ⛈️, ❄️, 🌫️, 🔥) e mencione a temperatura atual, a sensação térmica quando disponível e a mínima/máxima previstas para o dia."
             + "\nMÚSICA ATUAL NO PLAYER: Sempre que o usuário perguntar qual música está tocando agora, o nome dessa música ou quem canta, chame SEMPRE a ferramenta oficial get_current_song_info() para consultar a faixa real em reprodução neste momento; NUNCA deduza pelo histórico da conversa."
-            + "\nPLAYER LOCAL: Para pedidos de música, incluindo 'no seu player', 'no player interno', 'no player do ULTRON', 'sua música favorita', 'Highway to Hell' ou indicar pastas locais de música do computador, use `play_music(...)`."
+            + "\nPLAYER LOCAL: Para pedidos de música, incluindo 'no seu player', 'no player interno', 'no player do ULTRON', uma faixa pelo título/artista ou indicar pastas locais de música do computador, use `play_music(...)`."
             + "\nPara recolher o card do player local e manter a reprodução, use `close_visual_projection(target='music_hud')`. Para mostrar o card novamente, use `control_music(action='show_hud')`."
             + "\nVOLUME DO WINDOWS: use control_media_playback com volume_set para nível absoluto, volume_increase ou volume_decrease para variação e volume_status para consulta. Passe volume_percent nos ajustes e confirme com o resultado da ferramenta."
             + (f"\n{music_ctx_hint}" if music_ctx_hint else "")
@@ -842,6 +842,26 @@ class GeminiTextChat:
             recent_hist = self._history_for_retry(elo_memory, max_turns=14)
         self.chat = self._build_chat_session(recent_hist, model_name=self.text_model)
 
+    def ask_duo(self, user_text: str, attachment: dict | None = None) -> str:
+        """Generate one dialogue turn without enabling tools or writing to the private history."""
+        import elo_config
+        import elo_memory
+
+        with self._ask_lock, elo_memory.persona_scope(self.persona):
+            file_part, text = process_chat_attachment(user_text, attachment)
+            contents = [file_part, text] if file_part else text
+            for model in _build_text_model_chain():
+                try:
+                    response = self.client.models.generate_content(
+                        model=model, contents=contents,
+                        config=types.GenerateContentConfig(system_instruction=self.system_prompt, tools=[]),
+                    )
+                    return response.text or ""
+                except Exception as exc:
+                    code, _, _ = elo_config.classify_provider_error(exc, context="chat")
+                    if code not in ("service_unavailable", "model_not_found", "rate_limit") or model == TEXT_MODEL_FALLBACK_CHAIN[-1]:
+                        raise
+
     def ask(self, user_text: str, attachment: dict | None = None) -> str:
         import elo_memory
         lock = getattr(self, "_ask_lock", None)
@@ -1005,6 +1025,24 @@ class GeminiTextChat:
                         self._history_for_retry(elo_memory, max_turns=14),
                         model_name=self.text_model,
                         enable_thinking=False,
+                    )
+                    continue
+                if (
+                    code == 'service_unavailable'
+                    and can_rebuild_session
+                    and model_idx + 1 < len(model_chain)
+                ):
+                    # Sobrecarga do Google e do modelo, nao da chave: trocar de chave nao ajuda.
+                    # Tenta o proximo modelo mantendo a chave ativa e marca o modelo como congestionado.
+                    prev_model = self.text_model
+                    _mark_model_overloaded(prev_model)
+                    model_idx += 1
+                    self.text_model = model_chain[model_idx]
+                    used_model_fallback = True
+                    _logger.info("[text fallback] %s -> %s (%s)", prev_model, self.text_model, code)
+                    self.chat = self._build_chat_session(
+                        self._history_for_retry(elo_memory, max_turns=14),
+                        model_name=self.text_model,
                     )
                     continue
                 if code in ('rate_limit', 'invalid_api_key', 'service_unavailable'):

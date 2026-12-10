@@ -47,12 +47,14 @@ class CheckpointTests(unittest.TestCase):
         second = self.root / "relatorio.txt"
         self.assertNotEqual(self.checkpoints._key(first), self.checkpoints._key(second))
 
-    def test_history_is_capped_at_50(self):
+    def test_history_is_capped_at_max_history(self):
+        # Limite reduzido para manter o teste rápido; a regra de poda é a mesma.
         file = self.root / 'counter.txt'
-        for number in range(52):
-            file.write_text(str(number), encoding='utf-8')
-            self.checkpoints.create_checkpoint([str(file)], f'checkpoint-{number}')
-        self.assertEqual(len(self.checkpoints.list_checkpoints(100)), 50)
+        with patch.object(self.checkpoints, 'MAX_HISTORY', 3):
+            for number in range(5):
+                file.write_text(str(number), encoding='utf-8')
+                self.checkpoints.create_checkpoint([str(file)], f'checkpoint-{number}')
+            self.assertEqual(len(self.checkpoints.list_checkpoints(100)), 3)
 
     def test_history_keeps_newest_checkpoints_with_tied_git_dates(self):
         file = self.root / 'counter.txt'

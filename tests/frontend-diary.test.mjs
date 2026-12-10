@@ -22,7 +22,7 @@ function context(fetch) {
     diaryViewMetaEl:{innerHTML:'old-meta'}, diaryViewPaneEl:{classList:{remove(){},add(){}}},
     renderDiaryList(){}, updateDiaryNotificationBadge(){}, refreshDiaryBadgeSilently(){}, renderMarkdown: text => text, personaName: name => name,
     document:{documentElement:{dataset:{}},getElementById:()=>null,querySelector:()=>null},
-    orb:{setPersona(){}},isFaceActive:false,chatInputEl:{placeholder:''},diaryDrawerEl:null,
+    orb:{setPersona(){}},isFaceActive:false,chatInputEl:{placeholder:''},diaryDrawerEl:null,duoCallActive:false,
     hudSearchContainer:null,hudClockContainer:null,hudFileActionContainer:null,hudSportsContainer:null,
     hudMediaContainer:{innerHTML:'old-persona-private-HUD',classList:{remove(){}}},
     hudBlackboardContainer:null,hudWordContainer:null,

@@ -3,6 +3,7 @@ const taskInput = byId("task-queue-query");
 const taskStart = byId("task-queue-start");
 const taskList = byId("task-queue-list");
 const taskStatus = byId("task-queue-status");
+const taskResult = byId("task-queue-result");
 const routineName = byId("routine-name");
 const routineQuery = byId("routine-query");
 const routineSchedule = byId("routine-schedule");
@@ -10,6 +11,19 @@ const routineCreate = byId("routine-create");
 const routineStatus = byId("routine-status");
 const routineList = byId("routine-list");
 const settingsDrawer = byId("settings-drawer");
+const routineNew = byId("routine-new");
+const routineForm = byId("routine-form");
+const routineCancel = byId("routine-cancel");
+const routineFrequency = byId("routine-frequency");
+const routineTimeRow = byId("routine-time-row");
+const routineWeekdayRow = byId("routine-weekday-row");
+const routineWeekday = byId("routine-weekday");
+const personaBadge = byId("memory-persona");
+let editingRoutine = null;
+let taskBusy = false;
+let searchId = null;
+const weekdays = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"];
+const frequencies = { manual: "Manual", daily: "Diária", weekdays: "Dias úteis", weekly: "Semanal" };
 const taskLabels = new Map([
   ["queued", "Na fila"], ["running", "Em execução"], ["cancelling", "Cancelando"],
   ["cancelled", "Cancelada"], ["completed", "Concluída"], ["failed", "Falhou"],
@@ -31,20 +45,86 @@ function addButton(parent, label, action, payload) {
   parent.append(button);
 }
 
+function syncSearchButton() {
+  if (taskStart) taskStart.disabled = taskBusy || !taskInput?.value.trim();
+}
+
+function syncTimeRow() {
+  routineTimeRow.hidden = routineFrequency.value === "manual";
+  routineWeekdayRow.hidden = routineFrequency.value !== "weekly";
+}
+
+function getRoutineFrequency(routine) {
+  return routine?.frequency || (routine?.schedule ? "daily" : "manual");
+}
+
+function openRoutineForm(routine) {
+  if (!routineForm || taskBusy) return;
+  editingRoutine = routine?.id || null;
+  routineName.value = routine?.name || "";
+  routineQuery.value = routine?.query || "";
+  routineSchedule.value = routine?.schedule || "";
+  routineFrequency.value = getRoutineFrequency(routine);
+  routineWeekday.value = String(routine?.weekday ?? 0);
+  syncTimeRow();
+  routineForm.hidden = false;
+  routineNew.hidden = true;
+  routineStatus.textContent = "";
+  routineName.focus();
+}
+
+function closeRoutineForm() {
+  if (!routineForm) return;
+  editingRoutine = null;
+  routineForm.hidden = true;
+  routineNew.hidden = false;
+}
+
+function emptyNote(parent, text) {
+  const note = document.createElement("p");
+  note.className = "memory-note";
+  note.textContent = text;
+  parent.append(note);
+}
+
 function renderRoutines(routines) {
   if (!routineList) return;
   routineList.replaceChildren();
+  if (!routines.length) emptyNote(routineList, "Nenhuma rotina salva.");
   for (const routine of routines) {
     const row = document.createElement("div");
     row.className = "background-task-row";
     const name = document.createElement("strong");
     name.textContent = routine.name;
     const detail = document.createElement("span");
-    detail.textContent = `${routine.query} · ${routine.schedule ? `Diariamente às ${routine.schedule}` : "Manual"}${routine.enabled ? "" : " (pausada)"}`;
+    const frequency = getRoutineFrequency(routine);
+    const day = frequency === "weekly" ? weekdays[routine.weekday] : frequencies[frequency];
+    const schedule = routine.schedule ? ` às ${routine.schedule}${routine.enabled ? "" : " (pausada)"}` : "";
+    detail.textContent = `${routine.query} · ${day}${schedule}`;
     row.append(name, detail);
+    if (routine.last_run) {
+      const lastRun = document.createElement("span");
+      lastRun.textContent = `Último acionamento: ${new Date(routine.last_run).toLocaleString("pt-BR")}`;
+      row.append(lastRun);
+    }
     addButton(row, "Executar agora", "run-routine", { id: routine.id });
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "settings-btn-inline";
+    edit.textContent = "Editar";
+    edit.addEventListener("click", () => openRoutineForm(routine));
+    row.append(edit);
     if (routine.schedule) addButton(row, routine.enabled ? "Pausar horário" : "Reativar horário", "toggle-routine", { id: routine.id, enabled: !routine.enabled });
-    addButton(row, "Excluir rotina", "remove-routine", { id: routine.id });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "settings-btn-inline";
+    remove.textContent = "Excluir";
+    remove.addEventListener("click", () => {
+      if (taskBusy) return;
+      if (!window.confirm(`Excluir a rotina "${routine.name}"?`)) return;
+      void loadTasks({ action: "remove-routine", id: routine.id });
+    });
+    row.append(remove);
     routineList.append(row);
   }
 }
@@ -89,18 +169,21 @@ function renderTasks(tasks) {
     }
     taskList.append(row);
   }
-  taskStatus.textContent = tasks.length ? "" : "Nenhuma tarefa nesta persona.";
+  if (!tasks.length) emptyNote(taskList, "Nenhuma tarefa nesta persona.");
   return pending;
 }
 
 async function loadTasks(action) {
-  if (!taskList || !taskStatus || !taskStart) return;
+  if (!taskList || !taskStatus || !taskStart || taskBusy) return;
   clearTimeout(taskTimer);
   const revision = ++taskRevision;
   const persona = activePersona();
   const url = `/api/tasks?persona=${persona}`;
-  taskStart.disabled = Boolean(action);
+  taskBusy = Boolean(action);
+  syncSearchButton();
+  if (personaBadge) personaBadge.textContent = persona === "jinx" ? "Persona: JINX" : "Persona: ULTRON";
   if (routineCreate) routineCreate.disabled = Boolean(action);
+  if (routineCancel) routineCancel.disabled = Boolean(action);
   try {
     const response = await fetch(url, {
       cache: "no-store",
@@ -109,17 +192,26 @@ async function loadTasks(action) {
     const data = await response.json();
     if (revision !== taskRevision) return;
     if (!response.ok || !Array.isArray(data.tasks)) throw new Error(data.error || "Não foi possível consultar a fila.");
-    if (action?.action === "search" && taskInput) taskInput.value = "";
+    if (action?.action === "search") {
+      searchId = data.search_id;
+      if (taskInput?.value.trim() === action.query) taskInput.value = "";
+    }
     const routines = Array.isArray(data.routines) ? data.routines : [];
     renderRoutines(routines);
-    if (routineStatus && action?.action === "create-routine") {
+    if (routineStatus && ["create-routine", "update-routine"].includes(action?.action)) {
       routineStatus.textContent = "Rotina salva.";
-      routineName.value = "";
-      routineQuery.value = "";
-      routineSchedule.value = "";
+      closeRoutineForm();
     } else if (routineStatus && action?.action === "run-routine") routineStatus.textContent = "Rotina enviada para a fila de tarefas.";
-    else if (routineStatus && action?.action?.endsWith("-routine")) routineStatus.textContent = "";
+    else if (routineStatus && action?.action?.endsWith("-routine")) {
+      routineStatus.textContent = "";
+      if (action.action === "remove-routine" && editingRoutine === action.id) closeRoutineForm();
+    }
     const pending = renderTasks(data.tasks);
+    const search = data.tasks.find(task => task.id === searchId);
+    if (search || searchId) {
+      taskStatus.textContent = search ? `${search.query} · ${taskLabels.get(search.status)}` : "";
+      taskResult.textContent = search?.result || search?.error || "";
+    } else if (!pending) taskStatus.textContent = "";
     if ((pending || routines.some(item => item.schedule && item.enabled)) && !settingsDrawer?.classList.contains("is-closed")) {
       taskTimer = setTimeout(() => void loadTasks(), pending ? 900 : 10000);
     }
@@ -131,8 +223,10 @@ async function loadTasks(action) {
     }
   } finally {
     if (revision === taskRevision) {
-      taskStart.disabled = false;
+      taskBusy = false;
+      syncSearchButton();
       if (routineCreate) routineCreate.disabled = false;
+      if (routineCancel) routineCancel.disabled = false;
     }
   }
 }
@@ -149,6 +243,15 @@ taskStart?.addEventListener("click", () => {
 taskInput?.addEventListener("keydown", event => {
   if (event.key === "Enter") { event.preventDefault(); taskStart?.click(); }
 });
+taskInput?.addEventListener("input", syncSearchButton);
+routineNew?.addEventListener("click", () => openRoutineForm());
+routineCancel?.addEventListener("click", closeRoutineForm);
+routineFrequency?.addEventListener("change", syncTimeRow);
+for (const field of [routineName, routineQuery, routineSchedule]) {
+  field?.addEventListener("keydown", event => {
+    if (event.key === "Enter") { event.preventDefault(); routineCreate?.click(); }
+  });
+}
 routineCreate?.addEventListener("click", () => {
   const name = routineName?.value.trim() || "";
   const query = routineQuery?.value.trim() || "";
@@ -157,10 +260,30 @@ routineCreate?.addEventListener("click", () => {
     (name ? routineQuery : routineName)?.focus();
     return;
   }
-  void loadTasks({ action: "create-routine", name, query, schedule: routineSchedule?.value || "" });
+  const frequency = routineFrequency.value;
+  const schedule = frequency === "manual" ? "" : routineSchedule.value;
+  if (frequency !== "manual" && !schedule) {
+    if (routineStatus) routineStatus.textContent = "Escolha o horário.";
+    routineSchedule?.focus();
+    return;
+  }
+  const action = editingRoutine ? { action: "update-routine", id: editingRoutine } : { action: "create-routine" };
+  const weekday = frequency === "weekly" ? Number(routineWeekday.value) : null;
+  void loadTasks({ ...action, name, query, schedule, frequency, weekday });
 });
 window.addEventListener("elo:open-settings", () => void loadTasks());
-window.addEventListener("elo:persona-switch", () => void loadTasks());
+window.addEventListener("elo:persona-switch", () => {
+  closeRoutineForm();
+  taskBusy = false;
+  searchId = null;
+  if (taskInput) taskInput.value = "";
+  if (taskStatus) taskStatus.textContent = "";
+  if (taskResult) taskResult.textContent = "";
+  if (routineStatus) routineStatus.textContent = "";
+  taskList?.replaceChildren();
+  routineList?.replaceChildren();
+  void loadTasks();
+});
 
 const factsRoot = byId("settings-memory-facts");
 const factsRefresh = byId("memory-facts-refresh");

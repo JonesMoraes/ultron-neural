@@ -5,8 +5,8 @@
 #ifndef MyAppVersion
   #define MyAppVersion "2.8.1"
 #endif
-#define MyAppPublisher "Moreira Labs"
-#define MyAppURL "https://moreiralabs.com.br"
+#define MyAppPublisher "Jones Moraes"
+#define MyAppURL "https://github.com/JonesMoraes/ultron-neural"
 #define MyAppExeName "ULTRON.exe"
 #ifndef SourceDir
   #define SourceDir "..\executavel"

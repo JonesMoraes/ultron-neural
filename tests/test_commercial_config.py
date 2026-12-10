@@ -60,6 +60,27 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(env['ELO_LIVE_VOICE'], 'Enceladus')
         self.assertEqual(self.config.get_config()['jinx_voice'], 'Zephyr')
 
+    def test_voice_catalog_matches_official_gemini_live_voices(self):
+        expected = {
+            'Zephyr', 'Kore', 'Orus', 'Autonoe', 'Umbriel', 'Erinome', 'Laomedeia',
+            'Schedar', 'Achird', 'Sadachbia', 'Puck', 'Fenrir', 'Aoede', 'Enceladus',
+            'Algieba', 'Algenib', 'Achernar', 'Gacrux', 'Zubenelgenubi', 'Sadaltager',
+            'Charon', 'Leda', 'Callirrhoe', 'Iapetus', 'Despina', 'Rasalgethi',
+            'Alnilam', 'Pulcherrima', 'Vindemiatrix', 'Sulafat',
+        }
+        self.assertEqual(self.config.OFFICIAL_VOICE_IDS, expected)
+        self.assertEqual(len(self.config.OFFICIAL_VOICES), 30)
+
+    def test_retired_voice_choices_fall_back_and_cannot_be_saved_again(self):
+        self.config.CONFIG_PATH.write_text(json.dumps({
+            'app_settings': {'voice': 'Orion', 'jinx_voice': 'Ursa'},
+        }), encoding='utf-8')
+        cfg = self.config.get_config()
+        self.assertEqual(cfg['voice'], 'Enceladus')
+        self.assertEqual(cfg['jinx_voice'], 'Zephyr')
+        with self.assertRaisesRegex(ValueError, 'voz oficial'):
+            self.config.save_config({'voice': 'Orion'})
+
     def test_explicit_live_model_and_voice_choices_survive_reload(self):
         self.config.save_config({'live_model': 'gemini-3.8-live-extended-thinking',
                                  'voice': 'Puck', 'jinx_voice': 'Aoede'})
@@ -197,6 +218,7 @@ class ConfigTests(unittest.TestCase):
     def test_provider_errors_explicitly_attribute_external_google_issues_while_elo_engine_is_healthy(self):
         for exc, expected_code in (
             (RuntimeError('503 UNAVAILABLE overloaded'), 'service_unavailable'),
+            (RuntimeError('504 Gateway Time-out'), 'connection_error'),
             (TimeoutError('timed out'), 'connection_error'),
             (RuntimeError('401 API_KEY_INVALID'), 'invalid_api_key'),
             (RuntimeError('404 not_found model'), 'model_not_found'),

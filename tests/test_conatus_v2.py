@@ -134,8 +134,26 @@ class ConatusV2Tests(unittest.TestCase):
         # 3. Rota GET /api/conatus isolada por persona (somente leitura)
         with self.memory.persona_scope("elo"):
             self.conatus.set_emotion("alegria", score=91)
+            elo_state = self.conatus.load_state()
+            elo_state["history"].insert(0, {
+                "ts": self.conatus.now_iso(),
+                "kind": "history-format-test",
+                "emotion": "criativa",
+                "score": "inválido",
+                "delta": None,
+            })
+            self.conatus.save_state(elo_state)
         with self.memory.persona_scope("jinx"):
             self.conatus.set_emotion("tristeza", score=33)
+            jinx_state = self.conatus.load_state()
+            jinx_state["history"].insert(0, {
+                "ts": self.conatus.now_iso(),
+                "kind": "history-format-test",
+                "emotion": "criativa",
+                "score": 54,
+                "delta": 1,
+            })
+            self.conatus.save_state(jinx_state)
 
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ws_server._APIOnlyHandler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -156,10 +174,14 @@ class ConatusV2Tests(unittest.TestCase):
         self.assertEqual(elo_data["mood_tier"], "alto")
         self.assertEqual(len(elo_data["palette"]), 29)
         self.assertIsInstance(elo_data.get("history"), list)
+        self.assertEqual(elo_data["history"][0]["display_emotion"], "criativo")
+        self.assertEqual(elo_data["history"][0]["score"], 91)
+        self.assertEqual(elo_data["history"][0]["delta"], 0)
 
         self.assertEqual(jinx_data["score"], 33)
         self.assertEqual(jinx_data["emotion"], "tristeza")
         self.assertEqual(jinx_data["mood_tier"], "baixo")
+        self.assertEqual(jinx_data["history"][0]["display_emotion"], "criativa")
 
 
 if __name__ == "__main__":

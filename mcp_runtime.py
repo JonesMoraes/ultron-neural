@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 
 class MCPRuntime:
@@ -127,7 +128,7 @@ class MCPRuntime:
                 return self._redact(result, servers=servers)
         except TimeoutError:
             return {'ok': False, 'code': 'timeout', 'error': 'O servidor MCP excedeu o tempo limite. Confira a inicialização do processo e aumente o limite se o primeiro uso ainda baixa dependências.'}
-        except Exception:
+        except Exception as exc:
             # Keep process output private; classify only known failure patterns.
             details = ''
             if stderr is not None:
@@ -136,6 +137,19 @@ class MCPRuntime:
                     details = stderr.read(24000)
                 except Exception:
                     pass
+            else:
+                pending = [exc]
+                while pending:
+                    failure = pending.pop()
+                    status = getattr(getattr(failure, 'response', None), 'status_code', None)
+                    if status in (401, 403):
+                        details = 'unauthorized'
+                        break
+                    if isinstance(failure, BaseExceptionGroup):
+                        pending.extend(failure.exceptions)
+                if not details:
+                    return {'ok': False, 'code': 'connection_failed',
+                            'error': 'O servidor MCP remoto não respondeu. Confira o endereço HTTPS e a conexão.'}
             return self._connection_error(details)
         finally:
             if stderr is not None:
@@ -147,7 +161,7 @@ class MCPRuntime:
         if 'could not read package.json' in lowered and 'enoent' in lowered:
             return {'ok': False, 'code': 'dependency_install_failed',
                     'error': 'O npm não concluiu a instalação temporária deste MCP (cache incompleto). Tente novamente; se persistir, repare o cache npm e reinstale o MCP.'}
-        if 'module_not_found' in lowered or 'err_module_not_found' in lowered:
+        if 'module_not_found' in lowered or 'modulenotfounderror' in lowered:
             return {'ok': False, 'code': 'dependency_missing',
                     'error': 'Falta uma dependência do servidor MCP. Reinstale o pacote pelo Marketplace e teste de novo.'}
         if re.search(r'\b(401|unauthorized|not authenticated|invalid token)\b', lowered):
@@ -253,3 +267,60 @@ class MCPRuntime:
         # No persistent children: each operation closes the SDK's owned subprocess.
         with self._lock:
             self._closed = True
+
+
+def repair_mcp_connection(ident: str) -> dict:
+    """Diagnose, try a known launcher repair, and save only after it responds."""
+    import elo_config
+    import mcp_presets
+
+    servers = elo_config.get_runtime_mcp_servers()
+    server = next((item for item in servers if item.get("id") == ident and item.get("enabled")), None)
+    result = MCPRuntime(lambda: servers).test_connection(ident)
+    code = result.get("code")
+    if server is None or server.get("url") or code not in {
+        "command_missing", "dependency_missing", "dependency_install_failed", "package_unavailable",
+    }:
+        return result
+
+    original = server.get("command", "").strip()
+    command = original.strip('"')
+    args = list(server.get("args") or [])
+    replacement = None
+    try:
+        if command != original and os.path.isfile(command):
+            replacement = command, args
+        else:
+            replacement = mcp_presets.repair_managed_launcher(server, code)
+        if replacement is None and code == "command_missing":
+            basename = Path(command).name.lower()
+            if basename in {"node", "node.exe", "npx", "npx.cmd", "npx.exe",
+                            "python", "python.exe", "python3", "python3.exe"}:
+                local = shutil.which(basename)
+                if local:
+                    replacement = local, args
+    except RuntimeError as exc:
+        return {**result, "repair_error": str(exc)}
+    except (OSError, ValueError):
+        return {**result, "repair_error": "Não foi possível restaurar o executável gerenciado."}
+    if replacement is None:
+        return result
+
+    command, args = replacement
+    candidate = {**server, "command": command, "args": args}
+    tested = MCPRuntime(lambda: [candidate]).test_connection(ident)
+    if not tested["ok"]:
+        return {**tested, "repair_error": "O executável alternativo também falhou no teste."}
+
+    with elo_config.LOCK:
+        latest = next((item for item in elo_config.get_runtime_mcp_servers() if item.get("id") == ident), None)
+        if latest != server:
+            return {"ok": False, "code": "configuration_changed",
+                    "error": "A configuração mudou durante o reparo. Teste novamente."}
+        public = elo_config.get_config()["mcp_servers"]
+        for item in public:
+            if item.get("id") == ident:
+                item.update(command=command, args=args)
+                break
+        saved = elo_config.save_config({"mcp_servers": public})
+    return {**tested, "repaired": True, "config": saved}

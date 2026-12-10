@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#090c14" />
+    <meta name="author" content="Jones Moraes" />
+    <title>ULTRON Neural · Android</title>
+  </head>
+  <body>
+    <main class="mobile-shell" id="android-chat">
+      <header class="topbar">
+        <div class="brand-mark" aria-hidden="true">U</div>
+        <div class="brand-copy">
+          <strong>ULTRON <span>NEURAL</span></strong>
+          <small>Assistente pessoal</small>
+        </div>
+        <button class="icon-button" id="key-button" type="button" aria-label="Configurar chave Gemini" title="Configurar chave Gemini">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a5 5 0 1 1 3.9 1.9L9 18H7v2H5v-2.2l4.5-4.5A5 5 0 0 1 7 14Z"/><circle cx="14" cy="7" r="1"/></svg>
+        </button>
+      </header>
+
+      <div class="connection-strip" id="connection-status" role="status" aria-live="polite">
+        <span class="status-dot"></span><span id="connection-label">Abrindo o ULTRON neste aparelho…</span>
+      </div>
+
+      <button class="remote-connect" id="remote-connect" type="button">Conectar ao PC</button>
+
+      <nav class="local-tabs" aria-label="Áreas do ULTRON">
+        <button class="local-tab is-active" type="button" data-view="chat">Conversa</button>
+        <button class="local-tab" type="button" data-view="memory">Memórias</button>
+        <button class="local-tab" type="button" data-view="diary">Diário</button>
+        <button class="local-tab" type="button" data-view="usage">Uso</button>
+      </nav>
+
+      <section class="conversation" id="conversation-log" aria-label="Conversa" aria-live="polite" data-panel="chat">
+        <article class="message assistant-message">
+          <span class="message-author">ULTRON</span>
+          <p>Olá, Jones. Este app está abrindo no próprio Android. Configure sua chave Gemini para começar uma conversa.</p>
+        </article>
+      </section>
+
+      <section class="local-records" id="local-records" aria-label="Registros locais" data-panel="records" hidden>
+        <div class="records-heading"><h1 id="records-title">Memórias</h1><span>Salvo com criptografia neste aparelho</span></div>
+        <form class="record-form" id="record-form">
+          <label class="sr-only" for="record-title">Título</label>
+          <input id="record-title" maxlength="120" placeholder="Título" required />
+          <label class="sr-only" for="record-content">Conteúdo</label>
+          <textarea id="record-content" rows="3" maxlength="12000" placeholder="Escreva uma memória…" required></textarea>
+          <button class="record-save" type="submit">Salvar neste aparelho</button>
+        </form>
+        <div class="record-list" id="record-list" aria-live="polite"></div>
+      </section>
+
+      <section class="usage-panel" id="usage-panel" aria-label="Uso do Gemini" hidden>
+        <div class="records-heading"><h1>Uso do Gemini</h1><span id="usage-month">Este mês</span></div>
+        <div class="usage-counters">
+          <article><span>Tokens de texto</span><strong id="text-usage">0</strong></article>
+          <article><span>Voz Live</span><strong id="voice-usage">0 min</strong></article>
+        </div>
+        <form class="record-form usage-form" id="usage-form">
+          <label for="text-limit">Limite mensal de tokens (opcional)</label>
+          <input id="text-limit" type="number" min="1" step="100" inputmode="numeric" placeholder="Sem limite definido" />
+          <label for="voice-limit">Limite mensal de voz em minutos (opcional)</label>
+          <input id="voice-limit" type="number" min="1" step="1" inputmode="numeric" placeholder="Sem limite definido" />
+          <button class="record-save" type="submit">Salvar limites</button>
+        </form>
+        <p class="usage-disclaimer">Os limites são locais e ajudam a controlar o uso. O provedor pode cobrar conforme o plano da sua chave Gemini.</p>
+      </section>
+
+      <div class="notice" id="android-notice" role="status" hidden></div>
+
+      <form class="composer" id="android-chat-form">
+        <button class="icon-button voice-button" id="voice-button" type="button" aria-label="Iniciar conversa por voz" title="Conversa por voz">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
+        </button>
+        <label class="sr-only" for="android-chat-input">Mensagem</label>
+        <textarea id="android-chat-input" rows="1" maxlength="12000" placeholder="Escreva uma mensagem…" autocomplete="off"></textarea>
+        <button class="send-button" id="send-button" type="submit" aria-label="Enviar mensagem">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Zm3 8h14"/></svg>
+        </button>
+      </form>
+      <footer class="footer-note">A chave fica protegida neste aparelho. O Windows não precisa estar ligado.</footer>
+    </main>
+    <script type="module" src="/src/android/entry.ts"></script>
+  </body>
+</html>

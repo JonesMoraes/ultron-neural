@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
-from mcp_runtime import MCPRuntime
+from mcp_runtime import MCPRuntime, repair_mcp_connection
 
 
 class McpDiagnosticTests(unittest.TestCase):
@@ -55,3 +55,56 @@ class McpDiagnosticTests(unittest.TestCase):
                     'args':['-c','import time; time.sleep(10)']}
         runtime = MCPRuntime(lambda:[selected],timeout=1)
         self.assertEqual(runtime.test_connection('fixture')['code'],'timeout')
+
+    def test_repair_replaces_missing_managed_launcher_only_after_successful_test(self):
+        import elo_config
+        import mcp_presets
+
+        preset = mcp_presets._catalog_entry('everything-mcp')
+        legacy_launcher = str(Path(tempfile.gettempdir()) / 'ultron-missing-runtime-4721' / 'npx.cmd')
+        server = {
+            'id': preset['id'], 'name': 'Custom name', 'enabled': True,
+            'command': legacy_launcher, 'args': ['-y', f"{preset['package']}@{preset['version']}", '--custom'],
+            'env': {'CUSTOM': 'vault-value'},
+        }
+        public = {**server, 'env': {'CUSTOM': '••••'}}
+        with patch.object(elo_config, 'get_runtime_mcp_servers', return_value=[server]), \
+                patch.object(elo_config, 'get_config', return_value={'mcp_servers': [public]}), \
+                patch.object(mcp_presets, 'install_npm_package', return_value=Path(sys.executable)) as install, \
+                patch.object(MCPRuntime, '_run', return_value=[{'name': 'test'}]) as probe, \
+                patch.object(elo_config, 'save_config', side_effect=lambda updates: updates) as save:
+            result = repair_mcp_connection(server['id'])
+
+        self.assertTrue(result['repaired'])
+        self.assertEqual(result['tool_count'], 1)
+        install.assert_called_once()
+        self.assertEqual(probe.call_args.args[0]['env'], {'CUSTOM': 'vault-value'})
+        updated = save.call_args.args[0]['mcp_servers'][0]
+        self.assertEqual(updated['args'], ['--custom'])
+        self.assertEqual(updated['env'], {'CUSTOM': '••••'})
+        self.assertEqual(updated['name'], 'Custom name')
+        self.assertEqual(server['command'], legacy_launcher)
+
+    def test_repair_keeps_custom_commands_and_failed_replacements_unsaved(self):
+        import elo_config
+        import mcp_presets
+
+        preset = mcp_presets._catalog_entry('everything-mcp')
+        server = {
+            'id': preset['id'], 'enabled': True, 'command': 'missing-custom-mcp-4721',
+            'args': ['--custom'], 'env': {},
+        }
+        with patch.object(elo_config, 'get_runtime_mcp_servers', return_value=[server]), \
+                patch.object(mcp_presets, 'install_npm_package', return_value=Path(sys.executable)) as install, \
+                patch.object(MCPRuntime, '_run', return_value={'ok': False, 'code': 'connection_failed'}), \
+                patch.object(elo_config, 'save_config') as save:
+            self.assertEqual(repair_mcp_connection(server['id'])['code'], 'command_missing')
+            install.assert_not_called()
+
+            server.update(command='missing-folder/npx.cmd',
+                          args=['-y', f"{preset['package']}@{preset['version']}"])
+            result = repair_mcp_connection(server['id'])
+            self.assertEqual(result['code'], 'connection_failed')
+            self.assertIn('também falhou', result['repair_error'])
+            install.assert_called_once()
+            save.assert_not_called()

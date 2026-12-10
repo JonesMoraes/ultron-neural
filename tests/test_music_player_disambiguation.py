@@ -23,20 +23,16 @@ class TestMusicPlayerDisambiguation(unittest.TestCase):
         ):
             self.assertIn("Nuvens", elo_tools.get_active_music_context_hint())
 
-    def test_explicit_internal_player_selection_plays_locally(self):
-        """Quando o usuário pede expressamente no player interno ou sua favorita, toca localmente."""
+    def test_generic_internal_player_request_opens_track_browser_without_choosing_a_favorite(self):
+        """Sem título de faixa, abre o buscador em vez de selecionar uma favorita implícita."""
         with (
             patch("elo_music.is_playing", return_value=False),
+            patch("elo_music.seed_bundled_tracks", return_value=[]),
+            patch("elo_music.list_tracks", return_value=[]),
+            patch("elo_music._load_library_config", return_value={"external_folders": []}),
         ):
-            # Favorite track
-            res_fav = elo_tools.play_music(favorite=True)
-            self.assertIn("Highway to Hell", res_fav)
-
-            # Explicit internal player phrase
             res_internal = elo_tools.play_music(song_name="no seu player")
-            self.assertTrue(
-                "Highway to Hell" in res_internal or "player interno" in res_internal or "Buscador" in res_internal
-            )
+            self.assertIn("Buscador", res_internal)
 
 
 if __name__ == "__main__":

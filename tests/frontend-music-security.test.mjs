@@ -20,7 +20,7 @@ function setup(t,track){
 test('music title and artist are inert text in the card and tooltip',t=>{
   const title='<img src=x onerror="bad()">';
   const artist='" onmouseover="bad()"><script>bad()</script>& Áudio';
-  const w=setup(t,{title,artist,is_favorite:false});
+  const w=setup(t,{title,artist});
   w.renderMusicHud();
   const hud=w.hudMusicContainer;
   assert.equal(hud.querySelectorAll('img,script,[onerror],[onmouseover]').length,0);
@@ -30,13 +30,13 @@ test('music title and artist are inert text in the card and tooltip',t=>{
     assert.equal(node.getAttribute('title'),value);
   }
 });
-test('safe music metadata keeps the existing controls and playback state working',t=>{
+test('legacy favorite metadata is ignored and music controls keep working',t=>{
   const w=setup(t,{title:'Canção & Voz',artist:'Artista de teste',is_favorite:true});
   let resumed=0,paused=0,stopped=0;
   Object.assign(w,{resumeMusic(){resumed++;},pauseMusic(){paused++;},stopMusic(){stopped++;}});
   w.renderMusicHud();
   assert.equal(w.hudMusicContainer.querySelector('.hud-music-title').textContent,'Canção & Voz');
-  assert.ok(w.hudMusicContainer.querySelector('.hud-music-badge-fav'));
+  assert.equal(w.hudMusicContainer.querySelector('.hud-music-badge-fav'),null);
   w.document.getElementById('hud-music-play-pause-btn').click();
   assert.equal(resumed,1);
   w.isMusicPlaying=true;w.renderMusicHud();
@@ -94,7 +94,7 @@ test('word projection treats accessibility label and animated characters as text
 });
 
 test('music HUD supports free screen dragging, preserves position across re-renders, ignores buttons, and resets on dblclick', t => {
-  const w = setup(t, { title: 'Consciência Digital', artist: 'Moreira Labs', is_favorite: false });
+  const w = setup(t, { title: 'Consciência Digital', artist: 'Jones Moraes' });
   Object.defineProperty(w, 'innerWidth', { value: 1280, configurable: true });
   Object.defineProperty(w, 'innerHeight', { value: 720, configurable: true });
   const hud = w.hudMusicContainer;
@@ -121,7 +121,7 @@ test('music HUD supports free screen dragging, preserves position across re-rend
   assert.equal(hud.style.top, '270px');
 
   // Re-rendering (next track / pause) keeps dragged coordinates
-  w.currentMusicTrack = { title: 'Highway to Hell', artist: 'AC/DC', is_favorite: true };
+  w.currentMusicTrack = { title: 'Próxima Canção', artist: 'Artista' };
   w.renderMusicHud();
   assert.equal(hud.style.left, '420px');
   assert.equal(hud.style.top, '270px');
@@ -216,8 +216,7 @@ test('clicking close X stops and unloads audio in both Player and Browser views 
   const track2 = {
     filename: 'Consciência Digital.mp3',
     title: 'Consciência Digital',
-    artist: 'Moreira Labs',
-    is_favorite: false,
+    artist: 'Jones Moraes',
     path: 'C:/musicas/Consciência Digital.mp3',
   };
   const { w, mockAudio, fetchCalls } = setupPlaybackEngine(t, { tracksList: [track2] });
@@ -253,11 +252,10 @@ test('clicking close X stops and unloads audio in both Player and Browser views 
 
 test('skipToNextTrack preserves playback when backend omits track field and syncs played tracks', async t => {
   const track1 = {
-    filename: 'AC DC - Highway to Hell.mp3',
-    title: 'Highway to Hell',
-    artist: 'AC/DC',
-    is_favorite: true,
-    path: 'C:/musicas/AC DC - Highway to Hell.mp3',
+    filename: 'First Track.mp3',
+    title: 'First Track',
+    artist: 'Test Artist',
+    path: 'C:/musicas/First Track.mp3',
   };
   const { w, mockAudio, fetchCalls } = setupPlaybackEngine(t, {
     track: track1,
@@ -278,8 +276,7 @@ test('idle tab unload does not wipe backend playback state, whereas active tab a
   const track2 = {
     filename: 'Consciência Digital.mp3',
     title: 'Consciência Digital',
-    artist: 'Moreira Labs',
-    is_favorite: false,
+    artist: 'Jones Moraes',
     path: 'C:/musicas/Consciência Digital.mp3',
   };
   w.playMusicTrack(track2, '/api/music/stream?file=cd.mp3');

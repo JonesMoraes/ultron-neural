@@ -8,6 +8,10 @@ export default defineConfig({
   build: {
     outDir: "dist",
     rollupOptions: {
+      input: {
+        desktop: "index.html",
+        android: "android.html",
+      },
       output: {
         manualChunks(id) {
           if (id.includes("/node_modules/three/")) return "vendor-three";

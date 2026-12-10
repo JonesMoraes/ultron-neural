@@ -1,6 +1,9 @@
 import os
 import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -105,14 +108,33 @@ class VisionModeTests(unittest.TestCase):
             loop.close()
 
     def test_computer_screenshot_captures_bytes_and_meta(self):
-        res = elo_tools.computer_screenshot()
-        self.assertIn("sucesso", res.lower())
-        shot_bytes, meta = elo_tools.get_last_computer_screenshot()
-        self.assertIsNotNone(shot_bytes)
-        self.assertGreater(len(shot_bytes), 100)
-        self.assertIn("width", meta)
-        self.assertIn("height", meta)
+        from PIL import Image
+
+        image = Image.new("RGB", (64, 32), "blue")
+        engine = Mock()
+        engine.find_window.return_value = {"hwnd": 987654, "title": "Janela de teste"}
+
+        def capture(hwnd, *, output_path, **options):
+            path = Path(output_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            image.save(path)
+            return image
+
+        engine.capture_window.side_effect = PermissionError("cache de teste indisponível")
         elo_tools.clear_last_computer_screenshot()
+        self.addCleanup(elo_tools.clear_last_computer_screenshot)
+        with tempfile.TemporaryDirectory() as data_dir, \
+                patch.dict(os.environ, {"ELO_DATA_DIR": data_dir}), \
+                patch.object(elo_tools, "_get_computer_engine", return_value=engine), \
+                patch.object(elo_tools, "_on_image_hud", None):
+            self.assertIn("erro", elo_tools.computer_screenshot().lower())
+            engine.capture_window.side_effect = capture
+            self.assertIn("sucesso", elo_tools.computer_screenshot().lower())
+            shot_bytes, meta = elo_tools.get_last_computer_screenshot()
+            self.assertGreater(len(shot_bytes), 100)
+            self.assertEqual((meta["width"], meta["height"]), (64, 32))
+            self.assertEqual(Path(meta["path"]).parent, Path(data_dir).resolve() / "cache" / "sol_vision")
+            elo_tools.clear_last_computer_screenshot()
         shot_cleared, _ = elo_tools.get_last_computer_screenshot()
         self.assertIsNone(shot_cleared)
 

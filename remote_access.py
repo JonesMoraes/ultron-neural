@@ -23,6 +23,10 @@ def find_cloudflared():
     executable = shutil.which("cloudflared")
     if executable:
         return executable
+    app = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+    bundled = app / "mcp-bundle/cloudflared/cloudflared.exe"
+    if bundled.is_file():
+        return str(bundled)
     for variable in ("ProgramFiles", "ProgramFiles(x86)"):
         if os.environ.get(variable):
             candidate = Path(os.environ[variable]) / "cloudflared/cloudflared.exe"

@@ -35,7 +35,9 @@ document.getElementById("mcp-connected-list")?.addEventListener("change", event 
 });
 document.getElementById("mcp-repo-grid")?.addEventListener("change", () => markIntegrationChange());
 document.getElementById("setting-mcp")?.addEventListener("input", () => markIntegrationChange());
-document.getElementById("mcp-form-save-btn")?.addEventListener("click", () => window.setTimeout(markIntegrationChange, 0));
+document.getElementById("mcp-form-save-btn")?.addEventListener("click", event => {
+  if (event.currentTarget.dataset.guided !== "true") window.setTimeout(markIntegrationChange, 0);
+});
 document.getElementById("mcp-form-delete-btn")?.addEventListener("click", () => window.setTimeout(markIntegrationChange, 0));
 
 async function fetchConfig() {

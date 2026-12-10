@@ -1,7 +1,7 @@
 {
   "name": "ultron-neural-ui",
-  "author": "Moreira Labs",
-  "homepage": "https://moreiralabs.com.br",
+  "author": "Jones Moraes",
+  "homepage": "https://github.com/JonesMoraes/ultron-neural",
   "private": true,
   "version": "0.1.0",
   "type": "module",

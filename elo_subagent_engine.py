@@ -8,6 +8,7 @@ e notificando Dani por voz.
 
 from __future__ import annotations
 
+import contextvars
 import datetime
 import json
 import logging
@@ -150,7 +151,12 @@ def dispatch_subagent_task(
                     _subagent_tasks[task_id]["output_tail"] = str(e)
                     _notify_hud(_subagent_tasks[task_id])
 
-    t = threading.Thread(target=_run_worker, name=f"subagent-worker-{task_id}", daemon=True)
+    # A thread nova nasce sem o contexto da conversa; copiar o contexto mantém a persona
+    # (ELO/JINX) para que HUD e avisos de conclusão cheguem ao cliente certo.
+    worker_ctx = contextvars.copy_context()
+    t = threading.Thread(
+        target=worker_ctx.run, args=(_run_worker,), name=f"subagent-worker-{task_id}", daemon=True
+    )
     t.start()
 
     return dict(task_record)

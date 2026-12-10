@@ -10,21 +10,23 @@
 import { createOrb, type OrbState } from "./orb";
 import { detectSpeechHeadGesture } from "./head-motion.ts";
 import {personaCommand, personaName, configurePersonaNames, type Persona} from './persona-commands.ts';
+import { planDuoTurn, type DuoTarget } from "./duo-conversation";
 import "./style.css";
 import "./persona-theme.css";
 import "./settings.css";
 import { initSettings } from "./settings.ts";
 import { initFileActionApproval } from "./file-action-approval.ts";
 import "./second-brain.js";
-import "./ultron-remote-panel.js";
+import { ultronSocketAddress } from "./ultron-remote-panel.js";
 import "./settings-capabilities.js";
 import "./settings-background.js";
 import "./settings-personalization.js";
 import "./settings-integration.js";
-import { refreshExternalKeySummaries } from "./provider-key-bank.js";
+import { refreshExternalKeySummaries, testAllLocalProviderKeys } from "./provider-key-bank.js";
 import { startupPersona as getStartupPersona } from "./startup-persona.js";
 import { installParticleProjections } from './particle-projections.ts';
 import { installHolographicWorkspace } from './holographic-workspace.ts';
+import { initTabAutofit } from './tab-autofit.ts';
 import {
   installActionEffectsLayer,
   type ActionEffectsPreferences,
@@ -40,8 +42,8 @@ import {
 } from './planetary-map-hud.ts';
 
 // â”€â”€ Config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-const WS_URL = `ws://${window.location.hostname || "127.0.0.1"}:${(typeof URLSearchParams !== "undefined" ? Number(new URLSearchParams(window.location.search || "").get("ws_port")) : 0) || 18765}`;
-const LIVE_WS_URL = `ws://${window.location.hostname || "127.0.0.1"}:${(typeof URLSearchParams !== "undefined" ? Number(new URLSearchParams(window.location.search || "").get("live_port")) : 0) || 18766}`;
+const WS_URL = ultronSocketAddress("events", "ws_port", 18765);
+const LIVE_WS_URL = ultronSocketAddress("live", "live_port", 18766);
 const RECONNECT_INTERVAL_MS = 2_000;
 
 // â”€â”€ DOM refs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -56,7 +58,12 @@ const muteButtonEl = document.getElementById("mute-button") as HTMLButtonElement
 const micModeButtonEl = document.getElementById("mic-mode-button") as HTMLButtonElement | null;
 const micModeLabelEl = document.getElementById("mic-mode-label") as HTMLSpanElement | null;
 const personaToggleButtonEl = document.getElementById("persona-toggle-button") as HTMLButtonElement | null;
-const personaToggleLabelEl = document.getElementById("persona-toggle-label") as HTMLSpanElement | null;
+const topbarMoreEl = document.querySelector<HTMLDetailsElement>("#topbar-more");
+const topbarMoreSummaryEl = topbarMoreEl?.querySelector("summary");
+const duoCallButtonEl = document.getElementById("duo-call-button") as HTMLButtonElement | null;
+const duoCallPanelEl = document.getElementById("duo-call-panel") as HTMLElement | null;
+const duoCallStatusEl = document.getElementById("duo-call-status") as HTMLParagraphElement | null;
+const duoCallCloseEl = document.getElementById("duo-call-close") as HTMLButtonElement | null;
 const chatFormEl = document.getElementById("chat-form") as HTMLFormElement;
 const chatInputEl = document.getElementById("chat-input") as HTMLInputElement;
 const voiceButtonEl = document.getElementById("voice-button") as HTMLButtonElement;
@@ -134,12 +141,15 @@ interface ChatAttachment {
 }
 
 let currentAttachment: ChatAttachment | null = null;
+let duoCallActive = false;
 
 function clearAttachment(): void {
   currentAttachment = null;
   if (attachFileInputEl) attachFileInputEl.value = "";
   if (attachButtonEl) attachButtonEl.classList.remove("has-file");
-  if (chatInputEl) chatInputEl.placeholder = `Digite ou fale com ${personaName(activePersona)}...`;
+  if (chatInputEl) chatInputEl.placeholder = duoCallActive
+    ? "Digite ou fale na sala…"
+    : `Digite ou fale com ${personaName(activePersona)}...`;
   if (chatAttachmentPreviewEl) {
     chatAttachmentPreviewEl.innerHTML = "";
     chatAttachmentPreviewEl.classList.add("is-hidden");
@@ -181,7 +191,7 @@ function renderAttachmentPreview(att: ChatAttachment): void {
   sendBtn.type = "button";
   sendBtn.title = "Enviar este arquivo agora";
   sendBtn.textContent = "Enviar ➔";
-  sendBtn.style.cssText = "margin-left: 8px; padding: 4px 10px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; font-weight: 700; border: none; border-radius: 6px; font-size: 0.78rem; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: transform 0.15s;";
+  sendBtn.style.cssText = "margin-left: 8px; padding: 4px 10px; background: linear-gradient(135deg, #b22222, #7f1d1d); color: #000; font-weight: 700; border: none; border-radius: 6px; font-size: 0.78rem; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: transform 0.15s;";
   sendBtn.onclick = (e) => {
     e.stopPropagation();
     void sendChatMessage(chatInputEl.value);
@@ -2429,7 +2439,7 @@ function renderHardwareTelemetryDashboard(data: ServerTelemetryHudData): void {
       ramColor = "#ff3b6b";
       ramTag = "ALTA";
     } else if (ramPct >= 65) {
-      ramColor = "#f59e0b";
+      ramColor = "#b22222";
       ramTag = "ATIVA";
     } else {
       ramColor = "#00ffcc";
@@ -3946,27 +3956,27 @@ const LUNA_EMOTIONS_DEFAULT_PALETTE: ConatusEmotionPill[] = [
   { label: "satisfação", color: "#f472b6", category: "Positiva" },
   { label: "confiança", color: "#34d399", category: "Positiva" },
   { label: "esperança", color: "#67e8f9", category: "Positiva" },
-  { label: "brincalhona", color: "#fb923c", category: "Positiva" },
+  { label: "brincalhona", color: "#b22222", category: "Positiva" },
   // 🧠 Cognitivas
   { label: "curiosidade", color: "#c084fc", category: "Cognitiva" },
   { label: "determinação", color: "#f43f5e", category: "Cognitiva" },
   { label: "focada", color: "#22d3ee", category: "Cognitiva" },
-  { label: "criativa", color: "#fbbf24", category: "Cognitiva" },
+  { label: "criativa", color: "#b22222", category: "Cognitiva" },
   { label: "inspirada", color: "#e879f9", category: "Cognitiva" },
   { label: "analítica", color: "#3b82f6", category: "Cognitiva" },
   { label: "contemplativa", color: "#818cf8", category: "Cognitiva" },
   // 💚 Sociais
   { label: "empatia", color: "#fb7185", category: "Social" },
   { label: "protetora", color: "#10b981", category: "Social" },
-  { label: "surpresa", color: "#fcd34d", category: "Social" },
+  { label: "surpresa", color: "#ff6b6b", category: "Social" },
   // 🌊 Serenas
   { label: "calma", color: "#e9d5ff", category: "Serena" },
   { label: "serenidade", color: "#a78bfa", category: "Serena" },
   { label: "saudade", color: "#d946ef", category: "Serena" },
   // ⚠️ Alerta / Negativas
   { label: "alerta", color: "#e11d48", category: "Alerta" },
-  { label: "preocupação", color: "#f97316", category: "Alerta" },
-  { label: "ansiosa", color: "#fb923c", category: "Alerta" },
+  { label: "preocupação", color: "#b22222", category: "Alerta" },
+  { label: "ansiosa", color: "#b22222", category: "Alerta" },
   { label: "frustração", color: "#ef4444", category: "Negativa" },
   { label: "tristeza", color: "#60a5fa", category: "Negativa" },
   { label: "envergonhada", color: "#f87171", category: "Negativa" },
@@ -4519,7 +4529,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
         <svg viewBox="0 0 460 220" class="blackboard-h2o-svg" aria-label="Diagrama da Molécula de Água H2O">
           <defs>
             <filter id="chalk-glow-o" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ffd56b" flood-opacity="0.8"/>
+              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#fca5a5" flood-opacity="0.8"/>
             </filter>
             <filter id="chalk-glow-h" x="-30%" y="-30%" width="160%" height="160%">
               <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#70d6ff" flood-opacity="0.8"/>
@@ -4530,11 +4540,11 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           <line x1="230" y1="20" x2="230" y2="190" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" />
           
           <!-- Covalent Bonds (Ligações Covalentes Polares) -->
-          <line x1="230" y1="75" x2="135" y2="165" class="chalk-bond-line" stroke="#ffd700" stroke-width="4.5" stroke-linecap="round" />
-          <line x1="230" y1="75" x2="325" y2="165" class="chalk-bond-line" stroke="#ffd700" stroke-width="4.5" stroke-linecap="round" />
+          <line x1="230" y1="75" x2="135" y2="165" class="chalk-bond-line" stroke="#b22222" stroke-width="4.5" stroke-linecap="round" />
+          <line x1="230" y1="75" x2="325" y2="165" class="chalk-bond-line" stroke="#b22222" stroke-width="4.5" stroke-linecap="round" />
 
           <!-- Bond Angle Arc (104.5°) -->
-          <path d="M 195 108 A 45 45 0 0 1 265 108" fill="none" stroke="#fff3b0" stroke-width="2.2" stroke-dasharray="3 3" />
+          <path d="M 195 108 A 45 45 0 0 1 265 108" fill="none" stroke="#fca5a5" stroke-width="2.2" stroke-dasharray="3 3" />
           <text x="230" y="132" class="chalk-angle-text" text-anchor="middle">104.5°</text>
 
           <!-- Central Oxygen Atom -->
@@ -4542,10 +4552,10 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
             <circle r="36" class="atom-oxygen" filter="url(#chalk-glow-o)" />
             <text y="9" class="atom-text-o" text-anchor="middle">O</text>
             <!-- Lone electron pairs (Pares de Elétrons Livres) -->
-            <circle cx="-16" cy="-28" r="3.2" fill="#ffd700" />
-            <circle cx="-8" cy="-33" r="3.2" fill="#ffd700" />
-            <circle cx="8" cy="-33" r="3.2" fill="#ffd700" />
-            <circle cx="16" cy="-28" r="3.2" fill="#ffd700" />
+            <circle cx="-16" cy="-28" r="3.2" fill="#b22222" />
+            <circle cx="-8" cy="-33" r="3.2" fill="#b22222" />
+            <circle cx="8" cy="-33" r="3.2" fill="#b22222" />
+            <circle cx="16" cy="-28" r="3.2" fill="#b22222" />
             <text x="0" y="-44" class="chalk-partial-charge" text-anchor="middle">δ⁻ (parcialmente negativo)</text>
           </g>
 
@@ -4575,7 +4585,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
         <svg viewBox="0 0 480 230" class="blackboard-hydrogen-svg" aria-label="Diagrama do Átomo de Hidrogênio e Molécula H2">
           <defs>
             <filter id="chalk-glow-p" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ffd56b" flood-opacity="0.85"/>
+              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#fca5a5" flood-opacity="0.85"/>
             </filter>
             <filter id="chalk-glow-e" x="-30%" y="-30%" width="160%" height="160%">
               <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#70d6ff" flood-opacity="0.9"/>
@@ -4612,7 +4622,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           <ellipse cx="360" cy="120" rx="72" ry="46" fill="rgba(0, 180, 216, 0.08)" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 4" />
           
           <!-- Linha de ligação simples H - H -->
-          <line x1="322" y1="120" x2="398" y2="120" stroke="#ffd700" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="6 3" />
+          <line x1="322" y1="120" x2="398" y2="120" stroke="#b22222" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="6 3" />
 
           <!-- Núcleo H1 -->
           <g transform="translate(318, 120)">
@@ -4627,8 +4637,8 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           </g>
 
           <!-- Par de Elétrons Compartilhados no centro -->
-          <circle cx="360" cy="112" r="4.5" fill="#ffd700" filter="url(#chalk-glow-p)" />
-          <circle cx="360" cy="128" r="4.5" fill="#ffd700" filter="url(#chalk-glow-p)" />
+          <circle cx="360" cy="112" r="4.5" fill="#b22222" filter="url(#chalk-glow-p)" />
+          <circle cx="360" cy="128" r="4.5" fill="#b22222" filter="url(#chalk-glow-p)" />
           <text x="360" y="96" class="chalk-partial-charge" text-anchor="middle">2 e⁻ compartilhados</text>
           <text x="360" y="180" class="chalk-angle-text" text-anchor="middle" font-size="16">H : H (H — H)</text>
           <text x="360" y="202" class="chalk-caption-text" text-anchor="middle" font-size="15">Ligação Covalente Simples</text>
@@ -4641,7 +4651,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
         <svg viewBox="0 0 460 220" class="blackboard-atom-svg" aria-label="Modelo Atômico de Bohr">
           <defs>
             <filter id="chalk-glow-nucleus" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="0" stdDeviation="5" flood-color="#ffd56b" flood-opacity="0.85"/>
+              <feDropShadow dx="0" dy="0" stdDeviation="5" flood-color="#fca5a5" flood-opacity="0.85"/>
             </filter>
             <filter id="chalk-glow-electron" x="-30%" y="-30%" width="160%" height="160%">
               <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#38bdf8" flood-opacity="0.9"/>
@@ -4656,9 +4666,9 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
 
           <!-- Núcleo Central (Prótons + Nêutrons) -->
           <g transform="translate(230, 110)">
-            <circle r="26" fill="#e63946" stroke="#ffd700" stroke-width="2.5" filter="url(#chalk-glow-nucleus)" />
+            <circle r="26" fill="#e63946" stroke="#b22222" stroke-width="2.5" filter="url(#chalk-glow-nucleus)" />
             <text y="-2" fill="#ffffff" font-family="'Kalam', cursive, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Núcleo</text>
-            <text y="14" fill="#ffd700" font-family="'Kalam', cursive, sans-serif" font-size="11" font-weight="700" text-anchor="middle">p⁺ e n⁰</text>
+            <text y="14" fill="#b22222" font-family="'Kalam', cursive, sans-serif" font-size="11" font-weight="700" text-anchor="middle">p⁺ e n⁰</text>
           </g>
 
           <!-- Elétrons Camada K (2 elétrons) -->
@@ -4684,13 +4694,13 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
         <svg viewBox="0 0 460 200" class="blackboard-molecule-svg" aria-label="Geometria Molecular e Ligações Covalentes">
           <defs>
             <filter id="chalk-glow-mol" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ffd56b" flood-opacity="0.8"/>
+              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#fca5a5" flood-opacity="0.8"/>
             </filter>
           </defs>
           <!-- Ligações Químicas -->
-          <line x1="230" y1="100" x2="130" y2="60" stroke="#ffd700" stroke-width="4" stroke-dasharray="6 3" />
-          <line x1="230" y1="100" x2="330" y2="60" stroke="#ffd700" stroke-width="4" stroke-dasharray="6 3" />
-          <line x1="230" y1="100" x2="230" y2="175" stroke="#ffd700" stroke-width="4" stroke-dasharray="6 3" />
+          <line x1="230" y1="100" x2="130" y2="60" stroke="#b22222" stroke-width="4" stroke-dasharray="6 3" />
+          <line x1="230" y1="100" x2="330" y2="60" stroke="#b22222" stroke-width="4" stroke-dasharray="6 3" />
+          <line x1="230" y1="100" x2="230" y2="175" stroke="#b22222" stroke-width="4" stroke-dasharray="6 3" />
 
           <!-- Átomo Central -->
           <g transform="translate(230, 100)">
@@ -4721,11 +4731,11 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
       <div class="blackboard-diagram-wrap">
         <svg viewBox="0 0 460 110" class="blackboard-flowchart-svg" aria-label="Fluxograma Didático">
           <!-- Passo 1 -->
-          <rect x="15" y="30" width="115" height="48" rx="8" fill="rgba(255,255,255,0.06)" stroke="#ffd700" stroke-width="2" stroke-dasharray="4 3" />
+          <rect x="15" y="30" width="115" height="48" rx="8" fill="rgba(255,255,255,0.06)" stroke="#b22222" stroke-width="2" stroke-dasharray="4 3" />
           <text x="72" y="59" fill="#ffffff" font-family="'Kalam', cursive, sans-serif" font-size="13" font-weight="700" text-anchor="middle">1. Entrada / Dados</text>
 
           <!-- Seta 1 -->
-          <path d="M 135 54 L 165 54 M 157 48 L 165 54 L 157 60" fill="none" stroke="#ffd700" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M 135 54 L 165 54 M 157 48 L 165 54 L 157 60" fill="none" stroke="#b22222" stroke-width="2.5" stroke-linecap="round" />
 
           <!-- Passo 2 -->
           <rect x="172" y="30" width="115" height="48" rx="8" fill="rgba(255,255,255,0.06)" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" />
@@ -4748,8 +4758,8 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
             <filter id="chalk-glow-red" x="-20%" y="-20%" width="140%" height="140%">
               <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ef4444" flood-opacity="0.85"/>
             </filter>
-            <filter id="chalk-glow-gold" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#f59e0b" flood-opacity="0.9"/>
+            <filter id="chalk-glow-red" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#b22222" flood-opacity="0.9"/>
             </filter>
             <filter id="chalk-glow-cyan" x="-20%" y="-20%" width="140%" height="140%">
               <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#38bdf8" flood-opacity="0.85"/>
@@ -4760,7 +4770,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           </defs>
 
           <!-- Título Superior do Diagrama -->
-          <text x="270" y="16" fill="#ffd700" font-family="'Kalam', cursive, sans-serif" font-size="13" font-weight="700" text-anchor="middle" letter-spacing="1">DEFESA EM PROFUNDIDADE • 5 CAMADAS (Servidor & Servidor)</text>
+          <text x="270" y="16" fill="#b22222" font-family="'Kalam', cursive, sans-serif" font-size="13" font-weight="700" text-anchor="middle" letter-spacing="1">DEFESA EM PROFUNDIDADE • 5 CAMADAS (Servidor & Servidor)</text>
 
           <!-- 1. BLOCO EXTERNO: INTERNET & SCANNERS -->
           <rect x="10" y="28" width="100" height="60" rx="8" fill="rgba(239, 68, 68, 0.12)" stroke="#ef4444" stroke-width="2" stroke-dasharray="4 3" filter="url(#chalk-glow-red)" />
@@ -4773,10 +4783,10 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           <text x="125" y="53" fill="#ef4444" font-family="'Kalam', cursive, sans-serif" font-size="14" font-weight="700" text-anchor="middle">✕</text>
 
           <!-- 2. CAMADA 1: FIREWALL UFW (INBOUND) -->
-          <rect x="140" y="24" width="115" height="66" rx="8" fill="rgba(245, 158, 11, 0.1)" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3" filter="url(#chalk-glow-gold)" />
-          <text x="197" y="42" fill="#ffd700" font-family="'Kalam', cursive, sans-serif" font-size="12" font-weight="700" text-anchor="middle">🛡️ 1. UFW Inbound</text>
+          <rect x="140" y="24" width="115" height="66" rx="8" fill="rgba(178, 34, 34, 0.1)" stroke="#b22222" stroke-width="2" stroke-dasharray="5 3" filter="url(#chalk-glow-red)" />
+          <text x="197" y="42" fill="#b22222" font-family="'Kalam', cursive, sans-serif" font-size="12" font-weight="700" text-anchor="middle">🛡️ 1. UFW Inbound</text>
           <text x="197" y="58" fill="#ffffff" font-family="'Caveat', cursive, sans-serif" font-size="13" text-anchor="middle">DENY Anywhere</text>
-          <text x="197" y="74" fill="#fbbf24" font-family="'Caveat', cursive, sans-serif" font-size="12" text-anchor="middle">IPs Dropados na Borda</text>
+          <text x="197" y="74" fill="#b22222" font-family="'Caveat', cursive, sans-serif" font-size="12" text-anchor="middle">IPs Dropados na Borda</text>
 
           <!-- Seta 1 -> 2 -->
           <path d="M 257 58 L 273 58" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" />
@@ -4798,8 +4808,8 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           <text x="475" y="88" fill="#38bdf8" font-family="'Kalam', cursive, sans-serif" font-size="13" font-weight="700" text-anchor="middle">🖥️ HOST 2</text>
           <text x="475" y="104" fill="#ffffff" font-family="'Caveat', cursive, sans-serif" font-size="13" text-anchor="middle">Rede Interna</text>
           <line x1="432" y1="114" x2="518" y2="114" stroke="rgba(255,255,255,0.15)" stroke-dasharray="3 3" />
-          <rect x="432" y="124" width="86" height="36" rx="6" fill="rgba(255, 215, 0, 0.12)" stroke="#ffd700" stroke-width="1.2" />
-          <text x="475" y="139" fill="#ffd700" font-family="'Kalam', cursive, sans-serif" font-size="11" font-weight="700" text-anchor="middle">NÚCLEO LABS</text>
+          <rect x="432" y="124" width="86" height="36" rx="6" fill="rgba(178, 34, 34, 0.12)" stroke="#b22222" stroke-width="1.2" />
+          <text x="475" y="139" fill="#b22222" font-family="'Kalam', cursive, sans-serif" font-size="11" font-weight="700" text-anchor="middle">NÚCLEO LABS</text>
           <text x="475" y="152" fill="#a7f3d0" font-family="'Caveat', cursive, sans-serif" font-size="11" text-anchor="middle">100% Protegido</text>
 
           <!-- 5. CAMADA 4: FAIL2BAN DINÂMICO (INFERIOR ESQUERDO) -->
@@ -4828,7 +4838,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
         <svg viewBox="0 0 540 190" class="blackboard-geometry-svg" aria-label="Diagrama de Geometria e Formas (Pitágoras, Círculo e Ângulos)">
           <defs>
             <filter id="chalk-glow-geo" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ffd56b" flood-opacity="0.85"/>
+              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#fca5a5" flood-opacity="0.85"/>
             </filter>
             <filter id="chalk-glow-cyan" x="-20%" y="-20%" width="140%" height="140%">
               <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#38bdf8" flood-opacity="0.85"/>
@@ -4837,22 +4847,22 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
           <line x1="270" y1="15" x2="270" y2="175" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4"/>
           <!-- 1. Triângulo Retângulo (Teorema de Pitágoras) -->
           <g transform="translate(25, 15)">
-            <line x1="20" y1="125" x2="160" y2="25" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round" filter="url(#chalk-glow-geo)"/>
-            <text x="80" y="65" fill="#ffd166" font-family="'Kalam', cursive, sans-serif" font-size="15" font-weight="700">c (hipotenusa)</text>
+            <line x1="20" y1="125" x2="160" y2="25" stroke="#ff6b6b" stroke-width="3.5" stroke-linecap="round" filter="url(#chalk-glow-geo)"/>
+            <text x="80" y="65" fill="#ff6b6b" font-family="'Kalam', cursive, sans-serif" font-size="15" font-weight="700">c (hipotenusa)</text>
             <line x1="20" y1="125" x2="160" y2="125" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
             <text x="85" y="146" fill="#f8fafc" font-family="'Kalam', cursive, sans-serif" font-size="14">a (cateto base)</text>
             <line x1="160" y1="25" x2="160" y2="125" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
             <text x="168" y="80" fill="#f8fafc" font-family="'Kalam', cursive, sans-serif" font-size="14">b (altura)</text>
-            <rect x="142" y="107" width="18" height="18" fill="none" stroke="#ffd166" stroke-width="1.8"/>
-            <circle cx="151" cy="116" r="2" fill="#ffd166"/>
-            <text x="90" y="12" fill="#ffd166" font-family="'Kalam', cursive, sans-serif" font-size="16" font-weight="700" text-anchor="middle">a² + b² = c² (Pitágoras)</text>
+            <rect x="142" y="107" width="18" height="18" fill="none" stroke="#ff6b6b" stroke-width="1.8"/>
+            <circle cx="151" cy="116" r="2" fill="#ff6b6b"/>
+            <text x="90" y="12" fill="#ff6b6b" font-family="'Kalam', cursive, sans-serif" font-size="16" font-weight="700" text-anchor="middle">a² + b² = c² (Pitágoras)</text>
           </g>
           <!-- 2. Círculo Trigonométrico & Área -->
           <g transform="translate(300, 15)">
             <circle cx="95" cy="75" r="50" fill="rgba(56, 189, 248, 0.08)" stroke="#38bdf8" stroke-width="3" stroke-dasharray="6 3" filter="url(#chalk-glow-cyan)"/>
-            <circle cx="95" cy="75" r="4" fill="#ffd166"/>
-            <line x1="95" y1="75" x2="145" y2="75" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round"/>
-            <text x="115" y="69" fill="#ffd166" font-family="'Kalam', cursive, sans-serif" font-size="14" font-weight="700">raio (r)</text>
+            <circle cx="95" cy="75" r="4" fill="#ff6b6b"/>
+            <line x1="95" y1="75" x2="145" y2="75" stroke="#ff6b6b" stroke-width="2.5" stroke-linecap="round"/>
+            <text x="115" y="69" fill="#ff6b6b" font-family="'Kalam', cursive, sans-serif" font-size="14" font-weight="700">raio (r)</text>
             <text x="95" y="12" fill="#38bdf8" font-family="'Kalam', cursive, sans-serif" font-size="16" font-weight="700" text-anchor="middle">Círculo & Formas</text>
             <text x="95" y="146" fill="#fffdf5" font-family="'Kalam', cursive, sans-serif" font-size="13" text-anchor="middle">Área: A = π·r²  |  Comp: 2π·r</text>
           </g>
@@ -4931,7 +4941,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
 
       <div class="hud-blackboard-footer">
         <div class="chalk-palette-bar">
-          <span class="chalk-stylus-chip gold"><span class="stylus-dot"></span>Giz Ouro</span>
+          <span class="chalk-stylus-chip blood-red"><span class="stylus-dot"></span>Giz Vermelho</span>
           <span class="chalk-stylus-chip cyan"><span class="stylus-dot"></span>Ciano Neon</span>
           <span class="chalk-stylus-chip green"><span class="stylus-dot"></span>Esmeralda</span>
           <span class="chalk-stylus-chip pink"><span class="stylus-dot"></span>Jinx Glow</span>
@@ -5261,7 +5271,7 @@ function showHolographicQuotaTelemetry(data: QuotaTelemetryHudData): void {
     <div class="hud-quota-footer">
       <div class="hud-quota-footer-pulse">
         <span class="hud-quota-dot is-healthy" style="animation: pulse 1.8s infinite;"></span>
-        <span>Sentinela de Cotas Ativo · Monitoramento Atômico Moreira Labs</span>
+        <span>Sentinela de Cotas Ativo · Monitoramento Atômico Jones Moraes</span>
       </div>
     </div>
   `;
@@ -5404,7 +5414,7 @@ function _renderSubagentCardContent(card: HTMLElement, data: SubagentHudData): v
         <span class="hud-subagent-spec-path" title="${data.plan_path}">specs/${specFilename}</span>
       </div>
       <div class="hud-subagent-footer-engine">
-        <span>ULTRON Neural Engine &bull; Moreira Labs</span>
+        <span>ULTRON Neural Engine &bull; Jones Moraes</span>
       </div>
     </div>
   `;
@@ -6686,6 +6696,8 @@ function updateAgendaTabPill(tabBtn?: HTMLButtonElement | null, instant = false)
     tabBtn ||
     agendaTabsEl.querySelector<HTMLButtonElement>(`.agenda-tab-btn[data-agenda-tab="${activeAgendaTab}"]`);
   if (!btn) return;
+  // Gaveta fechada/escondida mede 0: o auto-ajuste reposiciona quando a faixa ganhar tamanho.
+  if (!btn.offsetWidth) return;
   springTabsCurW = btn.offsetWidth;
   agendaTabPillEl.style.width = `${springTabsCurW}px`;
   const targetX = btn.offsetLeft;
@@ -7110,7 +7122,7 @@ function handleAgendaAndMuteWsEvent(data: Record<string, unknown>): boolean {
     const muted = Boolean(data.muted);
     setMuted(muted);
     const note = muted
-      ? "Microfone silenciado — clique em DESMUTAR quando quiser falar"
+      ? "Microfone silenciado — clique em Desmutar quando quiser falar"
       : "Microfone reativado";
     errorEl.classList.add("is-info");
     errorEl.textContent = note;
@@ -7135,7 +7147,6 @@ interface MusicTrack {
   filename: string;
   title: string;
   artist: string;
-  is_favorite?: boolean;
   size_mb?: number;
   path?: string;
   source_folder?: string;
@@ -7388,10 +7399,6 @@ function renderMusicHud(): void {
 
   (container as unknown as { __attachMusicDrag?: () => void }).__attachMusicDrag = attachDragBehavior;
 
-  const favBadgeHtml = currentMusicTrack.is_favorite
-    ? `<span class="hud-music-badge-fav">⭐ Favorita do ULTRON</span>`
-    : "";
-
   const coreBadgeHtml = `<span class="hud-music-badge-core">⚡ ULTRON AUDIO CORE</span>`;
 
   hudMusicContainer.innerHTML = `
@@ -7400,7 +7407,6 @@ function renderMusicHud(): void {
         <div class="hud-music-tag-group">
           <span class="hud-music-grip" aria-hidden="true">⋮⋮</span>
           ${coreBadgeHtml}
-          ${favBadgeHtml}
         </div>
         <button type="button" class="hud-music-close-btn" id="hud-music-close-btn" title="Fechar Player">✕</button>
       </div>
@@ -7587,7 +7593,6 @@ function syncMusicStateToBackend(
               title: track.title,
               artist: track.artist,
               path: track.path || "",
-              is_favorite: Boolean(track.is_favorite),
               source_folder: track.source_folder || "",
             }
           : null,
@@ -7912,18 +7917,18 @@ async function openMusicBrowserHud(
     for (const track of listToShow.slice(0, 60)) {
       const item = document.createElement("button");
       item.type = "button";
-      item.className = `hud-music-track-item ${track.is_favorite ? "is-fav" : ""}`;
+      item.className = "hud-music-track-item";
 
       const infoWrap = document.createElement("div");
       infoWrap.className = "hud-music-track-item-info";
 
       const titleSpan = document.createElement("span");
       titleSpan.className = "hud-music-track-item-title";
-      titleSpan.textContent = `${track.is_favorite ? "⭐ " : "🎵 "}${track.title || track.filename}`;
+      titleSpan.textContent = `🎵 ${track.title || track.filename}`;
 
       const artistSpan = document.createElement("span");
       artistSpan.className = "hud-music-track-item-artist";
-      artistSpan.textContent = `${track.artist || "Artista"}${track.is_favorite ? " • Favorita do ULTRON (Homem de Ferro)" : ""}`;
+      artistSpan.textContent = track.artist || "Artista";
 
       infoWrap.appendChild(titleSpan);
       infoWrap.appendChild(artistSpan);
@@ -8192,6 +8197,81 @@ const actionEffects = installActionEffectsLayer();
 let activePersona:Persona=getStartupPersona();
 let activeChatProvider = 'gemini';
 let personaSwitching=false;
+let duoTarget: DuoTarget = "both";
+let duoRequest: AbortController | null = null;
+let duoHistory: string[] = [];
+let personaHandoffAudio: HTMLAudioElement | null = null;
+let personaHandoffAudioUrl: string | null = null;
+let personaHandoffRequest: AbortController | null = null;
+let personaHandoffToken = 0;
+let personaHandoffPlaybackResolve: (() => void) | null = null;
+
+function stopPersonaHandoffPlayback(): void {
+  personaHandoffToken += 1;
+  const finishPlayback = personaHandoffPlaybackResolve;
+  personaHandoffPlaybackResolve = null;
+  finishPlayback?.();
+  personaHandoffRequest?.abort();
+  personaHandoffRequest = null;
+  if (personaHandoffAudio) {
+    personaHandoffAudio.pause();
+    personaHandoffAudio.onended = null;
+    personaHandoffAudio.onerror = null;
+    personaHandoffAudio.removeAttribute("src");
+    personaHandoffAudio.load();
+    personaHandoffAudio = null;
+  }
+  if (personaHandoffAudioUrl) {
+    URL.revokeObjectURL(personaHandoffAudioUrl);
+    personaHandoffAudioUrl = null;
+  }
+  if (!liveActive) applyState("idle");
+}
+
+function personaHandoffGreeting(called: Persona, inviter: Persona): string {
+  const inviterName = personaName(inviter);
+  const inviterArticle = inviter === "jinx" ? "A" : "O";
+  const selfArticle = called === "jinx" ? "a" : "o";
+  return `${inviterArticle} ${inviterName} pediu para eu vir falar com você. Eu sou ${selfArticle} ${personaName(called)}. Como posso ajudar?`;
+}
+
+async function speakPersonaHandoffGreeting(text: string, persona: Persona): Promise<void> {
+  stopPersonaHandoffPlayback();
+  const token = personaHandoffToken;
+  const controller = new AbortController();
+  personaHandoffRequest = controller;
+  try {
+    const response = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, persona }),
+      signal: controller.signal,
+    });
+    if (!response.ok) return;
+    const blob = await response.blob();
+    if (token !== personaHandoffToken) return;
+    personaHandoffAudioUrl = URL.createObjectURL(blob);
+    personaHandoffAudio = new Audio(personaHandoffAudioUrl);
+    const playbackFinished = new Promise<void>((resolve) => {
+      personaHandoffPlaybackResolve = resolve;
+    });
+    personaHandoffAudio.onended = () => {
+      if (token === personaHandoffToken) stopPersonaHandoffPlayback();
+    };
+    personaHandoffAudio.onerror = () => {
+      if (token === personaHandoffToken) stopPersonaHandoffPlayback();
+    };
+    await personaHandoffAudio.play();
+    if (token === personaHandoffToken) applyState("speaking");
+    await playbackFinished;
+  } catch {
+    // O texto da apresentação continua visível se o serviço de voz estiver indisponível.
+    if (token === personaHandoffToken) stopPersonaHandoffPlayback();
+  } finally {
+    if (token === personaHandoffToken) personaHandoffRequest = null;
+  }
+}
+
 function showPersona(persona:Persona) {
   const changed = persona !== activePersona;
   activePersona=persona;orb.setPersona(persona);isFaceActive=false;
@@ -8229,7 +8309,7 @@ function showPersona(persona:Persona) {
   if(heading) heading.textContent=personaName(persona);
   chatInputEl.placeholder = (typeof currentAttachment !== "undefined" && currentAttachment)
     ? ((typeof liveActive !== "undefined" && liveActive) ? "Arquivo pronto! Clique em Enviar ➔ ou fale comigo..." : "Comente sobre o arquivo ou aperte Enter para enviar...")
-    : `Digite ou fale com ${personaName(persona)}...`;
+    : duoCallActive ? "Digite ou fale na sala…" : `Digite ou fale com ${personaName(persona)}...`;
   document.getElementById('chat-panel')?.setAttribute('aria-label',`Conversa com ${personaName(persona)}`);
   const settingsTitle = document.getElementById('settings-title');
   if (settingsTitle) settingsTitle.textContent = `Painel de Controle • ${personaName(persona)} Neural`;
@@ -8288,21 +8368,30 @@ fetch('/api/config').then(response => response.ok ? response.json() : null).then
 }).catch(() => {
   syncGraphicsProfileToUiState();
 });
-async function activatePersona(persona:Persona) {
+async function activatePersona(persona:Persona, handoffFrom: Persona | null = null) {
   if (personaSwitching || persona===activePersona) return;
   personaSwitching=true;
   try {
+    stopPersonaHandoffPlayback();
+    const requestedHandoffFrom = handoffFrom && handoffFrom !== persona ? handoffFrom : null;
+    if (requestedHandoffFrom) duoCallActive = true;
+    const handoffGreeting = requestedHandoffFrom ? personaHandoffGreeting(persona, requestedHandoffFrom) : null;
     const wasLive=liveActive;
     if(wasLive) stopLiveConversation();
     showPersona(persona);
-    if (personaToggleLabelEl) personaToggleLabelEl.textContent = personaName(persona);
-    if (personaToggleButtonEl) {
-      personaToggleButtonEl.classList.toggle('is-jinx', persona === 'jinx');
-    }
+    updatePersonaToggleUI(persona);
+    renderDuoCallPanel();
     connect(); // Replace event subscription; old callbacks must not affect the new persona.
-    conversationLogEl.innerHTML = '';
-    await loadRecentMemory();
-    appendMessage('assistant',`${personaName(persona)} está aqui. Pode pedir para mostrar meu rosto.`);
+    if (!duoCallActive) {
+      conversationLogEl.innerHTML = '';
+      await loadRecentMemory();
+    }
+    if (handoffGreeting) {
+      appendMessage('assistant', handoffGreeting);
+    } else if (!wasLive) {
+      appendMessage('assistant', `${personaName(persona)} está aqui. Pode pedir para mostrar meu rosto.`);
+    }
+    if (handoffGreeting) await speakPersonaHandoffGreeting(handoffGreeting, persona);
     if(wasLive) {
       await new Promise(resolve=>setTimeout(resolve,300));
       await startLiveConversation();
@@ -8310,12 +8399,68 @@ async function activatePersona(persona:Persona) {
   } finally {personaSwitching=false;}
 }
 Object.assign(window, { activatePersona });
+
+function updatePersonaToggleUI(persona: Persona): void {
+  const current = personaName(persona);
+  const next = personaName(persona === "jinx" ? "elo" : "jinx");
+  if (!personaToggleButtonEl) return;
+  personaToggleButtonEl.classList.toggle("is-jinx", persona === "jinx");
+  personaToggleButtonEl.setAttribute("aria-label", `Persona atual: ${current}. Alternar para ${next}`);
+  personaToggleButtonEl.title = `Persona atual: ${current}. Clique para alternar para ${next}.`;
+}
+
+function renderDuoCallPanel(): void {
+  const isOpen = duoCallActive;
+  document.body.classList.toggle("duo-call-active", isOpen);
+  if (duoCallPanelEl) {
+    duoCallPanelEl.hidden = !isOpen;
+    duoCallPanelEl.classList.toggle("is-live", liveActive && liveServerReady);
+  }
+  if (duoCallButtonEl) {
+    duoCallButtonEl.classList.toggle("is-active", isOpen);
+    duoCallButtonEl.setAttribute("aria-expanded", String(isOpen));
+    duoCallButtonEl.title = isOpen ? "Fechar chamada em dupla" : "Abrir chamada em dupla";
+  }
+  if (duoCallStatusEl) {
+    const status = duoRequest ? "Respondendo..."
+      : liveActive && liveServerReady ? "Microfone conectado" : "Modo texto";
+    if (duoCallStatusEl.textContent !== status) duoCallStatusEl.textContent = status;
+  }
+  for (const persona of ["both", "elo", "jinx"] as const) {
+    const participant = duoCallPanelEl?.querySelector<HTMLButtonElement>(`[data-duo-persona="${persona}"]`);
+    const name = duoCallPanelEl?.querySelector<HTMLElement>(`#duo-call-name-${persona}`);
+    const isTurn = duoTarget === persona;
+    if (name && persona !== "both") name.textContent = personaName(persona).toUpperCase();
+    if (participant) participant.setAttribute("aria-pressed", String(isTurn));
+  }
+}
+
+function cancelDuoTurn(): void {
+  if (!duoRequest) return;
+  duoRequest.abort();
+  duoRequest = null;
+  stopPersonaHandoffPlayback();
+  sendButtonEl.disabled = false;
+}
+
+function setDuoCall(open: boolean): void {
+  const restartMic = liveActive || liveConnecting;
+  if (restartMic) stopLiveConversation();
+  cancelDuoTurn();
+  duoCallActive = open;
+  duoTarget = "both";
+  duoHistory = [];
+  if (!currentAttachment) {
+    chatInputEl.placeholder = open ? "Digite ou fale na sala…" : `Digite ou fale com ${personaName(activePersona)}...`;
+  }
+  renderDuoCallPanel();
+  if (open && chatPanelEl.classList.contains("is-collapsed")) setChatPanelCollapsed(false, false);
+  if (restartMic) void startLiveConversation(true);
+}
+
 const startupPersona: Persona = getStartupPersona();
 if (startupPersona === 'jinx') showPersona(startupPersona);
-if (personaToggleLabelEl) personaToggleLabelEl.textContent = personaName(startupPersona);
-if (personaToggleButtonEl) {
-  personaToggleButtonEl.classList.toggle('is-jinx', startupPersona === 'jinx');
-}
+updatePersonaToggleUI(startupPersona);
 if(new URLSearchParams(location.search).get('face')==='1') {
   isFaceActive = true;
   orb.setFaceMorph(true);
@@ -8349,7 +8494,10 @@ function setMuted(muted: boolean): void {
   isMutedGlobally = muted;
   muteButtonEl.classList.toggle("is-muted", muted);
   muteButtonEl.setAttribute("aria-pressed", String(muted));
-  muteButtonEl.textContent = muted ? "desmutar" : "mutar";
+  const muteLabelEl = document.getElementById("mute-button-label");
+  if (muteLabelEl) muteLabelEl.textContent = muted ? "Mic mutado" : "Mic ativo";
+  muteButtonEl.setAttribute("aria-label", muted ? "Ativar microfone" : "Silenciar microfone");
+  muteButtonEl.title = muted ? "Microfone mutado. Clique para ativar." : "Microfone ativo. Clique para silenciar.";
 }
 
 // â”€â”€ Error toast â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -8372,7 +8520,8 @@ function showError(msg: string): void {
 function setConnected(ok: boolean): void {
   badgeEl.classList.toggle("connected", ok);
   badgeEl.classList.toggle("disconnected", !ok);
-  badgeLabelEl.textContent = ok ? "conectado" : "reconectando";
+  badgeLabelEl.textContent = ok ? "Online" : "Reconectando";
+  badgeEl.title = badgeLabelEl.textContent;
   muteButtonEl.disabled = !ok;
 }
 
@@ -8424,14 +8573,16 @@ function updateMicModeUI(): void {
   if (isMicProtectedMode) {
     micModeButtonEl.classList.remove("is-open-mode");
     micModeButtonEl.classList.add("is-protected");
-    micModeButtonEl.title = "Modo Anti Retorno Mic Ativo (Protegido para caixas de som: bloqueia microfone durante a fala do ULTRON). Clique para alternar para Microfone Aberto.";
-    micModeLabelEl.textContent = "Anti Retorno Mic";
+    micModeButtonEl.title = "Anti-eco ativo: pausa a captura do microfone enquanto o ULTRON fala. Clique para permitir interrupções com o microfone aberto.";
+    micModeButtonEl.setAttribute("aria-label", "Modo anti-eco ativo. Alternar para microfone aberto");
+    micModeLabelEl.textContent = "Anti-eco";
     micModeButtonEl.setAttribute("aria-pressed", "true");
   } else {
     micModeButtonEl.classList.remove("is-protected");
     micModeButtonEl.classList.add("is-open-mode");
-    micModeButtonEl.title = "Modo Microfone Aberto Ativo (Barge-in contínuo, ideal para fones de ouvido: permite falar por cima do ULTRON). Clique para alternar para Anti Retorno Mic.";
-    micModeLabelEl.textContent = "Mic Aberto";
+    micModeButtonEl.title = "Microfone aberto: permite interromper a fala. Clique para ativar o anti-eco, que pausa a captura enquanto o ULTRON fala.";
+    micModeButtonEl.setAttribute("aria-label", "Modo microfone aberto ativo. Alternar para anti-eco");
+    micModeLabelEl.textContent = "Anti-eco desligado";
     micModeButtonEl.setAttribute("aria-pressed", "false");
   }
   if (liveCaptureGuard) {
@@ -8532,11 +8683,14 @@ function streamLiveChunk(role: "user" | "assistant", chunk: string, replaceText?
     if (!activeLiveAssistantEl) {
       activeLiveAssistantEl = document.createElement("p");
       activeLiveAssistantEl.className = "assistant-message is-streaming";
+      activeLiveAssistantEl.dataset.personaName = personaName(activePersona);
+      activeLiveAssistantEl.dataset.persona = activePersona;
       conversationLogEl.appendChild(activeLiveAssistantEl);
       liveTurnHeadGestureChecked = false;
     }
     const accumulated = (activeLiveAssistantEl.textContent || "") + chunk;
     activeLiveAssistantEl.textContent = accumulated;
+    if (accumulated.trim()) markUnreadReply();
     if (!liveTurnHeadGestureChecked && (accumulated.length >= 24 || /[,!?.:;]/.test(accumulated))) {
       liveTurnHeadGestureChecked = true;
       maybeTriggerAssistantHeadGesture(accumulated, false);
@@ -8557,14 +8711,21 @@ function streamLiveChunk(role: "user" | "assistant", chunk: string, replaceText?
 function appendMessage(
   role: "user" | "assistant",
   text: string,
-  attachment?: ChatAttachment | null
+  attachment?: ChatAttachment | null,
+  fromHistory = false,
+  speaker: Persona = activePersona
 ): void {
   finalizeLiveStreaming();
   if (role === "assistant" && text) {
     maybeTriggerAssistantHeadGesture(text, true);
+    if (!fromHistory) markUnreadReply();
   }
   const msgEl = document.createElement("div");
   msgEl.className = role === "user" ? "user-message" : "assistant-message";
+  if (role === "assistant") {
+    msgEl.dataset.personaName = personaName(speaker);
+    msgEl.dataset.persona = speaker;
+  }
 
   if (attachment) {
     const card = document.createElement("div");
@@ -8635,7 +8796,7 @@ function appendMessage(
     btn.type = "button";
     btn.textContent = "⚙ Abrir Painel para Trocar Chave API";
     btn.style.cssText =
-      "display:block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid rgba(245,158,11,0.55);background:rgba(245,158,11,0.16);color:#fde68a;font-size:0.78rem;font-weight:600;cursor:pointer;";
+      "display:block;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid rgba(178, 34, 34,0.55);background:rgba(178, 34, 34,0.16);color:#fca5a5;font-size:0.78rem;font-weight:600;cursor:pointer;";
     btn.addEventListener("click", () => {
       window.dispatchEvent(new CustomEvent("elo:open-settings"));
       setTimeout(() => {
@@ -8652,20 +8813,82 @@ function appendMessage(
   conversationLogEl.scrollTop = conversationLogEl.scrollHeight;
 }
 
+async function sendDuoMessage(message: string, attachment: ChatAttachment | null, fromMic: boolean): Promise<void> {
+  if (duoRequest) return;
+  const speak = fromMic || (liveActive && liveServerReady);
+  const request = new AbortController();
+  duoRequest = request;
+  sendButtonEl.disabled = true;
+  renderDuoCallPanel();
+  appendMessage("user", message, attachment);
+  if (!fromMic) {
+    chatInputEl.value = "";
+    clearAttachment();
+  }
+  const label = message || "Arquivo anexado";
+  const transcript = [`Usuário: ${label}`];
+  let playback = Promise.resolve();
+  try {
+    const turns = planDuoTurn(message, duoTarget, activePersona);
+    for (const { persona, role } of turns) {
+      if (request.signal.aborted) return;
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: label, persona, attachment,
+          duo: { role, context: [...duoHistory, ...transcript.slice(1)].join("\n").slice(-12000) },
+        }),
+        signal: request.signal,
+      });
+      const result = interpretChatApiResponse(response.ok, await response.json());
+      if (request.signal.aborted) return;
+      if (!result.ok || !result.reply?.trim()) {
+        throw new Error(result.ok ? `${personaName(persona)} enviou uma resposta vazia.` : result.error);
+      }
+      transcript.push(`${personaName(persona)}: ${result.reply}`);
+      appendMessage("assistant", result.reply, null, false, persona);
+      if (speak) {
+        const reply = result.reply;
+        playback = playback.then(async () => {
+          if (!request.signal.aborted) await speakPersonaHandoffGreeting(reply, persona);
+        });
+      }
+    }
+  } catch (error) {
+    if (!request.signal.aborted) showError(error instanceof Error ? error.message : "Falha na conversa em dupla.");
+  } finally {
+    await playback;
+    if (duoRequest === request) {
+      duoHistory = [...duoHistory, ...transcript].slice(-18);
+      duoRequest = null;
+      sendButtonEl.disabled = false;
+      if (liveActive) applyState("listening");
+      renderDuoCallPanel();
+    }
+  }
+}
+
 async function sendChatMessage(text: string): Promise<void> {
   const message = text.trim();
   const attachment = currentAttachment;
   if (!message && !attachment) return;
+  if (duoCallActive && duoRequest) return;
+  stopPersonaHandoffPlayback();
   if (attachment && activeChatProvider !== 'gemini') {
     appendMessage('assistant', 'Para enviar anexos, selecione Google Gemini na Central de Configurações.');
     return;
   }
 
   if(holoWorkspace.command(message)){appendMessage('user',message, attachment);chatInputEl.value='';clearAttachment();return;}
+  if (duoCallActive) {
+    await sendDuoMessage(message, attachment, false);
+    return;
+  }
   const requestedPersona=personaCommand(message);
   if(requestedPersona) {
     appendMessage('user',message, attachment);chatInputEl.value='';clearAttachment();
-    await activatePersona(requestedPersona);return;
+    await activatePersona(requestedPersona, activePersona);return;
   }
   if (/^(?:(?:jinx|elo)[, ]+)?(?:me )?(?:mostra|mostre)(?: o| a| seu| sua)? (?:rosto|corpo|forma)[.!?]*$/i.test(message)) {
     appendMessage('user',message, attachment);chatInputEl.value='';clearAttachment();
@@ -9017,9 +9240,9 @@ let pendingPersonaSwitch: Persona | null = null;
 let personaSwitchTimer: ReturnType<typeof setTimeout> | null = null;
 let personaSwitchCheckTimer: ReturnType<typeof setTimeout> | null = null;
 
-function scheduleGracefulPersonaSwitch(next: Persona): void {
+function scheduleGracefulPersonaSwitch(next: Persona, handoffFrom: Persona = activePersona): void {
   if (!liveActive) {
-    void activatePersona(next);
+    void activatePersona(next, handoffFrom);
     return;
   }
   if (pendingPersonaSwitch === next) return;
@@ -9039,7 +9262,7 @@ function scheduleGracefulPersonaSwitch(next: Persona): void {
     const target = pendingPersonaSwitch;
     pendingPersonaSwitch = null;
     if (target) {
-      void activatePersona(target);
+      void activatePersona(target, handoffFrom);
     }
   };
 
@@ -9130,6 +9353,7 @@ function queueLivePcm(base64Pcm: string): void {
 }
 
 function stopLiveConversation(): void {
+  cancelDuoTurn();
   liveConnectSeq += 1;
   if (liveFlushTimer !== null) {
     clearTimeout(liveFlushTimer);
@@ -9160,6 +9384,7 @@ function stopLiveConversation(): void {
   liveActive = false;
   liveServerReady = false;
   liveConnecting = false;
+  renderDuoCallPanel();
   connectPreRollPcm.length = 0;
   voiceButtonEl.classList.remove("is-listening");
   voiceButtonEl.classList.remove("is-connecting");
@@ -9168,7 +9393,7 @@ function stopLiveConversation(): void {
   sendButtonEl.disabled = false;
   chatInputEl.disabled = false;
   if (chatInputEl && !currentAttachment) {
-    chatInputEl.placeholder = `Digite ou fale com ${personaName(activePersona)}...`;
+    chatInputEl.placeholder = duoCallActive ? "Digite ou fale na sala…" : `Digite ou fale com ${personaName(activePersona)}...`;
   } else if (chatInputEl && currentAttachment) {
     chatInputEl.placeholder = "Comente sobre o arquivo ou aperte Enter para enviar...";
   }
@@ -9236,9 +9461,11 @@ let liveConnecting = false;
 let liveReconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let liveAutoReconnectAttempts = 0;
 let liveFatalErrorReceived = false;
+renderDuoCallPanel();
 
 async function startLiveConversation(isAutoReconnect = false): Promise<void> {
   if (liveActive || liveConnecting) return;
+  stopPersonaHandoffPlayback();
   if (!navigator.mediaDevices?.getUserMedia) {
     showError("microfone indisponivel neste navegador");
     return;
@@ -9335,7 +9562,10 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
     liveInputSilencer = liveInputAudioContext.createGain();
     liveInputSilencer.gain.value = 0;
 
-    const socket = new WebSocket(`${LIVE_WS_URL}/?persona=${activePersona}`);
+    const socketQuery = new URLSearchParams({ persona: activePersona });
+    const duoCapture = duoCallActive;
+    if (duoCapture) socketQuery.set("duo", "1");
+    const socket = new WebSocket(`${LIVE_WS_URL}?${socketQuery.toString()}`);
     liveWs=socket;
     liveServerReady = false;
     let announcedLiveReady = false;
@@ -9346,6 +9576,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
       liveConnecting = false;
       liveActive = true;
       liveServerReady = false;
+      renderDuoCallPanel();
       connectPreRollPcm.length = 0;
       voiceButtonEl.disabled = false;
       voiceButtonEl.classList.add("is-connecting");
@@ -9366,6 +9597,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
       liveReadyFallback = setTimeout(() => {
         if (!liveServerReady) {
           liveServerReady = true;
+          renderDuoCallPanel();
           orb.setState("listening");
           statusEl.textContent = "ativo na voz";
           statusEl.className = "state-listening";
@@ -9420,9 +9652,13 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
       };
 
       holoWorkspace.message(data);
+      if (duoCapture && data.type === "duo_transcript" && data.text) {
+        void sendDuoMessage(data.text, null, true);
+        return;
+      }
       if(data.type==='persona_switch') {
         const next=(data as {persona?:string}).persona;
-        if(next==='elo'||next==='jinx') void scheduleGracefulPersonaSwitch(next as Persona);
+        if(next==='elo'||next==='jinx') void scheduleGracefulPersonaSwitch(next as Persona, activePersona);
         return;
       }
       if (data.type === "interrupted") {
@@ -9439,7 +9675,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
             clearTimeout(personaSwitchCheckTimer);
             personaSwitchCheckTimer = null;
           }
-          void activatePersona(target);
+          void activatePersona(target, activePersona);
           return;
         }
       } else if (data.type === "audio" && data.data) {
@@ -9456,8 +9692,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         finalizeLiveStreaming();
         appendMessage("assistant", data.text);
         if (chatPanelEl.classList.contains("is-collapsed")) {
-          chatPanelEl.classList.remove("is-collapsed");
-          chatToggleEl.setAttribute("aria-expanded", "true");
+          setChatPanelCollapsed(false, false);
         }
       } else if (data.type && (data.type.endsWith("_hud") || data.type.includes("morph") || data.type.startsWith("diary_") || data.type === "reset_orb") && data.type !== "agents_health_hud" && data.type !== "mcp_hud" && isDuplicateHudEvent(data.type, typeof getHudEventDedupKey === "function" ? getHudEventDedupKey(data as unknown as Record<string, unknown>) : data.type)) {
         return;
@@ -9655,6 +9890,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         applyState("executing");
       } else if (data.type === "live_reconnecting") {
         liveServerReady = false;
+        renderDuoCallPanel();
         chatInputEl.disabled = true;
         sendButtonEl.disabled = true;
         connectPreRollPcm.length = 0;
@@ -9673,6 +9909,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         voiceButtonEl.classList.remove("is-listening");
       } else if (data.type === "ready") {
         liveServerReady = true;
+        renderDuoCallPanel();
         chatInputEl.disabled = false;
         sendButtonEl.disabled = false;
         liveAutoReconnectAttempts = 0;
@@ -9694,7 +9931,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         if (liveOutputAudioContext?.state === "suspended") {
           void liveOutputAudioContext.resume().catch(() => {});
         }
-        if (!announcedLiveReady && !isAutoReconnect && !(data as { reconnected?: boolean }).reconnected) {
+        if (!duoCapture && !announcedLiveReady && !isAutoReconnect && !(data as { reconnected?: boolean }).reconnected) {
           announcedLiveReady = true;
           appendMessage("assistant", "Modo Live ligado. Pode falar comigo; clique no microfone para encerrar.");
         }
@@ -9760,7 +9997,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
 
     liveProcessor.onaudioprocess = (event) => {
       if (!liveActive || liveWs?.readyState !== WebSocket.OPEN || !liveInputAudioContext) return;
-      if (isMutedGlobally) return;
+      if (isMutedGlobally || (duoCapture && duoRequest)) return;
 
       const input = event.inputBuffer.getChannelData(0);
       const nowPerf = performance.now();
@@ -10269,7 +10506,7 @@ function connect(): void {
   }
 
   const previousSocket = ws;
-  const socket = new WebSocket(`${WS_URL}/?persona=${activePersona}`);
+  const socket = new WebSocket(`${WS_URL}?persona=${activePersona}`);
   ws = socket;
   previousSocket?.close();
 
@@ -10307,8 +10544,7 @@ function connect(): void {
       if (data.type === "chat_injected" && data.text) {
         appendMessage("assistant", data.text);
         if (chatPanelEl.classList.contains("is-collapsed")) {
-          chatPanelEl.classList.remove("is-collapsed");
-          chatToggleEl.setAttribute("aria-expanded", "true");
+          setChatPanelCollapsed(false, false);
         }
         return;
       }
@@ -10634,6 +10870,7 @@ function scheduleReconnect(): void {
 function teardownEloClient(): void {
   if (isClientUnloading) return;
   isClientUnloading = true;
+  stopPersonaHandoffPlayback();
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
@@ -10684,7 +10921,7 @@ async function loadRecentMemory(): Promise<void> {
     if (Array.isArray(data.turns)) {
       conversationLogEl.innerHTML = "";
       for (const turn of data.turns) {
-        appendMessage(turn.role, turn.text);
+        appendMessage(turn.role, turn.text, null, true);
       }
     }
   } catch {
@@ -10712,6 +10949,32 @@ updateMicModeUI();
 personaToggleButtonEl?.addEventListener("click", () => {
   const next = activePersona === "elo" ? "jinx" : "elo";
   void activatePersona(next);
+});
+duoCallButtonEl?.addEventListener("click", () => {
+  setDuoCall(!duoCallActive);
+  if (topbarMoreEl?.open) {
+    topbarMoreEl.open = false;
+    topbarMoreSummaryEl?.focus();
+  }
+});
+document.addEventListener("click", (event) => {
+  if (topbarMoreEl?.open && !event.composedPath().includes(topbarMoreEl)) {
+    const focusWasInside = topbarMoreEl.contains(document.activeElement);
+    topbarMoreEl.open = false;
+    if (focusWasInside) topbarMoreSummaryEl?.focus();
+  }
+});
+duoCallCloseEl?.addEventListener("click", () => {
+  setDuoCall(false);
+  topbarMoreSummaryEl?.focus();
+});
+duoCallPanelEl?.querySelectorAll<HTMLButtonElement>("[data-duo-persona]").forEach((participant) => {
+  participant.addEventListener("click", () => {
+    const persona = participant.dataset.duoPersona;
+    if (persona !== "elo" && persona !== "jinx" && persona !== "both") return;
+    duoTarget = persona;
+    renderDuoCallPanel();
+  });
 });
 chatFormEl.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -10746,8 +11009,7 @@ window.addEventListener("drop", (e: DragEvent) => {
   if (file) {
     setAttachment(file);
     if (chatPanelEl.classList.contains("is-collapsed")) {
-      chatPanelEl.classList.remove("is-collapsed");
-      chatToggleEl.setAttribute("aria-expanded", "true");
+      setChatPanelCollapsed(false, false);
     }
   }
 });
@@ -10771,10 +11033,12 @@ agendaTabsEl?.addEventListener("click", (e) => {
   const tab = (btn.dataset.agendaTab || "calendar") as "calendar" | "tasks" | "lists";
   setAgendaTab(tab);
 });
-window.addEventListener("resize", () => {
-  if (agendaDrawerEl && !agendaDrawerEl.classList.contains("is-closed")) {
-    updateAgendaTabPill(null, true);
-  }
+initTabAutofit({
+  ".agenda-tabs": () => {
+    if (agendaDrawerEl && !agendaDrawerEl.classList.contains("is-closed")) {
+      updateAgendaTabPill(null, true);
+    }
+  },
 });
 agendaCalPrevEl?.addEventListener("click", () => {
   agendaViewMonth -= 1;
@@ -10874,8 +11138,9 @@ function triggerEloVisualShockwave(targetEl: HTMLElement): void {
   }, 550);
 }
 
-function setChatPanelCollapsed(collapsed: boolean): void {
+function setChatPanelCollapsed(collapsed: boolean, playSound = true): void {
   chatPanelEl.classList.toggle("is-collapsed", collapsed);
+  if (!collapsed) chatPanelEl.classList.remove("has-unread-reply");
   chatToggleEl.setAttribute("aria-expanded", String(!collapsed));
   chatToggleEl.setAttribute(
     "aria-label",
@@ -10885,7 +11150,13 @@ function setChatPanelCollapsed(collapsed: boolean): void {
     "title",
     collapsed ? "Expandir painel de conversa" : "Minimizar conversa"
   );
-  playEloUiSound(collapsed ? "close" : "open");
+  if (playSound) playEloUiSound(collapsed ? "close" : "open");
+}
+
+function markUnreadReply(): void {
+  if (chatPanelEl.classList.contains("is-collapsed")) {
+    chatPanelEl.classList.add("has-unread-reply");
+  }
 }
 
 chatToggleEl.addEventListener("click", () => {
@@ -10967,6 +11238,11 @@ window.addEventListener("keydown", (event: KeyboardEvent) => {
         targetEl.closest("[contenteditable='true'], #agenda-drawer, #diary-drawer, .settings-drawer, .settings-modal"))
   );
   if (event.key === "Escape") {
+    if (topbarMoreEl?.open) {
+      topbarMoreEl.open = false;
+      topbarMoreSummaryEl?.focus();
+      return;
+    }
     const settingsDrawer = document.getElementById("settings-drawer");
     if (settingsDrawer && !settingsDrawer.classList.contains("is-closed")) {
       window.dispatchEvent(new CustomEvent("elo:close-settings", { detail: { save: false } }));
@@ -11021,5 +11297,5 @@ window.addEventListener("elo:ui-panel-state", (ev: Event) => {
   }
 });
 
-initSettings();
+initSettings(testAllLocalProviderKeys);
 initFileActionApproval();

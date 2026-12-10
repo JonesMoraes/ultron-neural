@@ -316,7 +316,7 @@ def _fetch_open_meteo_results(query: str) -> list[dict]:
     url = f"https://geocoding-api.open-meteo.com/v1/search?name={urllib.parse.quote(query)}&count=20&language=pt&format=json"
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "EloCommercial/2.0 (weather geocoding; Moreira Labs; https://moreiralabs.com.br)"}
+        headers={"User-Agent": "EloCommercial/2.0 (weather geocoding; Jones Moraes; https://github.com/JonesMoraes/ultron-neural)"}
     )
     with urllib.request.urlopen(req, timeout=4) as resp:
         data = json.loads(resp.read().decode("utf-8"))
@@ -328,7 +328,7 @@ def _fetch_nominatim_results(query: str) -> list[dict]:
     url = f"https://nominatim.openstreetmap.org/search?q={urllib.parse.quote(query)}&format=json&addressdetails=1&limit=10&accept-language=pt"
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "EloCommercial/2.0 (Moreira Labs; https://moreiralabs.com.br)"}
+        headers={"User-Agent": "EloCommercial/2.0 (Jones Moraes; https://github.com/JonesMoraes/ultron-neural)"}
     )
     with urllib.request.urlopen(req, timeout=4) as resp:
         data = json.loads(resp.read().decode("utf-8"))
@@ -465,7 +465,7 @@ def _fetch_open_meteo_forecast(lat: float, lon: float) -> dict | None:
         url = f'https://api.open-meteo.com/v1/forecast?{params}'
         req = urllib.request.Request(
             url,
-            headers={'User-Agent': 'EloCommercial/2.0 (weather forecast; Moreira Labs; https://moreiralabs.com.br)'},
+            headers={'User-Agent': 'EloCommercial/2.0 (weather forecast; Jones Moraes; https://github.com/JonesMoraes/ultron-neural)'},
         )
         with urllib.request.urlopen(req, timeout=4.0) as resp:
             data = json.loads(resp.read().decode('utf-8'))
@@ -931,7 +931,7 @@ def forecast_for_config(location, state, callback, day: str = ''):
             )
         )
 
-        identity = cfg.get('weather_user_agent') or 'EloCommercial/2.0 (Moreira Labs; https://moreiralabs.com.br)'
+        identity = cfg.get('weather_user_agent') or 'EloCommercial/2.0 (Jones Moraes; https://github.com/JonesMoraes/ultron-neural)'
         with _lock:
             if _client is None or _identity != identity:
                 _client = WeatherClient(identity)
