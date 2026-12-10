@@ -134,3 +134,16 @@
 - `tools/browser-agent/package.json` declara a dependência ws já presente no lockfile. `README.md` documenta o fluxo e o escopo do desktop.
 - Testes: 738 Python executados, com 4 pulados, e 231 Node aprovados. A limpeza isolada, a abertura simulada pelo CMD, a resolução local das dependências Python e o detector facial passaram.
 - Próximo passo: validar o primeiro lançamento em Windows com WinGet e internet. O teste de instalação npm em pasta nova parou por DNS. Nenhuma desinstalação real foi executada neste PC.
+
+## Clone padrão com a versão atual — 10/12/2026
+
+- Objetivo: entregar as atualizações desktop na branch padrão `main`, para `git clone` comum seguido de `INICIAR-ULTRON.cmd` preparar e abrir a versão atual. Integração preparada preservando os históricos da `main` e de `codex/android-independent`.
+- `README.md` usa o clone padrão e os links da `main`, documenta o inicializador automático e esclarece que Java/Android não são necessários para usar o desktop.
+- `.github/workflows/ci.yml` usa Node 22, compatível com o inicializador, e publica instaladores somente a partir da `main`.
+- `INICIAR-ULTRON.cmd` procura Edge nas três pastas aceitas após a instalação pelo WinGet. `tests/test_windows_browser_bootstrap.py` executa o bloco real de detecção no CMD, com o instalador externo controlado: os dois locais antes rejeitados falharam antes da correção; os três testes passaram depois dela. Navegador existente evita instalação, e instalação malsucedida continua retornando erro.
+- Um ambiente Python 3.12 vazio instalou `requirements.txt` com `requirements-lock-windows.txt`. `npm ci --no-audit --no-fund` e `npm run build` passaram sem dependências reaproveitadas do projeto original.
+- O inicializador completo instalou também reconhecimento facial e a ponte do navegador, compilou o HUD, gravou o marcador de instalação e chegou ao preflight do aplicativo. O limite de desinstalação foi simulado para preservar os programas deste PC; a instalação global por WinGet não foi exercitada. O atalho temporariamente atualizado pelo teste foi restaurado. Nenhuma chave foi necessária para preparar a instalação.
+- Verificação geral: `unittest discover -s tests -p 'test_*.py'` passou com 741 testes (740 aprovados, 1 pulado); `node --test --test-concurrency=1 tests/*.test.mjs` passou com 231 aprovados. Build e `git diff --check` passaram. Logs em `%TEMP%\ultron-clone-python-tests.log`, `ultron-clone-node-tests.log`, `ultron-clone-build.log` e `ultron-clone-bootstrap.log`.
+- Revisão independente antes da promoção à `main`: identificou o problema do Edge acima, corrigido com reprodução e regressão. A integração parte do PR #1 e preserva os commits das duas branches.
+- Limites: reinstalação de programas globais, contas reais e dispositivos Android não foram exercitados nesta etapa. `pip check` considera ausente a distribuição `dlib` pedida pelo pacote opcional `face-recognition`; o módulo é fornecido por `dlib-bin`, e o detector real foi carregado e testado pelo inicializador. Não substituir a wheel por compilação manual do dlib.
+- Próximo passo para uso: clonar normalmente e abrir `INICIAR-ULTRON.cmd`; o desktop dispensa Java/Android e comandos manuais de ambiente. Para confirmar a distribuição, conferir a `main` remota e o PR #1. Credenciais continuam sendo cadastradas no aplicativo; não versionar segredos.

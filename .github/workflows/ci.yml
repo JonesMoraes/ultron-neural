@@ -29,7 +29,7 @@ jobs:
       - name: Set up Node.js for backend integration tests
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Build frontend assets used by backend tests
@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: ["20"]
+        node-version: ["22"]
     steps:
       - uses: actions/checkout@v4
       - name: Set up Node.js
@@ -70,7 +70,7 @@ jobs:
 
   publish-windows-release:
     name: Build and publish Windows installer
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/android-independent')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [backend, frontend]
     runs-on: windows-latest
     permissions:
@@ -85,7 +85,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install Inno Setup

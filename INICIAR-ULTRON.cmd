@@ -259,9 +259,9 @@ if not defined BROWSER_FOUND (
     echo [INFO] Isso pode demorar alguns minutos. Aguarde a instalacao terminar.
     winget install --exact --id Microsoft.Edge --source winget --accept-package-agreements --accept-source-agreements
     if not errorlevel 1 (
-        if exist "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" (
-            set "BROWSER_FOUND=Microsoft Edge"
-        )
+        if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" set "BROWSER_FOUND=Microsoft Edge"
+        if exist "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" set "BROWSER_FOUND=Microsoft Edge"
+        if exist "%LocalAppData%\Microsoft\Edge\Application\msedge.exe" set "BROWSER_FOUND=Microsoft Edge"
     )
 )
 
