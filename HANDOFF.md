@@ -1,5 +1,28 @@
 # Continuidade do ULTRON Neural
 
+## Barra do HUD principal
+
+- Objetivo concluído: simplificar os botões do topo e reduzir o brilho contínuo do atalho de chat.
+- `frontend/index.html` reúne Diário, Agenda e Painel à esquerda. À direita ficam microfone, persona, menu Mais com Anti-eco e Dupla, e conexão. O nome da persona fica centralizado.
+- `frontend/src/style.css` aplica bordas por grupo, ícones e contadores compactos em janelas estreitas, duas linhas a partir de 520 px e destaque do chat em foco, hover ou resposta nova.
+- `frontend/src/main.ts` fecha o menu Mais com Escape ou clique externo, devolve o foco quando necessário e marca mensagens novas sem marcar o histórico recuperado.
+- `tests/frontend-agenda-and-lighting.test.mjs` cobre a organização dos controles. `tests/frontend-typography.test.mjs` verifica os rótulos. `tests/frontend-chat-formatting.test.mjs` cobre o aviso de resposta nova. `tests/frontend-glass-lightness.test.mjs` verifica o status de conexão sem desfoque.
+- `npm run build` passou. `unittest discover -s tests -p 'test_*.py'` concluiu com 733 aprovados e 4 pulados. `node --test --test-reporter=dot tests/*.test.mjs` passou com 229 testes.
+- Próximo passo: abrir o aplicativo desktop e conferir a barra em janela larga e estreita. O navegador deste ambiente não conectou à prévia local em `127.0.0.1:4173`.
+
+## Memória e rotinas
+
+- Objetivo concluído: continuar a reorganização local da aba iniciada pelo Claude e completar os fluxos de busca e agendamento.
+- `frontend/index.html` organiza busca, rotinas e atividade recente, inclui as frequências Manual, Diária, Dias úteis e Semanal, e oferece escolha do dia para rotinas semanais.
+- `frontend/src/settings-background.js` mostra o resultado da busca abaixo do campo, liga os controles de edição e agendamento e exibe o último acionamento. A troca de persona limpa a visualização anterior.
+- `frontend/src/settings.css` ajusta contraste, quebra de linhas do resultado e legibilidade dos campos.
+- `ws_server.py` recebe frequência e dia em criação e edição e retorna o ID da busca para vincular o resultado ao pedido.
+- `elo_task_queue.py` valida as frequências, mantém a compatibilidade com rotinas antigas e preserva o estado pausado e o controle de duplicação quando uma rotina é editada.
+- `tests/test_task_queue_routines.py` cobre rotinas salvas no formato antigo, disparo por dia, prevenção de duplicatas, validação do dia semanal e isolamento entre personas.
+- `npm run build` passou. `unittest discover -s tests -p 'test_*.py'` passou com 733 aprovados e 4 pulados. `node --test --test-reporter=dot tests/*.test.mjs` passou com 229 testes. `git diff --check` passou.
+- As rotinas agendadas dependem de o aplicativo estar aberto no horário local. A recuperação ao reabrir fica como possível evolução.
+- Próximo passo: abrir o painel desktop e validar, na aba Memória e rotinas, a apresentação da pesquisa e a criação e edição de uma rotina semanal.
+
 ## Diagnóstico e reparo das chaves
 
 - Objetivo atual: organizar IA & Provedores e aplicar às chaves o diagnóstico, o reparo e a correção assistida.
@@ -70,3 +93,36 @@
 
 - Pillow lê os metadados. A detecção depende de `face_recognition`/dlib e os testes da biblioteca usam um detector simulado.
 - A integração com o HUD fica na próxima etapa. Começar por definir o acionamento local da busca e da seleção de pastas, usando `PhotoLibrary.hud_search()` e respeitando a permissão de arquivos do projeto.
+
+## Validação de abertura do desktop
+
+- Objetivo: conferir a abertura do HUD atualizado. Nesta etapa foi alterado apenas `HANDOFF.md` para registrar a validação.
+- `npm run build` passou. O servidor desktop iniciou e o cliente abriu a conexão de eventos.
+- A rota `/api/memory/recent` registrou `model-not-found`. A validação visual em janela larga e estreita segue pendente.
+- Próximo passo: abrir o HUD, redimensionar a janela e conferir a barra superior nas duas larguras.
+- `node --test --test-reporter=dot tests/*.test.mjs` registrou duas falhas em `tests/frontend-diary.test.mjs`: o ambiente dos testes de troca de persona não define `duoCallActive`.
+- A tentativa posterior de acessar `127.0.0.1:13000` recebeu conexão recusada. Confirmar que a janela segue aberta antes de iniciar a inspeção visual.
+
+## Latência de resposta na Dupla
+
+- `frontend/src/main.ts` gera o segundo turno enquanto a primeira fala toca e mantém a reprodução em ordem.
+- `tests/frontend-events.test.mjs` exige que o segundo turno seja gerado e exibido antes do fim da primeira fala. `tests/frontend-diary.test.mjs` inicializa o estado da Dupla nos testes de troca de persona.
+- `npm run build` passou. `unittest discover -s tests -p 'test_*.py'` executou 738 testes, com 4 pulados. `node --test --test-reporter=spec tests/*.test.mjs` passou com 231 testes.
+- Via HTTP local com dados isolados, a memória recente respondeu em 56 ms e a consulta de horário em 299 ms na primeira chamada e 3 ms na segunda. O chat Gemini retornou `missing_api_key` em 896 ms neste ambiente.
+- Próximo passo: medir o tempo de resposta de uma mensagem simples e de uma conversa em Dupla no desktop autenticado.
+
+## Layout da Sala de conversa
+
+- `frontend/index.html` integra a sala ao painel do chat, com título, estado e três opções de destinatário.
+- `frontend/src/style.css` aplica o destaque da persona ativa, posiciona a sala ao lado do chat a partir de 1360 px e integra os controles acima do histórico em janelas menores. Em telas baixas, limita a altura do histórico para preservar a área de envio.
+- `frontend/src/main.ts` mostra Modo texto, Microfone conectado ou Respondendo e devolve o foco ao menu Mais ao fechar.
+- `npm run build` passou. `unittest discover -s tests -p 'test_*.py'` executou 738 testes com 4 pulados. `node --test --test-reporter=spec tests/*.test.mjs` passou com 231 testes.
+- Edge validou abertura, seleção de JINX, campo de envio livre e fechamento em 1920×1080, 1366×768, 1280×720, 390×600 e 320×480.
+- Próximo passo para validação com voz real: abrir a Sala de conversa no desktop autenticado e confirmar a indicação de microfone durante uma conversa.
+
+## Limpeza e sincronização do projeto
+
+- `.gitignore` preserva as regras de credenciais, sessões e dependências locais e acrescenta os padrões de auditoria e testes descartáveis.
+- `_tmp_patch4.py` foi retirado do versionamento porque as duas funções que o patch adicionava já estão implementadas em `elo_face_db.py`. Os resíduos locais de auditoria, testes e logs foram removidos da pasta do projeto.
+- `npm run build` passou. `unittest discover -s tests -p 'test_*.py'` executou 738 testes, com 4 pulados. `node --test --test-reporter=spec tests/*.test.mjs` passou com 231 testes.
+- Próximo passo para migração: clonar a branch `codex/android-independent` e executar `INICIAR-ULTRON.cmd`. Configurar as credenciais na nova instalação. O Cloudflared portátil é opcional e a instalação está descrita em `docs/ANDROID-APK.md`.

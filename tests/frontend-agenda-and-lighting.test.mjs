@@ -20,8 +20,11 @@ test('top bar agrupa navegação, áudio e persona com agenda e painel disponív
   assert.ok(block.includes('id="agenda-button"'), 'Falta #agenda-button em #top-left-controls');
   assert.ok(block.includes('id="settings-button"'));
   assert.ok(block.includes('role="group" aria-label="Navegação"'));
-  assert.ok(block.includes('role="group" aria-label="Controles de áudio"'));
-  assert.ok(block.includes('id="persona-toggle-prefix">Persona:'));
+  assert.ok(block.includes('role="group" aria-label="Sessão e áudio"'));
+  assert.ok(block.includes('id="assistant-label"'));
+  assert.ok(block.includes('id="persona-toggle-button"'));
+  assert.match(block, /<details id="topbar-more">[\s\S]*?id="mic-mode-button"[\s\S]*?id="duo-call-button"[\s\S]*?<\/details>/);
+  assert.match(block, /<\/details>[\s\S]*?id="connection-badge"/);
 
   assert.ok(html.includes('id="agenda-drawer"'), 'Falta gaveta #agenda-drawer em index.html');
   assert.ok(html.includes('Lembranças'), 'Titulo do painel deve mencionar Lembranças e Calendário');

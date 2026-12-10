@@ -86,3 +86,15 @@ build/
 *.stl
 *.3ds
 *.usdz
+
+# Artefatos locais de auditoria e testes
+/.scan-tmp*.txt
+/.test-duo-data-*/
+/.tmp-ui-audit/
+/_tmp_*.py
+/Manus/
+/android/.kotlin/
+/android/**/build/
+*.key
+*.pem
+!.env.example

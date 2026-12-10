@@ -10,6 +10,7 @@
 import { createOrb, type OrbState } from "./orb";
 import { detectSpeechHeadGesture } from "./head-motion.ts";
 import {personaCommand, personaName, configurePersonaNames, type Persona} from './persona-commands.ts';
+import { planDuoTurn, type DuoTarget } from "./duo-conversation";
 import "./style.css";
 import "./persona-theme.css";
 import "./settings.css";
@@ -25,6 +26,7 @@ import { refreshExternalKeySummaries, testAllLocalProviderKeys } from "./provide
 import { startupPersona as getStartupPersona } from "./startup-persona.js";
 import { installParticleProjections } from './particle-projections.ts';
 import { installHolographicWorkspace } from './holographic-workspace.ts';
+import { initTabAutofit } from './tab-autofit.ts';
 import {
   installActionEffectsLayer,
   type ActionEffectsPreferences,
@@ -56,7 +58,8 @@ const muteButtonEl = document.getElementById("mute-button") as HTMLButtonElement
 const micModeButtonEl = document.getElementById("mic-mode-button") as HTMLButtonElement | null;
 const micModeLabelEl = document.getElementById("mic-mode-label") as HTMLSpanElement | null;
 const personaToggleButtonEl = document.getElementById("persona-toggle-button") as HTMLButtonElement | null;
-const personaToggleLabelEl = document.getElementById("persona-toggle-label") as HTMLSpanElement | null;
+const topbarMoreEl = document.querySelector<HTMLDetailsElement>("#topbar-more");
+const topbarMoreSummaryEl = topbarMoreEl?.querySelector("summary");
 const duoCallButtonEl = document.getElementById("duo-call-button") as HTMLButtonElement | null;
 const duoCallPanelEl = document.getElementById("duo-call-panel") as HTMLElement | null;
 const duoCallStatusEl = document.getElementById("duo-call-status") as HTMLParagraphElement | null;
@@ -138,12 +141,15 @@ interface ChatAttachment {
 }
 
 let currentAttachment: ChatAttachment | null = null;
+let duoCallActive = false;
 
 function clearAttachment(): void {
   currentAttachment = null;
   if (attachFileInputEl) attachFileInputEl.value = "";
   if (attachButtonEl) attachButtonEl.classList.remove("has-file");
-  if (chatInputEl) chatInputEl.placeholder = `Digite ou fale com ${personaName(activePersona)}...`;
+  if (chatInputEl) chatInputEl.placeholder = duoCallActive
+    ? "Digite ou fale na sala…"
+    : `Digite ou fale com ${personaName(activePersona)}...`;
   if (chatAttachmentPreviewEl) {
     chatAttachmentPreviewEl.innerHTML = "";
     chatAttachmentPreviewEl.classList.add("is-hidden");
@@ -6690,6 +6696,8 @@ function updateAgendaTabPill(tabBtn?: HTMLButtonElement | null, instant = false)
     tabBtn ||
     agendaTabsEl.querySelector<HTMLButtonElement>(`.agenda-tab-btn[data-agenda-tab="${activeAgendaTab}"]`);
   if (!btn) return;
+  // Gaveta fechada/escondida mede 0: o auto-ajuste reposiciona quando a faixa ganhar tamanho.
+  if (!btn.offsetWidth) return;
   springTabsCurW = btn.offsetWidth;
   agendaTabPillEl.style.width = `${springTabsCurW}px`;
   const targetX = btn.offsetLeft;
@@ -8189,7 +8197,9 @@ const actionEffects = installActionEffectsLayer();
 let activePersona:Persona=getStartupPersona();
 let activeChatProvider = 'gemini';
 let personaSwitching=false;
-let duoCallActive = false;
+let duoTarget: DuoTarget = "both";
+let duoRequest: AbortController | null = null;
+let duoHistory: string[] = [];
 let personaHandoffAudio: HTMLAudioElement | null = null;
 let personaHandoffAudioUrl: string | null = null;
 let personaHandoffRequest: AbortController | null = null;
@@ -8299,7 +8309,7 @@ function showPersona(persona:Persona) {
   if(heading) heading.textContent=personaName(persona);
   chatInputEl.placeholder = (typeof currentAttachment !== "undefined" && currentAttachment)
     ? ((typeof liveActive !== "undefined" && liveActive) ? "Arquivo pronto! Clique em Enviar ➔ ou fale comigo..." : "Comente sobre o arquivo ou aperte Enter para enviar...")
-    : `Digite ou fale com ${personaName(persona)}...`;
+    : duoCallActive ? "Digite ou fale na sala…" : `Digite ou fale com ${personaName(persona)}...`;
   document.getElementById('chat-panel')?.setAttribute('aria-label',`Conversa com ${personaName(persona)}`);
   const settingsTitle = document.getElementById('settings-title');
   if (settingsTitle) settingsTitle.textContent = `Painel de Controle • ${personaName(persona)} Neural`;
@@ -8393,7 +8403,6 @@ Object.assign(window, { activatePersona });
 function updatePersonaToggleUI(persona: Persona): void {
   const current = personaName(persona);
   const next = personaName(persona === "jinx" ? "elo" : "jinx");
-  if (personaToggleLabelEl) personaToggleLabelEl.textContent = current;
   if (!personaToggleButtonEl) return;
   personaToggleButtonEl.classList.toggle("is-jinx", persona === "jinx");
   personaToggleButtonEl.setAttribute("aria-label", `Persona atual: ${current}. Alternar para ${next}`);
@@ -8405,7 +8414,7 @@ function renderDuoCallPanel(): void {
   document.body.classList.toggle("duo-call-active", isOpen);
   if (duoCallPanelEl) {
     duoCallPanelEl.hidden = !isOpen;
-    duoCallPanelEl.classList.toggle("is-live", liveActive);
+    duoCallPanelEl.classList.toggle("is-live", liveActive && liveServerReady);
   }
   if (duoCallButtonEl) {
     duoCallButtonEl.classList.toggle("is-active", isOpen);
@@ -8413,19 +8422,40 @@ function renderDuoCallPanel(): void {
     duoCallButtonEl.title = isOpen ? "Fechar chamada em dupla" : "Abrir chamada em dupla";
   }
   if (duoCallStatusEl) {
-    duoCallStatusEl.textContent = liveActive
-      ? `${personaName(activePersona)} está com a vez${liveServerReady ? " · voz conectada" : " · conectando"}. A outra persona aguarda.`
-      : `${personaName(activePersona)} está selecionada. Ative o microfone para conversar.`;
+    const status = duoRequest ? "Respondendo..."
+      : liveActive && liveServerReady ? "Microfone conectado" : "Modo texto";
+    if (duoCallStatusEl.textContent !== status) duoCallStatusEl.textContent = status;
   }
-  for (const persona of ["elo", "jinx"] as const) {
+  for (const persona of ["both", "elo", "jinx"] as const) {
     const participant = duoCallPanelEl?.querySelector<HTMLButtonElement>(`[data-duo-persona="${persona}"]`);
     const name = duoCallPanelEl?.querySelector<HTMLElement>(`#duo-call-name-${persona}`);
-    const state = duoCallPanelEl?.querySelector<HTMLElement>(`[data-duo-state="${persona}"]`);
-    const isTurn = activePersona === persona;
-    if (name) name.textContent = personaName(persona).toUpperCase();
+    const isTurn = duoTarget === persona;
+    if (name && persona !== "both") name.textContent = personaName(persona).toUpperCase();
     if (participant) participant.setAttribute("aria-pressed", String(isTurn));
-    if (state) state.textContent = isTurn ? (liveActive ? "Com a vez · ao vivo" : "Selecionada") : "Em espera";
   }
+}
+
+function cancelDuoTurn(): void {
+  if (!duoRequest) return;
+  duoRequest.abort();
+  duoRequest = null;
+  stopPersonaHandoffPlayback();
+  sendButtonEl.disabled = false;
+}
+
+function setDuoCall(open: boolean): void {
+  const restartMic = liveActive || liveConnecting;
+  if (restartMic) stopLiveConversation();
+  cancelDuoTurn();
+  duoCallActive = open;
+  duoTarget = "both";
+  duoHistory = [];
+  if (!currentAttachment) {
+    chatInputEl.placeholder = open ? "Digite ou fale na sala…" : `Digite ou fale com ${personaName(activePersona)}...`;
+  }
+  renderDuoCallPanel();
+  if (open && chatPanelEl.classList.contains("is-collapsed")) setChatPanelCollapsed(false, false);
+  if (restartMic) void startLiveConversation(true);
 }
 
 const startupPersona: Persona = getStartupPersona();
@@ -8491,6 +8521,7 @@ function setConnected(ok: boolean): void {
   badgeEl.classList.toggle("connected", ok);
   badgeEl.classList.toggle("disconnected", !ok);
   badgeLabelEl.textContent = ok ? "Online" : "Reconectando";
+  badgeEl.title = badgeLabelEl.textContent;
   muteButtonEl.disabled = !ok;
 }
 
@@ -8551,7 +8582,7 @@ function updateMicModeUI(): void {
     micModeButtonEl.classList.add("is-open-mode");
     micModeButtonEl.title = "Microfone aberto: permite interromper a fala. Clique para ativar o anti-eco, que pausa a captura enquanto o ULTRON fala.";
     micModeButtonEl.setAttribute("aria-label", "Modo microfone aberto ativo. Alternar para anti-eco");
-    micModeLabelEl.textContent = "Mic aberto";
+    micModeLabelEl.textContent = "Anti-eco desligado";
     micModeButtonEl.setAttribute("aria-pressed", "false");
   }
   if (liveCaptureGuard) {
@@ -8659,6 +8690,7 @@ function streamLiveChunk(role: "user" | "assistant", chunk: string, replaceText?
     }
     const accumulated = (activeLiveAssistantEl.textContent || "") + chunk;
     activeLiveAssistantEl.textContent = accumulated;
+    if (accumulated.trim()) markUnreadReply();
     if (!liveTurnHeadGestureChecked && (accumulated.length >= 24 || /[,!?.:;]/.test(accumulated))) {
       liveTurnHeadGestureChecked = true;
       maybeTriggerAssistantHeadGesture(accumulated, false);
@@ -8679,17 +8711,20 @@ function streamLiveChunk(role: "user" | "assistant", chunk: string, replaceText?
 function appendMessage(
   role: "user" | "assistant",
   text: string,
-  attachment?: ChatAttachment | null
+  attachment?: ChatAttachment | null,
+  fromHistory = false,
+  speaker: Persona = activePersona
 ): void {
   finalizeLiveStreaming();
   if (role === "assistant" && text) {
     maybeTriggerAssistantHeadGesture(text, true);
+    if (!fromHistory) markUnreadReply();
   }
   const msgEl = document.createElement("div");
   msgEl.className = role === "user" ? "user-message" : "assistant-message";
   if (role === "assistant") {
-    msgEl.dataset.personaName = personaName(activePersona);
-    msgEl.dataset.persona = activePersona;
+    msgEl.dataset.personaName = personaName(speaker);
+    msgEl.dataset.persona = speaker;
   }
 
   if (attachment) {
@@ -8778,10 +8813,67 @@ function appendMessage(
   conversationLogEl.scrollTop = conversationLogEl.scrollHeight;
 }
 
+async function sendDuoMessage(message: string, attachment: ChatAttachment | null, fromMic: boolean): Promise<void> {
+  if (duoRequest) return;
+  const speak = fromMic || (liveActive && liveServerReady);
+  const request = new AbortController();
+  duoRequest = request;
+  sendButtonEl.disabled = true;
+  renderDuoCallPanel();
+  appendMessage("user", message, attachment);
+  if (!fromMic) {
+    chatInputEl.value = "";
+    clearAttachment();
+  }
+  const label = message || "Arquivo anexado";
+  const transcript = [`Usuário: ${label}`];
+  let playback = Promise.resolve();
+  try {
+    const turns = planDuoTurn(message, duoTarget, activePersona);
+    for (const { persona, role } of turns) {
+      if (request.signal.aborted) return;
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: label, persona, attachment,
+          duo: { role, context: [...duoHistory, ...transcript.slice(1)].join("\n").slice(-12000) },
+        }),
+        signal: request.signal,
+      });
+      const result = interpretChatApiResponse(response.ok, await response.json());
+      if (request.signal.aborted) return;
+      if (!result.ok || !result.reply?.trim()) {
+        throw new Error(result.ok ? `${personaName(persona)} enviou uma resposta vazia.` : result.error);
+      }
+      transcript.push(`${personaName(persona)}: ${result.reply}`);
+      appendMessage("assistant", result.reply, null, false, persona);
+      if (speak) {
+        const reply = result.reply;
+        playback = playback.then(async () => {
+          if (!request.signal.aborted) await speakPersonaHandoffGreeting(reply, persona);
+        });
+      }
+    }
+  } catch (error) {
+    if (!request.signal.aborted) showError(error instanceof Error ? error.message : "Falha na conversa em dupla.");
+  } finally {
+    await playback;
+    if (duoRequest === request) {
+      duoHistory = [...duoHistory, ...transcript].slice(-18);
+      duoRequest = null;
+      sendButtonEl.disabled = false;
+      if (liveActive) applyState("listening");
+      renderDuoCallPanel();
+    }
+  }
+}
+
 async function sendChatMessage(text: string): Promise<void> {
   const message = text.trim();
   const attachment = currentAttachment;
   if (!message && !attachment) return;
+  if (duoCallActive && duoRequest) return;
   stopPersonaHandoffPlayback();
   if (attachment && activeChatProvider !== 'gemini') {
     appendMessage('assistant', 'Para enviar anexos, selecione Google Gemini na Central de Configurações.');
@@ -8789,6 +8881,10 @@ async function sendChatMessage(text: string): Promise<void> {
   }
 
   if(holoWorkspace.command(message)){appendMessage('user',message, attachment);chatInputEl.value='';clearAttachment();return;}
+  if (duoCallActive) {
+    await sendDuoMessage(message, attachment, false);
+    return;
+  }
   const requestedPersona=personaCommand(message);
   if(requestedPersona) {
     appendMessage('user',message, attachment);chatInputEl.value='';clearAttachment();
@@ -9257,6 +9353,7 @@ function queueLivePcm(base64Pcm: string): void {
 }
 
 function stopLiveConversation(): void {
+  cancelDuoTurn();
   liveConnectSeq += 1;
   if (liveFlushTimer !== null) {
     clearTimeout(liveFlushTimer);
@@ -9296,7 +9393,7 @@ function stopLiveConversation(): void {
   sendButtonEl.disabled = false;
   chatInputEl.disabled = false;
   if (chatInputEl && !currentAttachment) {
-    chatInputEl.placeholder = `Digite ou fale com ${personaName(activePersona)}...`;
+    chatInputEl.placeholder = duoCallActive ? "Digite ou fale na sala…" : `Digite ou fale com ${personaName(activePersona)}...`;
   } else if (chatInputEl && currentAttachment) {
     chatInputEl.placeholder = "Comente sobre o arquivo ou aperte Enter para enviar...";
   }
@@ -9466,6 +9563,8 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
     liveInputSilencer.gain.value = 0;
 
     const socketQuery = new URLSearchParams({ persona: activePersona });
+    const duoCapture = duoCallActive;
+    if (duoCapture) socketQuery.set("duo", "1");
     const socket = new WebSocket(`${LIVE_WS_URL}?${socketQuery.toString()}`);
     liveWs=socket;
     liveServerReady = false;
@@ -9553,6 +9652,10 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
       };
 
       holoWorkspace.message(data);
+      if (duoCapture && data.type === "duo_transcript" && data.text) {
+        void sendDuoMessage(data.text, null, true);
+        return;
+      }
       if(data.type==='persona_switch') {
         const next=(data as {persona?:string}).persona;
         if(next==='elo'||next==='jinx') void scheduleGracefulPersonaSwitch(next as Persona, activePersona);
@@ -9589,8 +9692,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         finalizeLiveStreaming();
         appendMessage("assistant", data.text);
         if (chatPanelEl.classList.contains("is-collapsed")) {
-          chatPanelEl.classList.remove("is-collapsed");
-          chatToggleEl.setAttribute("aria-expanded", "true");
+          setChatPanelCollapsed(false, false);
         }
       } else if (data.type && (data.type.endsWith("_hud") || data.type.includes("morph") || data.type.startsWith("diary_") || data.type === "reset_orb") && data.type !== "agents_health_hud" && data.type !== "mcp_hud" && isDuplicateHudEvent(data.type, typeof getHudEventDedupKey === "function" ? getHudEventDedupKey(data as unknown as Record<string, unknown>) : data.type)) {
         return;
@@ -9829,7 +9931,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         if (liveOutputAudioContext?.state === "suspended") {
           void liveOutputAudioContext.resume().catch(() => {});
         }
-        if (!announcedLiveReady && !isAutoReconnect && !(data as { reconnected?: boolean }).reconnected) {
+        if (!duoCapture && !announcedLiveReady && !isAutoReconnect && !(data as { reconnected?: boolean }).reconnected) {
           announcedLiveReady = true;
           appendMessage("assistant", "Modo Live ligado. Pode falar comigo; clique no microfone para encerrar.");
         }
@@ -9895,7 +9997,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
 
     liveProcessor.onaudioprocess = (event) => {
       if (!liveActive || liveWs?.readyState !== WebSocket.OPEN || !liveInputAudioContext) return;
-      if (isMutedGlobally) return;
+      if (isMutedGlobally || (duoCapture && duoRequest)) return;
 
       const input = event.inputBuffer.getChannelData(0);
       const nowPerf = performance.now();
@@ -10442,8 +10544,7 @@ function connect(): void {
       if (data.type === "chat_injected" && data.text) {
         appendMessage("assistant", data.text);
         if (chatPanelEl.classList.contains("is-collapsed")) {
-          chatPanelEl.classList.remove("is-collapsed");
-          chatToggleEl.setAttribute("aria-expanded", "true");
+          setChatPanelCollapsed(false, false);
         }
         return;
       }
@@ -10820,7 +10921,7 @@ async function loadRecentMemory(): Promise<void> {
     if (Array.isArray(data.turns)) {
       conversationLogEl.innerHTML = "";
       for (const turn of data.turns) {
-        appendMessage(turn.role, turn.text);
+        appendMessage(turn.role, turn.text, null, true);
       }
     }
   } catch {
@@ -10850,23 +10951,29 @@ personaToggleButtonEl?.addEventListener("click", () => {
   void activatePersona(next);
 });
 duoCallButtonEl?.addEventListener("click", () => {
-  duoCallActive = !duoCallActive;
-  renderDuoCallPanel();
+  setDuoCall(!duoCallActive);
+  if (topbarMoreEl?.open) {
+    topbarMoreEl.open = false;
+    topbarMoreSummaryEl?.focus();
+  }
+});
+document.addEventListener("click", (event) => {
+  if (topbarMoreEl?.open && !event.composedPath().includes(topbarMoreEl)) {
+    const focusWasInside = topbarMoreEl.contains(document.activeElement);
+    topbarMoreEl.open = false;
+    if (focusWasInside) topbarMoreSummaryEl?.focus();
+  }
 });
 duoCallCloseEl?.addEventListener("click", () => {
-  duoCallActive = false;
-  renderDuoCallPanel();
+  setDuoCall(false);
+  topbarMoreSummaryEl?.focus();
 });
 duoCallPanelEl?.querySelectorAll<HTMLButtonElement>("[data-duo-persona]").forEach((participant) => {
   participant.addEventListener("click", () => {
     const persona = participant.dataset.duoPersona;
-    if (persona !== "elo" && persona !== "jinx") return;
-    duoCallActive = true;
-    if (persona === activePersona) {
-      renderDuoCallPanel();
-      return;
-    }
-    void activatePersona(persona, activePersona);
+    if (persona !== "elo" && persona !== "jinx" && persona !== "both") return;
+    duoTarget = persona;
+    renderDuoCallPanel();
   });
 });
 chatFormEl.addEventListener("submit", (event) => {
@@ -10902,8 +11009,7 @@ window.addEventListener("drop", (e: DragEvent) => {
   if (file) {
     setAttachment(file);
     if (chatPanelEl.classList.contains("is-collapsed")) {
-      chatPanelEl.classList.remove("is-collapsed");
-      chatToggleEl.setAttribute("aria-expanded", "true");
+      setChatPanelCollapsed(false, false);
     }
   }
 });
@@ -10927,10 +11033,12 @@ agendaTabsEl?.addEventListener("click", (e) => {
   const tab = (btn.dataset.agendaTab || "calendar") as "calendar" | "tasks" | "lists";
   setAgendaTab(tab);
 });
-window.addEventListener("resize", () => {
-  if (agendaDrawerEl && !agendaDrawerEl.classList.contains("is-closed")) {
-    updateAgendaTabPill(null, true);
-  }
+initTabAutofit({
+  ".agenda-tabs": () => {
+    if (agendaDrawerEl && !agendaDrawerEl.classList.contains("is-closed")) {
+      updateAgendaTabPill(null, true);
+    }
+  },
 });
 agendaCalPrevEl?.addEventListener("click", () => {
   agendaViewMonth -= 1;
@@ -11030,8 +11138,9 @@ function triggerEloVisualShockwave(targetEl: HTMLElement): void {
   }, 550);
 }
 
-function setChatPanelCollapsed(collapsed: boolean): void {
+function setChatPanelCollapsed(collapsed: boolean, playSound = true): void {
   chatPanelEl.classList.toggle("is-collapsed", collapsed);
+  if (!collapsed) chatPanelEl.classList.remove("has-unread-reply");
   chatToggleEl.setAttribute("aria-expanded", String(!collapsed));
   chatToggleEl.setAttribute(
     "aria-label",
@@ -11041,7 +11150,13 @@ function setChatPanelCollapsed(collapsed: boolean): void {
     "title",
     collapsed ? "Expandir painel de conversa" : "Minimizar conversa"
   );
-  playEloUiSound(collapsed ? "close" : "open");
+  if (playSound) playEloUiSound(collapsed ? "close" : "open");
+}
+
+function markUnreadReply(): void {
+  if (chatPanelEl.classList.contains("is-collapsed")) {
+    chatPanelEl.classList.add("has-unread-reply");
+  }
 }
 
 chatToggleEl.addEventListener("click", () => {
@@ -11123,6 +11238,11 @@ window.addEventListener("keydown", (event: KeyboardEvent) => {
         targetEl.closest("[contenteditable='true'], #agenda-drawer, #diary-drawer, .settings-drawer, .settings-modal"))
   );
   if (event.key === "Escape") {
+    if (topbarMoreEl?.open) {
+      topbarMoreEl.open = false;
+      topbarMoreSummaryEl?.focus();
+      return;
+    }
     const settingsDrawer = document.getElementById("settings-drawer");
     if (settingsDrawer && !settingsDrawer.classList.contains("is-closed")) {
       window.dispatchEvent(new CustomEvent("elo:close-settings", { detail: { save: false } }));

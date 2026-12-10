@@ -842,6 +842,26 @@ class GeminiTextChat:
             recent_hist = self._history_for_retry(elo_memory, max_turns=14)
         self.chat = self._build_chat_session(recent_hist, model_name=self.text_model)
 
+    def ask_duo(self, user_text: str, attachment: dict | None = None) -> str:
+        """Generate one dialogue turn without enabling tools or writing to the private history."""
+        import elo_config
+        import elo_memory
+
+        with self._ask_lock, elo_memory.persona_scope(self.persona):
+            file_part, text = process_chat_attachment(user_text, attachment)
+            contents = [file_part, text] if file_part else text
+            for model in _build_text_model_chain():
+                try:
+                    response = self.client.models.generate_content(
+                        model=model, contents=contents,
+                        config=types.GenerateContentConfig(system_instruction=self.system_prompt, tools=[]),
+                    )
+                    return response.text or ""
+                except Exception as exc:
+                    code, _, _ = elo_config.classify_provider_error(exc, context="chat")
+                    if code not in ("service_unavailable", "model_not_found", "rate_limit") or model == TEXT_MODEL_FALLBACK_CHAIN[-1]:
+                        raise
+
     def ask(self, user_text: str, attachment: dict | None = None) -> str:
         import elo_memory
         lock = getattr(self, "_ask_lock", None)

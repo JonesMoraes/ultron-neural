@@ -6,6 +6,7 @@ import test from 'node:test';
 const require = createRequire(new URL('../frontend/package.json', import.meta.url));
 const ts = require('typescript');
 const source = readFileSync(new URL('../frontend/src/main.ts', import.meta.url), 'utf8');
+const duoSource = readFileSync(new URL('../frontend/src/duo-conversation.ts', import.meta.url), 'utf8');
 function extract(start, end) {
   return ts.transpileModule(source.slice(source.indexOf(start), source.indexOf(end,source.indexOf(start))),
     {compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
@@ -44,7 +45,7 @@ test('reconnection closes old socket and ignores its queued messages and close c
 test('persona activation changes the event subscription without restarting an inactive live call',async()=>{
   let connected=0;
   const ctx=vm.createContext({personaSwitching:false,activePersona:'elo',liveActive:false,
-    duoCallActive:false,duoCallPanelEl:null,duoCallButtonEl:null,duoCallStatusEl:null,
+    duoCallActive:false,duoTarget:'both',duoRequest:null,duoCallPanelEl:null,duoCallButtonEl:null,duoCallStatusEl:null,
     document:{body:{classList:{toggle(){}}}},
     stopPersonaHandoffPlayback(){},
     showPersona:p=>{ctx.activePersona=p;},connect:()=>connected++,conversationLogEl:{innerHTML:''},personaToggleLabelEl:{textContent:''},personaToggleButtonEl:{classList:{toggle(){}},setAttribute(){}},
@@ -58,7 +59,7 @@ test('an explicit persona handoff opens the duo call panel',async()=>{
   const panel={hidden:true,classList:{toggle(){}},querySelector:()=>null};
   const button={classList:{toggle(){}},setAttribute(){},title:''};
   const status={textContent:''};
-  const ctx=vm.createContext({personaSwitching:false,activePersona:'elo',liveActive:false,duoCallActive:false,
+  const ctx=vm.createContext({personaSwitching:false,activePersona:'elo',liveActive:false,duoCallActive:false,duoTarget:'both',duoRequest:null,
     document:{body:{classList:{toggle(){}}}},
     duoCallPanelEl:panel,duoCallButtonEl:button,duoCallStatusEl:status,
     stopPersonaHandoffPlayback(){},personaHandoffGreeting:()=> 'O ULTRON chamou a JINX.',speakPersonaHandoffGreeting:async()=>{},
@@ -70,4 +71,55 @@ test('an explicit persona handoff opens the duo call panel',async()=>{
   assert.equal(connected,1);
   assert.equal(ctx.duoCallActive,true);
   assert.equal(panel.hidden,false);
+});
+
+test('Dupla routes general, named and relayed requests without changing the active persona', () => {
+  const ctx = vm.createContext({ exports: {} });
+  vm.runInContext(ts.transpileModule(duoSource, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText, ctx);
+  const route = (message, target) => Array.from(ctx.exports.planDuoTurn(message, target, 'elo'),
+    turn => `${turn.persona}:${turn.role}`);
+  assert.deepEqual(route('O que vocês acham?', 'both'), ['elo:reply', 'jinx:reply']);
+  assert.deepEqual(route('Jinx, resume isso.', 'both'), ['jinx:reply']);
+  assert.deepEqual(route('Jinx, pergunte ao ULTRON o que ele acha.', 'both'), ['jinx:ask', 'elo:answer']);
+  assert.deepEqual(route('Pergunte pra Jinx sobre o plano.', 'both'), ['elo:ask', 'jinx:answer']);
+  assert.deepEqual(route('Jinx e ULTRON, qual é a opinião de vocês?', 'jinx'), ['elo:reply', 'jinx:reply']);
+});
+
+test('Dupla generates the next turn during the first voice and plays voices in order', async () => {
+  const requests = [];
+  const playback = [];
+  const messages = [];
+  let releaseFirstVoice;
+  const firstVoice = new Promise(resolve => { releaseFirstVoice = resolve; });
+  const ctx = vm.createContext({
+    AbortController, activePersona: 'elo', duoTarget: 'both', duoRequest: null, duoHistory: [],
+    sendButtonEl: {}, renderDuoCallPanel() {}, applyState() {}, liveActive: true,
+    personaName: persona => persona, showError: error => assert.fail(error),
+    planDuoTurn: () => [{ persona: 'jinx', role: 'ask' }, { persona: 'elo', role: 'answer' }],
+    appendMessage: (...args) => messages.push(args),
+    interpretChatApiResponse: (ok, result) => ({ ok, reply: result.reply }),
+    async fetch(url, options) {
+      requests.push(JSON.parse(options.body));
+      const reply = requests.length === 1 ? 'Você aprova o plano?' : 'Sim, aprovo.';
+      return { ok: true, json: async () => ({ reply }) };
+    },
+    speakPersonaHandoffGreeting(text, persona) {
+      playback.push(persona);
+      return playback.length === 1 ? firstVoice : Promise.resolve();
+    },
+  });
+  vm.runInContext(extract('async function sendDuoMessage(', 'async function sendChatMessage('), ctx);
+  const turn = ctx.sendDuoMessage('Jinx, pergunte ao ULTRON sobre o plano.', null, true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests.length, 2);
+  assert.deepEqual(playback, ['jinx']);
+  assert.deepEqual(messages.map(message => message[4]), [undefined, 'jinx', 'elo']);
+  releaseFirstVoice();
+  await turn;
+  assert.match(requests[1].duo.context, /jinx: Você aprova o plano\?/);
+  assert.deepEqual(playback, ['jinx', 'elo']);
+  assert.deepEqual(messages.map(message => message[4]), [undefined, 'jinx', 'elo']);
+  assert.equal(ctx.duoRequest, null);
 });

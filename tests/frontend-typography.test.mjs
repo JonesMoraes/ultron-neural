@@ -24,10 +24,10 @@ test('top control labels use sentence case instead of CSS uppercasing', () => {
   assert.match(sharedControlRule, /#settings-button/);
   assert.match(sharedControlRule, /text-transform:\s*none/);
   assert.match(sharedControlRule, /font-family:\s*var\(--ultron-ui-font\)/);
-  assert.match(html, /id="mute-button"[^>]*>[\s\S]*?id="mute-button-label">Mic ativo/);
+  assert.match(html, /id="mute-button"[^>]*>[\s\S]*?id="mute-button-label"[^>]*>Mic ativo/);
   assert.match(main, /muteLabelEl\.textContent = muted \? "Mic mutado" : "Mic ativo"/);
-  assert.match(html, /id="mic-mode-label">Mic aberto/);
+  assert.match(html, /id="mic-mode-label">Anti-eco desligado/);
   assert.match(main, /micModeLabelEl\.textContent = "Anti-eco"/);
   assert.match(html, /topbar-navigation[\s\S]*topbar-audio/);
-  assert.match(html, /persona-toggle-prefix">Persona:/);
+  assert.match(html, /id="persona-toggle-button"[^>]*\baria-label="Persona atual:[^"]+"/);
 });

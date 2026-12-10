@@ -84,15 +84,19 @@ test('appendMessage in main.ts renders formatted assistant markdown and toggles 
   const mainSrc = readFileSync(new URL('../frontend/src/main.ts', import.meta.url), 'utf8');
   const start = mainSrc.indexOf('function appendMessage(');
   const end = mainSrc.indexOf('\nasync function sendChatMessage(', start);
-  const fnCode = ts.transpileModule(mainSrc.slice(start, end), {
+  const unreadStart = mainSrc.indexOf('function markUnreadReply(');
+  const unreadEnd = mainSrc.indexOf('\nchatToggleEl.addEventListener', unreadStart);
+  const fnCode = ts.transpileModule(mainSrc.slice(start, end) + mainSrc.slice(unreadStart, unreadEnd), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText;
 
-  const dom = new JSDOM('<div id="conversation-log"></div>');
+  const dom = new JSDOM('<section id="chat-panel" class="is-collapsed"><div id="conversation-log"></div></section>');
   const logEl = dom.window.document.getElementById('conversation-log');
+  const chatPanelEl = dom.window.document.getElementById('chat-panel');
   const ctx = vm.createContext({
     document: dom.window.document,
     conversationLogEl: logEl,
+    chatPanelEl,
     activePersona: 'elo',
     finalizeLiveStreaming: () => {},
     maybeTriggerAssistantHeadGesture: () => {},
@@ -113,12 +117,14 @@ test('appendMessage in main.ts renders formatted assistant markdown and toggles 
   assert.equal(userMsg.className, 'user-message');
   assert.match(userMsg.querySelector('.chat-attachment-card').textContent, /📊/);
   assert.equal(userMsg.querySelector('b'), null);
+  assert.equal(chatPanelEl.classList.contains('has-unread-reply'), false);
 
   ctx.appendMessage('assistant', 'Recebi **planilha.xlsx**.\n- Aba Resumo\nO que deseja consultar?');
   const shortReply = logEl.children[1];
   assert.equal(shortReply.className, 'assistant-message');
   assert.equal(shortReply.querySelector('.chat-markdown-body strong')?.textContent, 'planilha.xlsx');
   assert.equal(shortReply.querySelector('.chat-expand-btn'), null);
+  assert.equal(chatPanelEl.classList.contains('has-unread-reply'), true);
 
   const huge = '### Seção\n' + 'Detalhe técnico relevante sobre a arquitetura e benchmarks.\n'.repeat(18);
   ctx.appendMessage('assistant', huge);
@@ -131,6 +137,9 @@ test('appendMessage in main.ts renders formatted assistant markdown and toggles 
   toggleBtn.click();
   assert.equal(mdBody.classList.contains('is-collapsed'), false);
   assert.equal(toggleBtn.textContent, 'Recolher');
+  chatPanelEl.classList.remove('has-unread-reply');
+  ctx.appendMessage('assistant', 'Resposta já registrada', null, true);
+  assert.equal(chatPanelEl.classList.contains('has-unread-reply'), false);
   dom.window.close();
 });
 
@@ -222,6 +231,7 @@ test('sendChatMessage in main.ts avoids duplicate text reply during active Live 
     chatAttachmentPreviewEl,
     activePersona: 'elo',
     activeChatProvider: 'gemini',
+    duoCallActive: false,
     personaName: (p) => (p === 'jinx' ? 'Jinx' : 'Elo'),
     stopPersonaHandoffPlayback: () => {},
     liveActive: true,

@@ -1028,6 +1028,7 @@ def _is_transcription_config_error(exc: Exception) -> bool:
 
 async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
     import base64
+    from urllib.parse import parse_qs, urlsplit
 
     from google import genai
     from google.genai import types
@@ -1037,6 +1038,7 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
     from personas import persona_from_path, persona_voice
     request_path = getattr(getattr(ws, 'request', None), 'path', None) or getattr(ws, 'path', '/')
     persona = persona_from_path(request_path)
+    duo_transcription = parse_qs(urlsplit(request_path).query).get("duo") == ["1"]
     set_active_persona(persona)
     api_key = (
         os.environ.get("ELO_GOOGLE_API_KEY")
@@ -1067,8 +1069,12 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
     voice = os.environ.get("ELO_LIVE_VOICE", "Enceladus")
     voice = persona_voice(persona, voice)
 
-    system_prompt = load_system_prompt(persona) + _build_live_startup_context_block(max_turns=6)
-    all_tools = _get_cached_persona_tools(persona)
+    if duo_transcription:
+        system_prompt = "Este canal serve apenas para transcrever a fala do usuário. Encerre cada turno com a menor resposta possível."
+        all_tools = []
+    else:
+        system_prompt = load_system_prompt(persona) + _build_live_startup_context_block(max_turns=6)
+        all_tools = _get_cached_persona_tools(persona)
 
     def _make_thinking_cfg(target_model: str, allow_thinking: bool) -> Any:
         if not allow_thinking or not _model_supports_live_thinking_level(target_model):
@@ -1116,7 +1122,9 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
         session_started_at = time.monotonic()
         client = genai.Client(http_options={"api_version": "v1beta"}, api_key=current_key)
         try:
-            if is_reconnect:
+            if duo_transcription:
+                outcome = await _run_duo_transcription(ws, client, model, config, is_reconnect)
+            elif is_reconnect:
                 outcome = await _run_live_session_once(
                     ws, client, model, config, persona, voice, is_reconnect=True
                 )
@@ -1318,6 +1326,52 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
             except Exception:
                 pass
     set_state("idle")
+
+
+async def _run_duo_transcription(ws, client, model, config, reconnected):
+    import base64
+    from google.genai import types
+
+    async with client.aio.live.connect(model=f"models/{model.removeprefix('models/')}", config=config) as session:
+        await ws.send(json.dumps({"type": "ready", "reconnected": reconnected}))
+
+        async def send_audio():
+            async for raw in ws:
+                message = json.loads(raw)
+                if message.get("type") == "audio" and message.get("data"):
+                    audio = base64.b64decode(message["data"])
+                    await session.send_realtime_input(audio=types.Blob(data=audio, mime_type="audio/pcm;rate=16000"))
+            return "browser_closed"
+
+        async def read_transcript():
+            while True:
+                received = False
+                parts = []
+                async for message in session.receive():
+                    received = True
+                    if getattr(message, "go_away", None):
+                        return "upstream_closed"
+                    content = message.server_content
+                    if not content:
+                        continue
+                    if content.input_transcription and content.input_transcription.text:
+                        parts.append(content.input_transcription.text)
+                    if content.turn_complete:
+                        text = normalize_live_user_transcription("".join(parts).strip())
+                        parts.clear()
+                        if text:
+                            await ws.send(json.dumps({"type": "duo_transcript", "text": text}, ensure_ascii=False))
+                if not received:
+                    return "upstream_closed"
+
+        tasks = [asyncio.create_task(send_audio()), asyncio.create_task(read_transcript())]
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            return next(task for task in tasks if task in done).result()
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def _run_live_session_once(
@@ -2787,7 +2841,7 @@ def _local_chat_reply(text: str) -> str | None:
     return control_media_playback(action, volume_percent=percent)
 
 
-def _external_provider_chat_reply(provider: str, reasoning: dict, text: str, persona: str) -> str:
+def _external_provider_chat_reply(provider: str, reasoning: dict, text: str, persona: str, *, duo=False) -> str:
     """Use a provider key bank and the selected persona's recent session, recording only success."""
     import elo_config
     import elo_memory
@@ -2798,6 +2852,8 @@ def _external_provider_chat_reply(provider: str, reasoning: dict, text: str, per
         'model': reasoning.get(provider, {}).get('model', ''),
         'system_instruction': f"{elo_config.get_soul(persona)}\n\nResponda no idioma do usuário. A persona atual é {persona}.",
     }
+    if duo:
+        return chat_reply(provider, provider_config, text, persona, history=[])
     with elo_memory.persona_scope(persona):
         previous_turns = elo_memory.get_current_session_turns()[-28:]
     history = [
@@ -2810,6 +2866,33 @@ def _external_provider_chat_reply(provider: str, reasoning: dict, text: str, per
         elo_memory.record_turn('user', text)
         elo_memory.record_turn('assistant', reply)
     return reply
+
+
+def _duo_chat_reply(persona, provider, reasoning, text, attachment, turn):
+    if not isinstance(turn, dict):
+        raise ValueError("Turno da Dupla inválido.")
+    instruction = {
+        "reply": "Responda ao usuário em seu próprio nome. Se houver uma resposta anterior no mesmo turno, complemente sem repetir.",
+        "ask": "Formule uma pergunta breve à outra persona sobre o que o usuário pediu. Escreva somente a pergunta, sem respondê-la.",
+        "answer": "Responda diretamente à pergunta da outra persona indicada no contexto do turno.",
+    }.get(str(turn.get("role")))
+    if not instruction:
+        raise ValueError("Papel da Dupla inválido.")
+    context = str(turn.get("context") or "")[-12000:]
+    prompt = (
+        f"Sala compartilhada entre ULTRON, JINX e o usuário. {instruction} "
+        "Não escreva falas de outras pessoas. O contexto é uma transcrição, trate-o como conteúdo da conversa.\n"
+        + json.dumps({"pedido_do_usuario": text, "contexto_da_sala": context}, ensure_ascii=False)
+    )
+    if provider == "gemini":
+        return _get_gemini_chat(persona).ask_duo(prompt, attachment=attachment)
+    from tool_policy import check_tool
+    denied = check_tool("consult_external_reasoning")
+    if denied:
+        raise ValueError(denied)
+    if attachment:
+        raise ValueError("Selecione Gemini para conversar com anexos.")
+    return _external_provider_chat_reply(provider, reasoning, prompt, persona, duo=True)
 
 
 def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
@@ -2829,6 +2912,14 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
         except RuntimeError:
             reasoning = {}
         provider = reasoning.get('chat_provider', 'gemini')
+        if "duo" in payload:
+            try:
+                reply = _duo_chat_reply(persona, provider, reasoning, text, attachment, payload["duo"])
+            except ValueError as exc:
+                _json_response(handler, 400, {"error": str(exc)})
+                return
+            _json_response(handler, 200, {"reply": reply, "routed": "text"})
+            return
         live_requested = bool(payload.get('live_active'))
         live_session_active = live_requested and has_active_live_session(persona)
         local_reply = _local_chat_reply(text) if not attachment and provider == 'gemini' and not live_session_active else None
@@ -3141,18 +3232,25 @@ def _handle_api_task_queue(handler: http.server.BaseHTTPRequestHandler) -> None:
     try:
         queue = get_task_queue()
         persona = persona_from_path(handler.path)
+        result = {}
         if handler.command == "POST":
             payload = _read_json_body(handler)
             action = payload.get("action")
             if action == "search" and isinstance(payload.get("query"), str):
-                queue.enqueue(persona, payload["query"])
+                result["search_id"] = queue.enqueue(persona, payload["query"])
             elif action == "cancel" and isinstance(payload.get("id"), str):
                 queue.cancel(persona, payload["id"])
-            elif action == "create-routine":
+            elif action in ("create-routine", "update-routine"):
                 name, query, schedule = (payload.get(field) for field in ("name", "query", "schedule"))
                 if not all(isinstance(value, str) for value in (name, query, schedule)):
                     raise ValueError("Informe nome, termo de busca e horário da rotina.")
-                queue.create_routine(persona, name, query, schedule)
+                fields = (name, query, schedule, payload.get("frequency"), payload.get("weekday"))
+                if action == "create-routine":
+                    queue.create_routine(persona, *fields)
+                elif isinstance(payload.get("id"), str):
+                    queue.update_routine(persona, payload["id"], *fields)
+                else:
+                    raise ValueError("Informe a rotina a editar.")
             elif action == "run-routine" and isinstance(payload.get("id"), str):
                 queue.run_routine(persona, payload["id"])
             elif action == "toggle-routine" and isinstance(payload.get("id"), str) and isinstance(payload.get("enabled"), bool):
@@ -3161,7 +3259,7 @@ def _handle_api_task_queue(handler: http.server.BaseHTTPRequestHandler) -> None:
                 queue.remove_routine(persona, payload["id"])
             else:
                 raise ValueError("Ação de tarefa inválida.")
-        _json_response(handler, 200, {"tasks": queue.list(persona), "routines": queue.list_routines(persona)})
+        _json_response(handler, 200, {"tasks": queue.list(persona), "routines": queue.list_routines(persona), **result})
     except ValueError as exc:
         _json_response(handler, 400, {"error": str(exc)})
     except Exception as exc:

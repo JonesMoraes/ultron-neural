@@ -5,7 +5,7 @@
   --settings-accent-text: #ff6b6b;
   --settings-accent-rgb: 178, 34, 34;
   --settings-accent-sec-rgb: 127, 29, 29;
-  --settings-modal-bg: linear-gradient(135deg, rgba(0, 240, 255, 0.08) 0%, rgba(14, 18, 30, 0.62) 45%, rgba(178, 34, 34, 0.09) 100%);
+  --settings-modal-bg: linear-gradient(135deg, rgba(0, 240, 255, 0.08) 0%, rgba(14, 18, 30, 0.95) 45%, rgba(178, 34, 34, 0.09) 100%), #0e121e;
   --settings-card-bg-gradient: linear-gradient(135deg, rgba(178, 34, 34, 0.18) 0%, rgba(178, 34, 34, 0.07) 50%, rgba(14, 18, 28, 0.8) 100%);
   --settings-card-selected-bg: linear-gradient(145deg, rgba(178, 34, 34, 0.18) 0%, rgba(178, 34, 34, 0.06) 100%);
   --settings-save-bg: linear-gradient(135deg, rgba(178, 34, 34, 0.35) 0%, rgba(178, 34, 34, 0.2) 100%);
@@ -19,7 +19,7 @@ html[data-persona="jinx"] {
   --settings-accent-text: #ffb3da;
   --settings-accent-rgb: 255, 77, 166;
   --settings-accent-sec-rgb: 255, 20, 147;
-  --settings-modal-bg: linear-gradient(145deg, rgba(28, 10, 24, 0.56) 0%, rgba(14, 5, 12, 0.70) 100%);
+  --settings-modal-bg: linear-gradient(145deg, rgba(28, 10, 24, 0.95) 0%, rgba(14, 5, 12, 0.96) 100%);
   --settings-card-bg-gradient: linear-gradient(135deg, rgba(255, 77, 166, 0.2) 0%, rgba(255, 20, 147, 0.08) 50%, rgba(24, 8, 20, 0.85) 100%);
   --settings-card-selected-bg: linear-gradient(145deg, rgba(255, 77, 166, 0.22) 0%, rgba(255, 20, 147, 0.08) 100%);
   --settings-save-bg: linear-gradient(135deg, rgba(255, 77, 166, 0.45) 0%, rgba(255, 20, 147, 0.28) 100%);
@@ -111,6 +111,21 @@ html[data-persona="jinx"] .settings-drawer-overlay {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+#tab-panel-second-brain [hidden] { display: none !important; }
+#tab-panel-second-brain .memory-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+#tab-panel-second-brain .memory-persona { padding: 4px 10px; border: 1px solid rgba(var(--settings-accent-rgb), .45); border-radius: 999px; color: var(--settings-accent-text); font-size: .74rem; }
+#tab-panel-second-brain .memory-search-row,
+#tab-panel-second-brain .memory-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#tab-panel-second-brain .memory-search-row .settings-input { flex: 1 1 220px; width: auto; }
+#tab-panel-second-brain .memory-field { display: block; margin: 10px 0 5px; color: rgba(255, 255, 255, .86); font-size: .8rem; font-weight: 600; }
+#tab-panel-second-brain .memory-note { margin: 6px 0; color: rgba(255, 255, 255, .74); font-size: .8rem; }
+#tab-panel-second-brain .memory-note:empty { display: none; }
+#task-queue-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+#tab-panel-second-brain .memory-actions { margin-top: 12px; }
+#tab-panel-second-brain .settings-input::placeholder { color: rgba(255, 255, 255, .55); }
+#tab-panel-second-brain input[type="time"],
+#tab-panel-second-brain select { color-scheme: dark; }
 
 #ultron-remote-invite-url { min-width: 0; flex: 1 1 240px; }
 #ultron-remote-frame {
@@ -2171,7 +2186,7 @@ option:hover, option:checked, option:focus {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin: -8px 0 18px;
+  margin: 0 0 18px;
 }
 
 .settings-pill-link {
@@ -3291,6 +3306,11 @@ option:hover, option:checked, option:focus {
 
 #settings-drawer details.settings-fold > :not(summary) {
   margin-inline: 13px;
+}
+
+/* O primeiro bloco depois do título não pode encostar na linha divisória do menu. */
+#settings-drawer details.settings-fold > summary + * {
+  margin-top: 12px;
 }
 
 #settings-drawer details.settings-fold > :last-child {
