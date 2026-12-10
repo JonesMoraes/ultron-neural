@@ -123,15 +123,19 @@ def rollback_checkpoint(checkpoint_id: str) -> str:
     if ident not in refs:
         raise ValueError('Checkpoint não encontrado no histórico recente.')
     commit = refs[ident]
-    manifest = json.loads(_git(repo, 'show', f'{commit}:manifest.json').stdout)
+    manifest = json.loads(_git(repo, 'cat-file', 'blob', f'{commit}:manifest.json').stdout)
+    # Read every blob before creating the backup or writing any restored file.
+    restored = [
+        (_allowed(item['path']), _git(repo, 'cat-file', 'blob', f'{commit}:files/{key}').stdout
+         if item['exists'] else None)
+        for key, item in manifest.items()
+    ]
     create_checkpoint([item['path'] for item in manifest.values()], 'before-rollback')
-    for key, item in manifest.items():
-        target = _allowed(item['path'])
-        if not item['exists']:
+    for target, data in restored:
+        if data is None:
             if target.is_file():
                 target.unlink()
             continue
-        data = _git(repo, 'show', f'{commit}:files/{key}').stdout
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
     return f'Rollback aplicado para {len(manifest)} arquivo(s).'

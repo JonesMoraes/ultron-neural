@@ -142,6 +142,18 @@ def load_rgb(source: Any, max_side: int = MAX_SIDE_LIVE) -> tuple[np.ndarray, fl
         return np.ascontiguousarray(np.asarray(image)), scale
 
 
+def detect_faces(rgb: np.ndarray) -> list[tuple[tuple[int, int, int, int], np.ndarray]]:
+    """Detecta rostos num RGB; retorna caixas (top, right, bottom, left) e vetores."""
+    try:
+        with _pkg_resources_fallback():
+            import face_recognition
+    except Exception as exc:
+        raise FaceDependencyError(INSTALL_HINT) from exc
+    locations = face_recognition.face_locations(rgb)
+    encodings = face_recognition.face_encodings(rgb, locations)
+    return list(zip(locations, encodings))
+
+
 class FaceDB:
     def __init__(self, data_dir: Optional[Path] = None, url: Optional[str] = None,
                  service_key: Optional[str] = None, session: Any = None,
@@ -198,14 +210,7 @@ class FaceDB:
 
     # ---------- detecção (isolada para facilitar testes) ----------
     def _detect(self, rgb: np.ndarray) -> list[tuple[tuple[int, int, int, int], np.ndarray]]:
-        try:
-            with _pkg_resources_fallback():
-                import face_recognition
-        except Exception as exc:
-            raise FaceDependencyError(INSTALL_HINT) from exc
-        locations = face_recognition.face_locations(rgb)
-        encodings = face_recognition.face_encodings(rgb, locations)
-        return list(zip(locations, encodings))
+        return detect_faces(rgb)
 
     # ---------- consulta ----------
     def people(self) -> dict[str, int]:
@@ -277,11 +282,24 @@ class FaceDB:
                                   'nuvem': 'nao_configurada'}
         if not accepted:
             return result
+        result.update(self.add_embeddings(nome, accepted, consent=True))
+        return result
+
+    def add_embeddings(self, nome: str, vectors: Any, consent: bool = False) -> dict[str, Any]:
+        """Adiciona vetores já calculados, por exemplo por grupos de fotos."""
+        if consent is not True:
+            raise PermissionError('O cadastro exige o consentimento explícito da pessoa.')
+        nome = normalize_name(nome)
+        rows = [np.asarray(v, dtype=float) for v in vectors]
+        rows = [v for v in rows if v.shape == (DIM,)]
+        if not rows:
+            raise ValueError('Nenhum vetor facial válido.')
+        result: dict[str, Any] = {'nome': nome, 'aceitas': len(rows), 'nuvem': 'nao_configurada'}
         with self._lock:
             nome = self._canonical_name(nome)
-            self.vecs = np.vstack([self.vecs, np.array(accepted)])
-            self.nomes = np.append(self.nomes, [nome] * len(accepted))
-            self.synced = np.append(self.synced, [False] * len(accepted))
+            self.vecs = np.vstack([self.vecs, np.array(rows)])
+            self.nomes = np.append(self.nomes, [nome] * len(rows))
+            self.synced = np.append(self.synced, [False] * len(rows))
             self._save_cache()
             result['nome'] = nome
             if self.configured:

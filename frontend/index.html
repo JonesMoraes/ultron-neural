@@ -572,15 +572,28 @@
             </div>
             <!-- Tab: IA e provedores -->
             <div id="tab-panel-general" class="settings-tab-panel is-active">
-              <h3 class="settings-section-title">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="7.5" cy="15.5" r="5.5"/>
-                  <path d="m21 2-9.6 9.6"/>
-                  <path d="m15.5 7.5 3 3L22 7l-3-3"/>
-                </svg>
-                <span>Google Gemini API &amp; Provedores</span>
-              </h3>
-              <p class="settings-desc">Configure sua chave da API do Google Gemini para alimentar a inteligência multimodal ao vivo do ULTRON.</p>
+              <section class="integration-diagnostics key-diagnostics" aria-labelledby="key-diagnostics-title">
+                <div class="integration-diagnostics-header">
+                  <div>
+                    <h3 class="settings-section-title" id="key-diagnostics-title">Diagnóstico das chaves</h3>
+                    <p id="settings-test-all-keys-status" class="settings-desc" role="status" aria-live="polite">Verifique as chaves do cofre e deste perfil do navegador.</p>
+                  </div>
+                  <div class="mcp-header-actions">
+                    <button id="settings-test-all-keys-btn" class="settings-btn-inline" type="button">Testar todas as chaves</button>
+                    <button id="settings-repair-keys-btn" class="settings-btn-inline settings-btn-primary-soft" type="button" disabled>Reparar falhas</button>
+                  </div>
+                </div>
+                <details id="key-repair-guide" hidden>
+                  <summary id="key-repair-summary">Correção assistida</summary>
+                  <ul id="key-repair-list" class="key-diagnostics-list"></ul>
+                </details>
+                <details id="key-diagnostics-details" hidden>
+                  <summary>Resultados por chave</summary>
+                  <ul id="settings-test-all-keys-results" class="key-diagnostics-list" hidden></ul>
+                </details>
+              </section>
+              <details id="gemini-key-settings" class="settings-fold" open>
+                <summary class="settings-section-title">Google Gemini</summary>
               <div class="settings-gemini-links-row">
                 <a
                   id="settings-aistudio-link"
@@ -604,7 +617,7 @@
               </div>
 
               <div class="settings-form-group">
-                <label class="settings-label" for="setting-api-key">Chaves da API do Google Gemini (Banco & Failover Automático)</label>
+                <label class="settings-label" for="setting-api-key">Adicionar chave Gemini</label>
                 <div class="settings-input-row">
                   <input id="setting-api-key" class="settings-input" type="password" placeholder="Cole sua chave Gemini aqui..." autocomplete="off" />
                   <input id="setting-api-key-label" class="settings-input settings-key-label-input" type="text" placeholder="Apelido opcional (ex: Principal)" maxlength="60" autocomplete="off" />
@@ -666,6 +679,7 @@
                   <div id="api-key-bank-list" class="api-key-bank-list"></div>
                 </div>
               </div>
+              </details>
 
               <section class="settings-form-group provider-chat-settings" aria-labelledby="provider-chat-title">
                 <h3 id="provider-chat-title" class="settings-section-title">Provedor do chat de texto</h3>
@@ -684,9 +698,11 @@
                     <input id="setting-anthropic-model" class="settings-input" maxlength="200" value="claude-sonnet-4-6" />
                   </label>
                 </div>
-                <section class="provider-manual-keys" aria-labelledby="provider-manual-keys-title">
-                  <h4 id="provider-manual-keys-title" class="provider-manual-keys-title">Adicionar chave de API</h4>
-                  <p class="settings-desc">As chaves são salvas no cofre local criptografado e aparecem mascaradas no banco abaixo.</p>
+              </section>
+              <section class="settings-form-group" aria-labelledby="vault-keys-title">
+                <h3 id="vault-keys-title" class="settings-section-title">Chaves de outros provedores no cofre</h3>
+                <details id="provider-key-registration" class="settings-fold provider-manual-keys">
+                  <summary class="settings-section-title">Adicionar ou importar chaves</summary>
                   <div class="provider-manual-key-grid">
                     <form class="provider-manual-key-card" data-provider-key-form="openai">
                       <h4>OpenAI</h4>
@@ -710,8 +726,18 @@
                         <button class="settings-btn-inline settings-btn-primary-soft" type="submit">Salvar chave</button>
                       </div>
                     </form>
+                    <form id="provider-assisted-key-form" class="provider-manual-key-card" data-provider-key-form="" hidden>
+                      <h4 id="provider-assisted-key-title">Adicionar chave</h4>
+                      <label class="settings-label" for="provider-assisted-api-key">Chave API</label>
+                      <input id="provider-assisted-api-key" class="settings-input" type="password" maxlength="1000" autocomplete="new-password" required />
+                      <div class="provider-manual-key-actions">
+                        <label class="settings-label">Apelido opcional
+                          <input class="settings-input" type="text" maxlength="60" autocomplete="off" />
+                        </label>
+                        <button class="settings-btn-inline settings-btn-primary-soft" type="submit">Salvar chave</button>
+                      </div>
+                    </form>
                   </div>
-                </section>
                 <div id="provider-keys-status" role="status" aria-live="polite" class="provider-keys-status"></div>
                 <label class="settings-label" for="provider-keys-json">Importar chaves de vários provedores (arquivo JSON, até 1 MiB)</label>
                 <p class="settings-desc">Aceita provedores na raiz ou dentro de <code>providers</code>. As chaves ficam no cofre local criptografado e são exibidas mascaradas.</p>
@@ -719,6 +745,7 @@
                   <input id="provider-keys-json" class="settings-input" type="file" accept=".json,application/json" />
                   <button id="provider-keys-import-btn" class="settings-btn-inline settings-btn-primary-soft" type="button">Importar chaves</button>
                 </div>
+                </details>
                 <div id="provider-key-banks" class="provider-key-banks"></div>
               </section>
 
@@ -1068,6 +1095,22 @@
 
             <!-- Tab 5: Conexões MCP -->
             <div id="tab-panel-mcp" class="settings-tab-panel">
+              <section class="integration-diagnostics" aria-labelledby="mcp-diagnostics-title">
+                <div class="integration-diagnostics-header">
+                  <div>
+                    <h3 class="settings-section-title" id="mcp-diagnostics-title">Diagnóstico das integrações</h3>
+                    <p id="mcp-test-all-status" class="settings-desc" role="status" aria-live="polite">Teste MCPs, conectores e plugins habilitados para encontrar falhas.</p>
+                  </div>
+                  <div class="mcp-header-actions">
+                    <button id="mcp-btn-test-all" class="settings-btn-inline" type="button">Testar todas</button>
+                    <button id="mcp-btn-repair" class="settings-btn-inline settings-btn-primary-soft" type="button" disabled>Reparar falhas</button>
+                  </div>
+                </div>
+                <details id="mcp-repair-guide" hidden>
+                  <summary id="mcp-repair-summary">Correção assistida</summary>
+                  <ul id="mcp-repair-list"></ul>
+                </details>
+              </section>
               <form id="integration-search-form" class="integration-search" role="search">
                 <label class="settings-label" for="integration-search">Buscar nas integrações</label>
                 <div class="settings-input-row"><input id="integration-search" class="settings-input" type="search" placeholder="Ex.: GitHub, Notion ou pesquisa" autocomplete="off" aria-controls="integration-search-results" /></div>
@@ -1117,12 +1160,13 @@
 
               <!-- Visual Cards View -->
               <div id="mcp-cards-view" class="mcp-cards-view">
-                <p class="settings-desc">Clique em Testar no cartão para salvar a configuração atual e validar a conexão MCP.</p>
-                <div class="mcp-section-subheader">
-                  <span id="integration-installed-label" class="mcp-section-label">Integrações instaladas</span>
-                  <span id="mcp-connected-count" class="mcp-count-badge">0</span>
+                <div class="mcp-installed-toolbar">
+                  <div class="mcp-section-subheader">
+                    <span id="integration-installed-label" class="mcp-section-label">Integrações instaladas</span>
+                    <span id="mcp-connected-count" class="mcp-count-badge">0</span>
+                  </div>
+                  <label class="settings-desc"><input type="checkbox" id="mcp-attention-only" /> Precisam de atenção</label>
                 </div>
-                <label class="settings-desc"><input type="checkbox" id="mcp-attention-only" /> Mostrar apenas itens que precisam de atenção</label>
                 <p id="mcp-overview" class="integration-overview" role="status" aria-live="polite"></p>
 
                 <div id="mcp-connected-list" class="mcp-list-container">
@@ -1650,6 +1694,8 @@
                 <label class="settings-label" for="mcp-form-env">Variáveis de Ambiente (JSON opcional)</label>
                 <input id="mcp-form-env" class="settings-input" type="text" placeholder='Ex: {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}' />
               </div>
+              <div id="mcp-repair-fields" hidden></div>
+              <p id="mcp-repair-form-status" class="settings-desc" role="status" hidden></p>
               <div class="mcp-form-switch-row">
                 <label class="mcp-toggle-switch">
                   <input id="mcp-form-enabled" type="checkbox" checked />

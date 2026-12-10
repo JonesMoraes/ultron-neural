@@ -240,11 +240,19 @@ class McpMarketplaceApiTests(unittest.TestCase):
         self.assertFalse(payload["ok"])
 
     def test_install_persists_server_and_masks_credentials_in_response(self):
+        import mcp_presets
+
         secret = "ghp_preset_de_teste_1234567890"
-        status, payload = self._post("/api/mcp/presets/install", {
-            "id": "github-mcp",
-            "env": {"GITHUB_PERSONAL_ACCESS_TOKEN": secret},
-        })
+        executable = Path(self.temp.name) / "github-mcp-server.exe"
+        request = {"id": "github-mcp", "env": {"GITHUB_PERSONAL_ACCESS_TOKEN": secret}}
+        with patch.object(mcp_presets, "install_binary", side_effect=urllib.error.URLError("sem rede")):
+            status, failure = self._post("/api/mcp/presets/install", request)
+        self.assertEqual(status, 502)
+        self.assertEqual(failure["code"], "mcp_download_failed")
+        self.assertFalse(any(s["id"] == "github-mcp" for s in self.elo_config.get_runtime_mcp_servers()))
+        with patch.object(mcp_presets, "install_binary", return_value=executable) as install:
+            status, payload = self._post("/api/mcp/presets/install", request)
+        self.assertEqual(install.call_args.args[0]["id"], "github-mcp")
         self.assertEqual(status, 200)
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["requires_env"], ["GITHUB_PERSONAL_ACCESS_TOKEN"])
@@ -252,6 +260,8 @@ class McpMarketplaceApiTests(unittest.TestCase):
         servers = payload["config"]["mcp_servers"]
         installed = next(s for s in servers if s["id"] == "github-mcp")
         self.assertTrue(installed["enabled"])
+        self.assertEqual(installed["command"], str(executable))
+        self.assertEqual(installed["args"], ["stdio"])
         # A resposta pública só pode exibir o mask do cofre.
         self.assertNotIn(secret, json.dumps(payload))
         self.assertNotEqual(installed["env"].get("GITHUB_PERSONAL_ACCESS_TOKEN"), secret)

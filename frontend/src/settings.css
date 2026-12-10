@@ -3091,6 +3091,87 @@ option:hover, option:checked, option:focus {
   gap: 6px;
   margin: 8px 0 12px;
 }
+.integration-diagnostics {
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--settings-border, rgba(255,255,255,.12));
+  border-radius: 12px;
+  background: rgba(255,255,255,.025);
+}
+.integration-diagnostics-header,
+#mcp-repair-list > li,
+.mcp-installed-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.integration-diagnostics-header .settings-section-title {
+  margin: 0 0 4px;
+}
+.integration-diagnostics .settings-desc {
+  margin: 0;
+}
+.mcp-installed-toolbar .settings-desc,
+.mcp-installed-toolbar .mcp-section-subheader {
+  margin: 0;
+}
+#mcp-repair-guide {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--settings-border, rgba(255,255,255,.12));
+}
+#mcp-repair-guide summary { cursor: pointer; }
+#mcp-repair-list {
+  padding: 0;
+  margin: 6px 0 0;
+  list-style: none;
+}
+#mcp-repair-list > li {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--settings-border, rgba(255,255,255,.12));
+}
+#mcp-repair-list > li:last-child { border-bottom: 0; }
+#mcp-repair-list > li > div {
+  flex: 1 1 240px;
+  overflow-wrap: anywhere;
+}
+#mcp-repair-list strong {
+  display: block;
+  margin-bottom: 3px;
+}
+.key-diagnostics details {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--settings-border, rgba(255,255,255,.12));
+}
+.key-diagnostics summary { cursor: pointer; }
+.key-diagnostics [hidden],
+#provider-assisted-key-form[hidden] { display: none !important; }
+.key-diagnostics-list {
+  padding: 0;
+  margin: 6px 0 0;
+  list-style: none;
+}
+.key-diagnostics-list > li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--settings-border, rgba(255,255,255,.12));
+  overflow-wrap: anywhere;
+}
+.key-diagnostics-list > li:last-child { border-bottom: 0; }
+.key-diagnostics-list strong { display: block; margin-bottom: 3px; }
+.key-diagnostics-list > li > div { flex: 1 1 220px; }
+.key-diagnostics-list > li > span { margin-left: auto; }
+.integration-summary-chip[data-state="ok"] { color: #86efac; }
+.integration-summary-chip[data-state="limited"] { color: #fcd34d; }
+.integration-summary-chip[data-state="invalid"],
+.integration-summary-chip[data-state="failed"] { color: #fca5a5; }
 .integration-tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

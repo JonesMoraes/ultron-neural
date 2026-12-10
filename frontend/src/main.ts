@@ -21,7 +21,7 @@ import "./settings-capabilities.js";
 import "./settings-background.js";
 import "./settings-personalization.js";
 import "./settings-integration.js";
-import { refreshExternalKeySummaries } from "./provider-key-bank.js";
+import { refreshExternalKeySummaries, testAllLocalProviderKeys } from "./provider-key-bank.js";
 import { startupPersona as getStartupPersona } from "./startup-persona.js";
 import { installParticleProjections } from './particle-projections.ts';
 import { installHolographicWorkspace } from './holographic-workspace.ts';
@@ -11177,5 +11177,5 @@ window.addEventListener("elo:ui-panel-state", (ev: Event) => {
   }
 });
 
-initSettings();
+initSettings(testAllLocalProviderKeys);
 initFileActionApproval();

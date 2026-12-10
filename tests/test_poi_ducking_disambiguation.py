@@ -72,17 +72,19 @@ class TestPoiDuckingDisambiguation(unittest.TestCase):
 
     def test_project_planetary_map_poi_mode_and_zoom(self):
         """Verifica se buscas por estabelecimentos (restaurante, paróquia, academia) ativam modo satélite e zoom aproximado."""
-        received_payload = None
-        def mock_map_hud(payload):
-            nonlocal received_payload
-            received_payload = payload
-
-        elo_tools.set_planetary_map_hud_callback(mock_map_hud)
-
-        # Simula busca de restaurante em cidade
-        resp = elo_tools.project_planetary_map("restaurante e lanchonete em Mogi das Cruzes, São Paulo")
-        self.assertIsNotNone(received_payload)
+        query = "restaurante e lanchonete em Mogi das Cruzes, São Paulo"
+        coords = (-23.52, -46.18)
+        with patch.object(elo_tools, "_on_planetary_map_hud") as hud, \
+                patch.object(elo_tools, "_resolve_place_coordinates", return_value=coords) as geocode, \
+                patch.object(elo_tools.urllib.request, "urlopen") as network, \
+                patch.object(elo_tools, "_last_projected_location", ""):
+            elo_tools.project_planetary_map(query)
+        geocode.assert_called_once_with(query)
+        network.assert_not_called()
+        hud.assert_called_once()
+        received_payload = hud.call_args.args[0]
         self.assertEqual(received_payload.get("mode"), "satellite")
+        self.assertEqual((received_payload["latitude"], received_payload["longitude"]), coords)
         self.assertGreaterEqual(received_payload.get("zoom", 0), 16)
         self.assertIn("restaurante e lanchonete", received_payload.get("query", "").lower())
 

@@ -8196,6 +8196,15 @@ def project_planetary_map(location: str = "", mode: str = "globe") -> str:
     if extracted_city and extracted_city.lower() not in clean_loc.lower():
         search_query = f"{clean_loc}, {extracted_city}"
 
+    browser_result = ""
+    if clean_mode == "external":
+        maps_url = f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(search_query, safe='')}"
+        try:
+            browser_result = open_browser_url(maps_url, browser="chrome")
+        except Exception:
+            logger.warning("Falha ao abrir o mapa no navegador.")
+            browser_result = "Erro: não foi possível abrir o mapa no navegador."
+
     target_zoom = 12
     if is_poi:
         target_zoom = 18
@@ -8288,6 +8297,15 @@ def project_planetary_map(location: str = "", mode: str = "globe") -> str:
             logger.warning(f"Erro geocoding Nominatim para '{search_query}': {exc}")
 
     if not geo_data:
+        if browser_result.startswith("Sucesso:"):
+            _last_projected_location = clean_loc
+            return (
+                f"=== MAPA PLANETÁRIO: {clean_loc.upper()} ===\n"
+                "A busca foi aberta em nova aba no navegador. "
+                "Os provedores de mapa não retornaram coordenadas para o globo."
+            )
+        if browser_result:
+            return browser_result
         return f"Não consegui localizar as coordenadas geográficas de '{clean_loc}' nos provedores abertos de mapa."
 
     if not is_poi or not _last_projected_location:
@@ -8316,25 +8334,13 @@ def project_planetary_map(location: str = "", mode: str = "globe") -> str:
         except Exception as exc:
             logger.error(f"Erro ao disparar callback _on_planetary_map_hud: {exc}")
 
-    # Abertura imediata no navegador do usuário quando modo for external (com launch guard e foco no Chrome)
-    if clean_mode == "external":
-        maps_target_query = search_query or clean_loc or geo_data.get("name") or "Florianópolis"
-        maps_web_url = f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(maps_target_query)}"
-        try:
-            recent_guard = _check_recent_launch_guard(maps_web_url)
-            if recent_guard:
-                logger.info(f"[project_planetary_map] Evitando reabertura rápida de Maps no navegador: {maps_web_url}")
-            else:
-                open_browser_url(maps_web_url, browser="chrome")
-                _record_launch_guard(maps_web_url, f"Google Maps aberto em nova aba para '{maps_target_query}'")
-                logger.info(f"[project_planetary_map] Google Maps aberto diretamente no navegador: {maps_web_url}")
-        except Exception as wb_err:
-            logger.warning(f"Erro abrindo navegador para Maps: {wb_err}")
-
     elev_str = f" • Altitude: {int(geo_data['elevation'])}m" if geo_data.get("elevation") is not None else ""
     pop_str = f" • População: {int(geo_data['population']):,}" if geo_data.get("population") is not None else ""
     state_str = f", {geo_data['state']}" if geo_data.get("state") else ""
-    mode_desc = "no modo Satélite embutido" if clean_mode == "satellite" else ("em nova aba no navegador" if clean_mode == "external" else "no globo 3D")
+    mode_desc = "no modo Satélite embutido" if clean_mode == "satellite" else "no globo 3D"
+    browser_note = ""
+    if browser_result:
+        browser_note = "\nA busca foi aberta em nova aba no navegador." if browser_result.startswith("Sucesso:") else f"\n{browser_result}"
 
     return (
         f"=== MAPA PLANETÁRIO 3D: {geo_data['name'].upper()} ===\n"
@@ -8342,6 +8348,7 @@ def project_planetary_map(location: str = "", mode: str = "globe") -> str:
         f"• Coordenadas: Lat {geo_data['latitude']:.4f}°, Lon {geo_data['longitude']:.4f}°\n"
         f"• Fuso Horário: {geo_data['timezone']}{elev_str}{pop_str}\n"
         f"(O mapa foi projetado {mode_desc} e a câmera orbital navegou diretamente até {geo_data['name']}!)."
+        f"{browser_note}"
     )
 
 
@@ -11901,6 +11908,11 @@ def computer_mouse_scroll(delta: int, window: str = "") -> str:
     return f"Scroll do mouse executado com intensidade {delta}."
 
 
+def _vision_cache_dir() -> Path:
+    from commercial_paths import get_data_dir
+    return get_data_dir() / "cache" / "sol_vision"
+
+
 @_tool_hook
 def computer_screenshot(window: str = "", output_path: str = "") -> str:
     """Captura um print pontual (screenshot) de uma janela ou da tela do Windows.
@@ -11942,8 +11954,6 @@ def computer_screenshot(window: str = "", output_path: str = "") -> str:
             f"Screenshot da janela '{w['title']}' já foi capturada há instantes e está visível na sua visão e no HUD. "
             f"NÃO capture novamente em loop; prossiga diretamente com a próxima ação como computer_click ou digitação."
         )
-    _last_screenshot_timestamp = now
-
     if output_path:
         try:
             import tool_policy
@@ -11951,24 +11961,30 @@ def computer_screenshot(window: str = "", output_path: str = "") -> str:
         except Exception as auth_exc:
             return f"Erro: caminho de saída não autorizado para screenshot ({auth_exc})."
     else:
-        cache_dir = os.path.join(os.path.expanduser("~"), ".cache", "sol_vision")
-        os.makedirs(cache_dir, exist_ok=True)
+        try:
+            cache_dir = _vision_cache_dir()
+        except OSError:
+            return "Erro: não foi possível acessar o cache de capturas do ULTRON."
         try:
             cached_shots = sorted(
-                Path(cache_dir).glob("elo_shot_*.jpg"),
+                cache_dir.glob("elo_shot_*.jpg"),
                 key=lambda p: p.stat().st_mtime,
             )
             for old_shot in cached_shots[:-19]:
                 old_shot.unlink(missing_ok=True)
         except Exception:
             pass
-        output_path = os.path.join(cache_dir, f"elo_shot_{w['hwnd']}_{int(time.time())}.jpg")
-    
-    img = eng.capture_window(w["hwnd"], output_path=output_path, as_base64=False, max_width=1920, quality=85)
-    
+        output_path = str(cache_dir / f"elo_shot_{w['hwnd']}_{int(now)}.jpg")
+
     try:
+        img = eng.capture_window(w["hwnd"], output_path=output_path, as_base64=False, max_width=1920, quality=85)
         with open(output_path, "rb") as f:
             raw_bytes = f.read()
+    except (OSError, RuntimeError, ValueError):
+        return "Erro: não foi possível concluir a captura de tela."
+
+    _last_screenshot_timestamp = now
+    try:
         b64 = base64.b64encode(raw_bytes).decode("ascii")
         _last_computer_screenshot_bytes = raw_bytes
         _last_computer_screenshot_meta = {
@@ -12023,9 +12039,11 @@ def computer_crop(window: str = "", x: int = 0, y: int = 0, width: int = 100, he
         except Exception as auth_exc:
             return f"Erro: caminho de saída não autorizado para recorte ({auth_exc})."
     else:
-        cache_dir = os.path.join(os.path.expanduser("~"), ".cache", "sol_vision")
-        os.makedirs(cache_dir, exist_ok=True)
-        output_path = os.path.join(cache_dir, f"elo_crop_{w['hwnd']}_{int(time.time())}.jpg")
+        try:
+            cache_dir = _vision_cache_dir()
+        except OSError:
+            return "Erro: não foi possível acessar o cache de capturas do ULTRON."
+        output_path = str(cache_dir / f"elo_crop_{w['hwnd']}_{int(time.time())}.jpg")
     
     cropped = eng.crop_window(w["hwnd"], x, y, width, height, output_path=output_path)
     

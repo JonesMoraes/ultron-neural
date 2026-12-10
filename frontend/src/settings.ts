@@ -14,6 +14,24 @@ export interface ApiKeyBankSummary {
   keys: ApiKeyBankEntry[];
 }
 
+export interface SavedKeyTestResult {
+  provider: string;
+  label: string;
+  state: "ok" | "invalid" | "limited" | "failed" | "unsupported" | "unavailable";
+  id?: string | null;
+  source?: "vault" | "profile";
+}
+
+const TESTABLE_KEY_PROVIDERS = new Set(["openai", "anthropic", "deepseek", "huggingface", "nvidia", "vercel", "openrouter", "groq"]);
+const KEY_TEST_LABELS: Record<SavedKeyTestResult["state"], string> = {
+  ok: "Válida", invalid: "Recusada", limited: "Sem cota", failed: "Falha no teste",
+  unsupported: "Provedor sem teste disponível", unavailable: "Banco indisponível",
+};
+const KEY_PROVIDER_LABELS: Record<string, string> = {
+  gemini: "Google Gemini", openai: "OpenAI", anthropic: "Anthropic", openrouter: "OpenRouter",
+  groq: "Groq", deepseek: "DeepSeek", huggingface: "Hugging Face", nvidia: "NVIDIA", vercel: "Vercel",
+};
+
 export interface EloConfig {
   has_api_key: boolean;
   api_key_masked: string;
@@ -71,8 +89,19 @@ export interface McpServerItem {
   args: string[];
   url?: string;
   auth_header_env?: string;
+  auth_mode?: string;
   env?: Record<string, string>;
   tools_count?: string;
+}
+
+interface McpTestResult {
+  ok: boolean;
+  count?: number;
+  code?: string;
+  detail?: string;
+  repairError?: string;
+  missingCredentials?: string[];
+  at?: string;
 }
 
 interface McpPresetItem {
@@ -134,7 +163,7 @@ export async function openExternalUrlInBrowser(url: string): Promise<void> {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-export function initSettings() {
+export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promise<SavedKeyTestResult[]>) {
   const settingsBtn = document.getElementById("settings-button") as HTMLButtonElement | null;
   const settingsDrawer = document.getElementById("settings-drawer") as HTMLDivElement | null;
   const settingsCloseBtn = document.getElementById("settings-close-btn") as HTMLButtonElement | null;
@@ -142,6 +171,14 @@ export function initSettings() {
   const settingsSaveBtn = document.getElementById("settings-save-btn") as HTMLButtonElement | null;
   const testKeyBtn = document.getElementById("settings-test-key-btn") as HTMLButtonElement | null;
   const testKeyStatus = document.getElementById("settings-test-key-status") as HTMLSpanElement | null;
+  const testAllKeysBtn = document.getElementById("settings-test-all-keys-btn") as HTMLButtonElement | null;
+  const testAllKeysStatus = document.getElementById("settings-test-all-keys-status") as HTMLDivElement | null;
+  const testAllKeysResults = document.getElementById("settings-test-all-keys-results");
+  const repairKeysBtn = document.getElementById("settings-repair-keys-btn") as HTMLButtonElement | null;
+  const keyRepairGuide = document.getElementById("key-repair-guide") as HTMLDetailsElement | null;
+  const keyRepairList = document.getElementById("key-repair-list");
+  const keyResultDetails = document.getElementById("key-diagnostics-details") as HTMLDetailsElement | null;
+  const keyDiagnostics = new Map<string, SavedKeyTestResult>();
   const restoreSoulBtn = document.getElementById("settings-restore-soul-btn") as HTMLButtonElement | null;
 
   // Form Fields
@@ -344,6 +381,13 @@ export function initSettings() {
   const footerDot = document.getElementById("settings-footer-dot") as HTMLSpanElement | null;
 
   // MCP UI Elements
+  const mcpBtnTestAll = document.getElementById("mcp-btn-test-all") as HTMLButtonElement | null;
+  const mcpTestAllStatus = document.getElementById("mcp-test-all-status");
+  const mcpBtnRepair = document.getElementById("mcp-btn-repair") as HTMLButtonElement | null;
+  const mcpRepairGuide = document.getElementById("mcp-repair-guide") as HTMLDetailsElement | null;
+  const mcpRepairList = document.getElementById("mcp-repair-list");
+  const mcpRepairFields = document.getElementById("mcp-repair-fields");
+  const mcpRepairFormStatus = document.getElementById("mcp-repair-form-status");
   const mcpBtnAdd = document.getElementById("mcp-btn-add") as HTMLButtonElement | null;
   const mcpBtnToggleJson = document.getElementById("mcp-btn-toggle-json") as HTMLButtonElement | null;
   const mcpCardsView = document.getElementById("mcp-cards-view") as HTMLDivElement | null;
@@ -406,6 +450,11 @@ export function initSettings() {
   let activeVoicePreviewStatus: HTMLSpanElement | null = null;
   let mcpList: McpServerItem[] = [];
   let isMcpJsonMode = false;
+  const activeMcpTests = new Set<string>();
+  const mcpDiagnostics = new Map<string, McpTestResult>();
+  let repairingMcp = false;
+  let guidedMcp: string | null = null;
+  const mcpTestViews = new Map<string, { card: HTMLElement; button: HTMLButtonElement; update: ReturnType<typeof mountIntegrationStatus> }>();
 
   function stopVoicePreview(statusMessage = "") {
     voicePreviewToken += 1;
@@ -1426,6 +1475,7 @@ export function initSettings() {
         enabled: item.enabled !== false,
         url: item.url || (item.connection && item.connection.url) || "",
         auth_header_env: item.auth_header_env || "",
+        auth_mode: item.auth_mode,
         command: item.command || (item.connection && item.connection.command) || "",
         args: Array.isArray(item.args) ? item.args : (item.connection && Array.isArray(item.connection.args) ? item.connection.args : []),
         env: item.env || (item.connection && item.connection.env) || {},
@@ -1443,6 +1493,7 @@ export function initSettings() {
         enabled: val?.enabled !== false && val?.disabled !== true,
         url: val?.url || "",
         auth_header_env: val?.auth_header_env || "",
+        auth_mode: val?.auth_mode,
         command: val?.command || "",
         args: Array.isArray(val?.args) ? val.args : [],
         env: val?.env || {},
@@ -1481,6 +1532,7 @@ export function initSettings() {
       const count = visibleCategory.filter(card => state === "access"
         ? ["missing", "verify"].includes(card.dataset.integrationAccess || "")
         : card.dataset.ultronHealth === state).length;
+      if (count === 0) continue;
       const chip = document.createElement("span");
       chip.className = "integration-summary-chip";
       chip.dataset.state = state;
@@ -1525,6 +1577,7 @@ export function initSettings() {
 
   function mountIntegrationStatus(card: HTMLElement, server: McpServerItem) {
     const status = card.querySelector<HTMLElement>(".mcp-status-text");
+    const dot = card.querySelector<HTMLElement>(".mcp-status-dot");
     const note = document.createElement("div");
     note.className = "integration-access-note";
     const accessBadge = document.createElement("span");
@@ -1538,43 +1591,135 @@ export function initSettings() {
     actions?.insertAdjacentElement("afterend", history);
     if (actions) actions.insertAdjacentElement("afterend", note);
     const key = `ultron.mcp.last-test.${server.id}`;
-    let lastTest: any = null;
-    try { lastTest = JSON.parse(localStorage.getItem(key) || "null"); } catch {}
+    if (!mcpDiagnostics.has(server.id)) {
+      try {
+        const stored = JSON.parse(localStorage.getItem(key) || "null");
+        if (stored && typeof stored.ok === "boolean") mcpDiagnostics.set(server.id, stored);
+      } catch {}
+    }
     const render = () => {
+      const lastTest = mcpDiagnostics.get(server.id);
       const timestamp = new Date(lastTest?.at ?? NaN);
       const tested = Number.isFinite(timestamp.getTime());
       const health = !server.enabled ? "off" : !tested ? "pending"
-        : !lastTest.ok ? "error" : Date.now() - timestamp.getTime() > 7 * 86400000 ? "stale" : "ready";
+        : !lastTest?.ok ? "error" : Date.now() - timestamp.getTime() > 7 * 86400000 ? "stale" : "ready";
       const access = integrationAccessFor(server, health);
       card.dataset.integrationCategory = integrationCategoryFor(server.id);
       card.dataset.ultronHealth = health;
       card.dataset.integrationAccess = access?.[0] || "";
       if (status) status.textContent = health === "error"
-        ? lastTest.detail || "Falhou no teste. Confira comando, argumentos, dependências e credenciais."
+        ? lastTest?.detail || "Falhou no teste. Confira comando, argumentos, dependências e credenciais."
         : ({ off: "Desativada", pending: "Habilitado · Conexão não verificada", ready: "Servidor responde", stale: "Teste antigo · testar de novo" } as Record<string, string>)[health];
+      if (dot) dot.className = `mcp-status-dot ${health === "error" ? "is-error" : health === "ready" ? "is-connected" : "is-paused"}`;
       note.hidden = !access;
       accessBadge.textContent = access?.[1] || "";
       accessHint.textContent = access?.[2] || "";
       history.hidden = !tested || health === "off";
-      if (tested) {
+      if (tested && lastTest) {
         const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(timestamp);
-        history.textContent = `Último teste: ${when} · ${lastTest.ok ? `${lastTest.count ?? 0} ferramenta(s) encontradas` : lastTest.detail || "Falha na conexão. Confira comando, argumentos, dependências e credenciais."}`;
+        history.textContent = `Último teste em ${when}${lastTest.ok ? ` · ${lastTest.count ?? 0} ferramentas encontradas` : ""}`;
         history.dataset.result = lastTest.ok ? "ok" : "error";
       }
       renderIntegrationOverview();
     };
     render();
-    return (result?: any) => {
-      if (result) {
-        lastTest = { ...result, at: new Date().toISOString() };
-        try { localStorage.setItem(key, JSON.stringify(lastTest)); } catch {}
-      }
-      render();
-    };
+    return render;
+  }
+
+  function failedMcpServers() {
+    return mcpList.filter(server => server.enabled && mcpDiagnostics.get(server.id)?.ok === false);
+  }
+
+  function renderMcpRepairGuide() {
+    const failed = failedMcpServers();
+    if (mcpBtnRepair) mcpBtnRepair.disabled = repairingMcp || Boolean(mcpBtnTestAll?.disabled) || activeMcpTests.size > 0 || failed.length === 0;
+    if (!mcpRepairGuide || !mcpRepairList) return;
+    mcpRepairGuide.hidden = failed.length === 0;
+    const summary = document.getElementById("mcp-repair-summary");
+    if (summary) summary.textContent = `Correção assistida · ${failed.length} ${failed.length === 1 ? "falha" : "falhas"}`;
+    mcpRepairList.replaceChildren();
+    for (const server of failed) {
+      const diagnosis = mcpDiagnostics.get(server.id)!;
+      const row = document.createElement("li");
+      const info = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = server.name;
+      const message = document.createElement("p");
+      message.className = "settings-desc";
+      message.textContent = diagnosis.repairError || diagnosis.detail || "Revise os dados da conexão e teste novamente.";
+      info.append(name, message);
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = "settings-btn-inline";
+      const connectNotion = server.id === "second-brain" && server.auth_mode === "oauth";
+      action.textContent = connectNotion ? "Vincular Notion" : "Corrigir";
+      action.disabled = repairingMcp || Boolean(mcpBtnTestAll?.disabled) || activeMcpTests.size > 0;
+      action.addEventListener("click", () => {
+        if (connectNotion) document.querySelector<HTMLButtonElement>('[data-tab="second-brain"]')?.click();
+        else openMcpDialog(server, diagnosis);
+      });
+      row.append(info, action);
+      mcpRepairList.append(row);
+    }
   }
 
   document.getElementById("mcp-attention-only")?.addEventListener("change", renderIntegrationOverview);
   document.getElementById("tab-panel-mcp")?.addEventListener("integration-category-changed", renderIntegrationOverview);
+
+  async function testMcpConnection(server: McpServerItem, save = false, repair = false): Promise<boolean> {
+    activeMcpTests.add(server.id);
+    renderMcpRepairGuide();
+    const startingView = mcpTestViews.get(server.id);
+    if (startingView) {
+      startingView.button.disabled = true;
+      startingView.button.textContent = repair ? "Reparando…" : "Testando…";
+      const status = startingView.card.querySelector<HTMLElement>(".mcp-status-text");
+      if (status) status.textContent = "Testando conexão…";
+    }
+    let result: McpTestResult;
+    try {
+      if (save && !await persistMcpListNow()) throw new Error("Não foi possível salvar a configuração MCP.");
+      const response = await fetch("/api/mcp/test", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(repair ? { id: server.id, repair: true } : { id: server.id }),
+        signal: AbortSignal.timeout(repair ? 240000 : 35000),
+      });
+      const { ok, data, status } = await parseJsonSafe(response);
+      if (ok && data?.ok) {
+        result = { ok: true, count: data.tool_count };
+        if (data.repaired && Array.isArray(data.config?.mcp_servers)) {
+          const saved = data.config.mcp_servers.find((item: McpServerItem) => item.id === server.id);
+          const current = mcpList.find(item => item.id === server.id);
+          if (saved && current) {
+            current.command = saved.command;
+            current.args = saved.args;
+            if (mcpInput) mcpInput.value = JSON.stringify(mcpList, null, 2);
+          }
+        }
+      } else {
+        result = {
+          ok: false, code: data?.code, repairError: data?.repair_error,
+          missingCredentials: Array.isArray(data?.missing_credentials) ? data.missing_credentials : [],
+          detail: data?.error || `Falha ao testar conexão (HTTP ${status}).`,
+        };
+      }
+    } catch (error) {
+      result = { ok: false, detail: error instanceof Error ? error.message : "Não foi possível testar esta integração." };
+    } finally {
+      activeMcpTests.delete(server.id);
+    }
+    const recorded = { ...result, at: new Date().toISOString() };
+    mcpDiagnostics.set(server.id, recorded);
+    try { localStorage.setItem(`ultron.mcp.last-test.${server.id}`, JSON.stringify(recorded)); } catch {}
+    const view = mcpTestViews.get(server.id);
+    if (view) {
+      view.button.disabled = !mcpList.some(item => item.id === server.id && item.enabled);
+      view.button.textContent = "Testar";
+      view.update();
+    }
+    renderMcpRepairGuide();
+    return result.ok;
+  }
 
   function renderMcpList() {
     const escapeHtml = (text: string) => text.replace(/[&<>"']/g, char => ({
@@ -1586,6 +1731,7 @@ export function initSettings() {
     if (mcpInput) {
       mcpInput.value = JSON.stringify(mcpList, null, 2);
     }
+    mcpTestViews.clear();
     if (!mcpConnectedList) return;
     mcpConnectedList.innerHTML = "";
 
@@ -1598,6 +1744,7 @@ export function initSettings() {
       `;
 
       renderRepoGrid();
+      renderMcpRepairGuide();
       document.getElementById("tab-panel-mcp")?.dispatchEvent(new Event("integration-category-changed"));
       return;
     }
@@ -1656,43 +1803,20 @@ export function initSettings() {
       gearBtn?.addEventListener("click", () => openMcpDialog(srv));
 
       const testBtn = card.querySelector<HTMLButtonElement>(".mcp-test-btn");
-      testBtn?.addEventListener("click", async () => {
-        if (!srv.enabled || !testBtn) return;
-        const status = card.querySelector<HTMLElement>(".mcp-status-text");
-        const dot = card.querySelector<HTMLElement>(".mcp-status-dot");
-        const originalLabel = testBtn.textContent || "Testar";
-        testBtn.disabled = true;
-        testBtn.textContent = "Testando…";
-        if (status) status.textContent = "Salvando configuração e testando conexão…";
-        try {
-          if (!await persistMcpListNow()) throw new Error("Não foi possível salvar a configuração MCP.");
-          const response = await fetch("/api/mcp/test", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: srv.id }),
-          });
-          const parsed = await parseJsonSafe(response);
-          if (!parsed.ok || !parsed.data?.ok) {
-            throw new Error(parsed.data?.error || `Falha ao testar conexão (HTTP ${parsed.status}).`);
-          }
-          if (status) status.textContent = `Conectado · ${parsed.data.tool_count} ferramenta(s) · Último teste agora`;
-          if (dot) dot.className = "mcp-status-dot is-connected";
-          updateIntegrationStatus({ ok: true, count: parsed.data.tool_count });
-        } catch (error: any) {
-          if (status) status.textContent = error?.message || "Não foi possível testar este MCP.";
-          if (dot) dot.className = "mcp-status-dot is-error";
-          updateIntegrationStatus({ ok: false, detail: error?.message || "Não foi possível testar este MCP." });
-        } finally {
-          testBtn.disabled = !srv.enabled;
-          testBtn.textContent = originalLabel;
-        }
-      });
+      if (testBtn) {
+        mcpTestViews.set(srv.id, { card, button: testBtn, update: updateIntegrationStatus });
+        testBtn.addEventListener("click", () => {
+          if (!srv.enabled || repairingMcp || mcpBtnTestAll?.disabled || activeMcpTests.has(srv.id)) return;
+          void testMcpConnection(srv, true);
+        });
+      }
 
       // Toggle switch change
       const toggleInput = card.querySelector<HTMLInputElement>("input[type=checkbox]");
       toggleInput?.addEventListener("change", () => {
         srv.enabled = toggleInput.checked;
         updateIntegrationStatus();
+        renderMcpRepairGuide();
         if (toggleInput.checked) {
           card.classList.remove("is-paused");
           const dot = card.querySelector(".mcp-status-dot");
@@ -1720,23 +1844,25 @@ export function initSettings() {
 
     renderRepoGrid();
     renderRegistryGrid();
+    renderMcpRepairGuide();
     document.getElementById("tab-panel-mcp")?.dispatchEvent(new Event("integration-category-changed"));
   }
 
-  async function persistMcpListNow(): Promise<boolean> {
-    if (mcpInput) {
-      mcpInput.value = JSON.stringify(mcpList, null, 2);
-    }
+  async function persistMcpListNow(servers: unknown = mcpList): Promise<boolean> {
+    if (mcpInput && !isMcpJsonMode) mcpInput.value = JSON.stringify(mcpList, null, 2);
     try {
-      const resp = await fetch("/api/config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mcp_servers: mcpList }),
-      });
+      const resp = await postMcpConfig(servers);
       return resp.ok;
     } catch {
       return false;
     }
+  }
+
+  function postMcpConfig(servers: unknown): Promise<Response> {
+    return fetch("/api/config", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mcp_servers: servers }), signal: AbortSignal.timeout(15000),
+    });
   }
 
   let registryResults: RegistryMcpResult[] = [];
@@ -2186,10 +2312,16 @@ export function initSettings() {
     }
   }
 
-  function openMcpDialog(server?: McpServerItem) {
+  function openMcpDialog(server?: McpServerItem, diagnosis?: McpTestResult) {
     if (!mcpEditDialog) return;
+    guidedMcp = diagnosis && server ? server.id : null;
+    if (mcpFormId) mcpFormId.readOnly = Boolean(guidedMcp);
+    if (mcpFormSaveBtn) {
+      mcpFormSaveBtn.textContent = guidedMcp ? "Salvar e testar" : "Salvar MCP";
+      mcpFormSaveBtn.dataset.guided = String(Boolean(guidedMcp));
+    }
     if (server) {
-      if (mcpDialogTitle) mcpDialogTitle.textContent = "Configurar Servidor MCP";
+      if (mcpDialogTitle) mcpDialogTitle.textContent = guidedMcp ? `Corrigir ${server.name}` : "Configurar Servidor MCP";
       if (mcpFormId) mcpFormId.value = server.id;
       if (mcpFormName) mcpFormName.value = server.name;
       if (mcpFormUrl) mcpFormUrl.value = server.url || "";
@@ -2211,11 +2343,49 @@ export function initSettings() {
       if (mcpFormEnabled) mcpFormEnabled.checked = false;
       if (mcpFormDeleteBtn) mcpFormDeleteBtn.style.display = "none";
     }
+    const credentials = diagnosis && server && ["credentials_missing", "authentication_failed"].includes(diagnosis.code || "")
+      ? [...new Set([
+        ...(diagnosis.missingCredentials || []),
+        ...(OFFICIAL_MCP_PRESETS.find(preset => preset.id === server.id)?.secret_env || []),
+        server.auth_header_env,
+      ])].filter((name): name is string => typeof name === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) : [];
+    if (mcpRepairFields) {
+      mcpRepairFields.replaceChildren();
+      for (const [index, name] of credentials.entries()) {
+        const group = document.createElement("div");
+        group.className = "settings-form-group";
+        const label = document.createElement("label");
+        label.className = "settings-label";
+        label.htmlFor = `mcp-repair-credential-${index}`;
+        label.textContent = name;
+        const input = document.createElement("input");
+        input.className = "settings-input";
+        input.type = "password";
+        input.autocomplete = "new-password";
+        input.id = label.htmlFor;
+        input.dataset.envName = name;
+        group.append(label, input);
+        mcpRepairFields.append(group);
+      }
+      mcpRepairFields.hidden = credentials.length === 0;
+    }
+    const envGroup = mcpFormEnv?.closest<HTMLElement>(".settings-form-group");
+    if (envGroup) envGroup.hidden = credentials.length > 0;
+    if (mcpRepairFormStatus) {
+      mcpRepairFormStatus.hidden = !diagnosis;
+      mcpRepairFormStatus.textContent = diagnosis?.repairError || (credentials.length
+        ? "Informe a credencial e clique em Salvar e testar. Campos vazios mantêm o valor já salvo."
+        : diagnosis?.detail || "");
+    }
     mcpEditDialog.classList.remove("is-closed");
-    setTimeout(() => mcpFormName?.focus(), 150);
+    const focus = mcpRepairFields?.querySelector("input") ??
+      (diagnosis ? (server?.url ? mcpFormUrl : mcpFormCommand) : mcpFormName);
+    setTimeout(() => focus?.focus(), 150);
   }
 
   function closeMcpDialog() {
+    guidedMcp = null;
+    mcpRepairFields?.replaceChildren();
     if (mcpEditDialog) {
       mcpEditDialog.classList.add("is-closed");
     }
@@ -2224,6 +2394,70 @@ export function initSettings() {
   if (mcpDialogClose) mcpDialogClose.addEventListener("click", closeMcpDialog);
   if (mcpDialogCancel) mcpDialogCancel.addEventListener("click", closeMcpDialog);
   if (mcpBtnAdd) mcpBtnAdd.addEventListener("click", () => openMcpDialog());
+
+  function readMcpDraft(): McpServerItem[] | null {
+    if (isMcpJsonMode && mcpInput) {
+      try {
+        const raw = JSON.parse(mcpInput.value);
+        if (!Array.isArray(raw) || raw.some(item => typeof item?.id !== "string" || !item.id.trim())) {
+          throw new Error("Lista MCP inválida");
+        }
+        return raw;
+      } catch {
+        if (mcpTestAllStatus) mcpTestAllStatus.textContent = "Revise o JSON. Use uma lista com um identificador para cada integração.";
+        return null;
+      }
+    }
+    return mcpList;
+  }
+
+  async function runMcpBatch(repair: boolean) {
+    if (!mcpBtnTestAll || mcpBtnTestAll.disabled || !mcpTestAllStatus) return;
+    if (activeMcpTests.size) {
+      mcpTestAllStatus.textContent = "Aguarde o teste individual em andamento.";
+      return;
+    }
+    const servers = readMcpDraft();
+    if (!servers) return;
+    const enabled = servers.filter(server => server.enabled === true && (!repair || mcpDiagnostics.get(server.id)?.ok === false));
+    if (!enabled.length) {
+      mcpTestAllStatus.textContent = repair ? "Nenhuma falha registrada para reparar." : "Nenhuma integração habilitada para testar.";
+      return;
+    }
+    mcpBtnTestAll.disabled = true;
+    repairingMcp = repair;
+    const serviceContent = document.getElementById("integration-service-content");
+    if (serviceContent) serviceContent.inert = true;
+    renderMcpRepairGuide();
+    mcpTestAllStatus.textContent = "Salvando configuração das integrações…";
+    try {
+      if (!await persistMcpListNow(servers)) {
+        mcpTestAllStatus.textContent = "Não foi possível salvar a configuração das integrações.";
+        return;
+      }
+      if (servers !== mcpList) {
+        mcpList = normalizeMcpData(servers);
+        renderMcpList();
+      }
+      let passed = 0;
+      for (const [index, server] of enabled.entries()) {
+        mcpTestAllStatus.textContent = `${repair ? "Reparando" : "Testando"} ${index + 1} de ${enabled.length} · ${server.name || server.id}…`;
+        if (await testMcpConnection(server, false, repair)) passed++;
+      }
+      const remaining = enabled.length - passed;
+      mcpTestAllStatus.textContent = repair
+        ? `${passed} de ${enabled.length} integrações voltaram a responder · ${remaining} para correção assistida.`
+        : `${passed} de ${enabled.length} integrações responderam · ${remaining} com falha.`;
+      if (repair && remaining && mcpRepairGuide) mcpRepairGuide.open = true;
+    } finally {
+      mcpBtnTestAll.disabled = false;
+      repairingMcp = false;
+      if (serviceContent) serviceContent.inert = false;
+      renderMcpRepairGuide();
+    }
+  }
+  mcpBtnTestAll?.addEventListener("click", () => void runMcpBatch(false));
+  mcpBtnRepair?.addEventListener("click", () => void runMcpBatch(true));
 
   // Marketplace MCP: busca, filtro por categoria, atualização e instalação.
   mcpMarketplaceSearch?.addEventListener("input", () => renderRepoGrid());
@@ -2277,7 +2511,7 @@ export function initSettings() {
   }
 
   if (mcpFormSaveBtn) {
-    mcpFormSaveBtn.addEventListener("click", () => {
+    mcpFormSaveBtn.addEventListener("click", async () => {
       const id = mcpFormId?.value.trim() || `mcp-${Math.random().toString(36).slice(2, 9)}`;
       const name = mcpFormName?.value.trim() || "Servidor MCP";
       const url = mcpFormUrl?.value.trim() || "";
@@ -2294,6 +2528,9 @@ export function initSettings() {
       if (rawEnv) {
         try {
           env = JSON.parse(rawEnv);
+          if (!env || typeof env !== "object" || Array.isArray(env) || Object.values(env).some(value => typeof value !== "string")) {
+            throw new Error("Ambiente inválido");
+          }
         } catch {
           alert('Aviso: O campo de variáveis de ambiente não é um JSON válido. Use o formato: {"CHAVE": "VALOR"}');
           return;
@@ -2301,6 +2538,57 @@ export function initSettings() {
       }
 
       const enabled = mcpFormEnabled ? mcpFormEnabled.checked : true;
+
+      if (guidedMcp && mcpRepairFormStatus) {
+        const base = readMcpDraft();
+        const existing = base?.find(server => server.id === guidedMcp);
+        if (!base || !existing) {
+          mcpRepairFormStatus.textContent = "Confira a configuração atual da integração.";
+          return;
+        }
+        mcpRepairFields?.querySelectorAll<HTMLInputElement>("input[data-env-name]").forEach(input => {
+          if (input.dataset.envName && input.value.trim()) env[input.dataset.envName] = input.value.trim();
+        });
+        const candidate = { ...existing, name, url, auth_header_env, command, args, env, enabled };
+        const updated = base.map(server => server.id === existing.id ? candidate : server);
+        mcpFormSaveBtn.disabled = true;
+        mcpRepairFormStatus.textContent = "Salvando a correção…";
+        try {
+          const { ok, data } = await parseJsonSafe(await postMcpConfig(updated));
+          if (!ok || !data?.ok || !Array.isArray(data.config?.mcp_servers)) {
+            mcpRepairFormStatus.textContent = data?.error || "Não foi possível salvar a correção.";
+            return;
+          }
+          mcpList = normalizeMcpData(data.config.mcp_servers);
+          renderMcpList();
+          const saved = mcpList.find(server => server.id === existing.id);
+          const stillEditing = () => guidedMcp === existing.id && !mcpEditDialog?.classList.contains("is-closed");
+          if (stillEditing()) mcpRepairFields?.querySelectorAll<HTMLInputElement>("input").forEach(input => { input.value = ""; });
+          if (!saved?.enabled) {
+            if (stillEditing()) closeMcpDialog();
+            return;
+          }
+          if (stillEditing()) mcpRepairFormStatus.textContent = "Correção salva. Testando conexão…";
+          const passed = await testMcpConnection(saved);
+          if (stillEditing()) {
+            if (passed) closeMcpDialog();
+            else {
+              const diagnosis = mcpDiagnostics.get(saved.id);
+              openMcpDialog(saved, diagnosis);
+              mcpRepairFormStatus.textContent = diagnosis?.detail || "A conexão ainda falhou.";
+            }
+          }
+          if (mcpTestAllStatus) mcpTestAllStatus.textContent = passed
+            ? `${saved.name} voltou a responder.`
+            : `${saved.name} ainda precisa de correção.`;
+        } catch {
+          mcpRepairFormStatus.textContent = "Não foi possível comunicar com o ULTRON.";
+        } finally {
+          mcpFormSaveBtn.disabled = false;
+          renderMcpRepairGuide();
+        }
+        return;
+      }
 
       const existingIndex = mcpList.findIndex((s) => s.id === id);
       if (existingIndex >= 0) {
@@ -2919,18 +3207,16 @@ export function initSettings() {
   function renderProviderKeyBanks(cfg: EloConfig) {
     if (!providerKeyBanks) return;
     providerKeyBanks.replaceChildren();
-    const banks = { ...(cfg.provider_api_key_banks || {}) };
-    for (const provider of ['openai', 'anthropic']) {
-      banks[provider] ||= cfg.reasoning?.[provider]?.key_bank || { total: 0, keys: [] };
-    }
-    const testableProviders = new Set(['openai', 'anthropic', 'deepseek', 'huggingface', 'nvidia', 'vercel', 'openrouter', 'groq']);
+    const banks = getProviderKeyBanks(cfg);
     const providerOrder = ['openai', 'anthropic', ...Object.keys(banks).filter(provider => !['openai', 'anthropic'].includes(provider)).sort()];
     for (const provider of providerOrder) {
         const bank = banks[provider] || { total: 0, keys: [] };
         const section = document.createElement('section');
         section.className = 'provider-key-bank';
+        section.dataset.keyProvider = provider;
         const heading = document.createElement('h4');
-        heading.textContent = provider.replace(/[_-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
+        heading.textContent = Object.prototype.hasOwnProperty.call(KEY_PROVIDER_LABELS, provider)
+          ? KEY_PROVIDER_LABELS[provider] : provider.replace(/[_-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
         const summary = document.createElement('span');
         summary.className = 'api-key-bank-summary';
         summary.textContent = `${Number(bank.total) || 0} chave(s) cadastrada(s)`;
@@ -2957,7 +3243,7 @@ export function initSettings() {
                   body: JSON.stringify({ provider, id: entry.id }),
                 });
                 const parsed = await parseJsonSafe(response);
-                if (parsed.data.config) {
+                if (parsed.data?.config) {
                   currentConfig = parsed.data.config;
                   renderConfig(parsed.data.config);
                 }
@@ -2971,12 +3257,20 @@ export function initSettings() {
             row.appendChild(button);
           };
           if (!entry.active) action('Ativar', 'activate', 'Chave ativada.');
-          if (testableProviders.has(provider)) action('Testar', 'test', 'Chave validada.');
+          if (TESTABLE_KEY_PROVIDERS.has(provider)) action('Testar', 'test', 'Chave validada.');
           action('Remover', 'remove', 'Chave removida.');
           section.appendChild(row);
         }
         providerKeyBanks.appendChild(section);
     }
+  }
+
+  function getProviderKeyBanks(cfg: EloConfig): Record<string, ApiKeyBankSummary> {
+    const banks = { ...cfg.provider_api_key_banks };
+    for (const provider of ["openai", "anthropic"]) {
+      banks[provider] ||= cfg.reasoning?.[provider]?.key_bank || { total: 0, available: 0, active_id: null, keys: [] };
+    }
+    return banks;
   }
 
   providerManualKeyForms.forEach((form) => {
@@ -3357,6 +3651,235 @@ export function initSettings() {
       }
     });
   }
+
+  function keyResultId(result: Omit<SavedKeyTestResult, "state">) {
+    return JSON.stringify([result.source || "vault", result.provider, result.id === undefined ? result.label : result.id]);
+  }
+
+  function keyProviderLabel(provider: string) {
+    return Object.prototype.hasOwnProperty.call(KEY_PROVIDER_LABELS, provider) ? KEY_PROVIDER_LABELS[provider] : provider;
+  }
+
+  function openKeyCorrection(result: SavedKeyTestResult) {
+    const { provider, source, state } = result;
+    const localSection = Array.from(document.querySelectorAll<HTMLDetailsElement>("[data-provider-keys]"))
+      .find(section => section.dataset.providerKeys === provider);
+    let field: HTMLElement | null;
+    if (provider === "gemini") {
+      const section = document.getElementById("gemini-key-settings") as HTMLDetailsElement | null;
+      if (section) section.open = true;
+      field = state === "limited" ? apiKeyBankList : apiKeyInput;
+    } else if (source === "profile" && localSection) {
+      localSection.open = true;
+      field = document.getElementById(`setting-${provider}-${state === "limited" ? "bank-list" : "key"}`);
+    } else if (state === "limited") {
+      field = Array.from(document.querySelectorAll<HTMLElement>("[data-key-provider]"))
+        .find(section => section.dataset.keyProvider === provider) || providerKeyBanks;
+    } else {
+      const section = document.getElementById("provider-key-registration") as HTMLDetailsElement | null;
+      if (section) section.open = true;
+      field = document.getElementById(`provider-${provider}-api-key`);
+      if (!field && TESTABLE_KEY_PROVIDERS.has(provider)) {
+        const form = document.getElementById("provider-assisted-key-form") as HTMLFormElement | null;
+        if (form) {
+          if (form.dataset.providerKeyForm !== provider) form.reset();
+          form.dataset.providerKeyForm = provider;
+          form.hidden = false;
+          const title = document.getElementById("provider-assisted-key-title");
+          if (title) title.textContent = keyProviderLabel(provider);
+          field = document.getElementById("provider-assisted-api-key");
+        }
+      }
+      field ||= providerKeysFile;
+    }
+    if (field) {
+      if (!(field instanceof HTMLInputElement)) field.tabIndex = -1;
+      field.focus();
+    }
+  }
+
+  function renderKeyDiagnostics() {
+    const results = [...keyDiagnostics.values()];
+    const failed = results.filter(result => result.state !== "ok");
+    const busy = Boolean(testAllKeysBtn?.disabled);
+    if (repairKeysBtn) repairKeysBtn.disabled = busy || !failed.some(result => result.state !== "unsupported");
+    if (keyResultDetails) keyResultDetails.hidden = results.length === 0;
+    if (testAllKeysResults) {
+      testAllKeysResults.hidden = results.length === 0;
+      testAllKeysResults.replaceChildren();
+      for (const result of results) {
+        const row = document.createElement("li");
+        const status = document.createElement("span");
+        status.className = "integration-summary-chip";
+        status.dataset.state = result.state;
+        status.textContent = KEY_TEST_LABELS[result.state];
+        row.append(`${keyProviderLabel(result.provider)} · ${result.label} · `, status);
+        testAllKeysResults.append(row);
+      }
+    }
+    if (!keyRepairGuide || !keyRepairList) return;
+    keyRepairGuide.hidden = failed.length === 0;
+    const title = document.getElementById("key-repair-summary");
+    if (title) title.textContent = `Correção assistida · ${failed.length} ${failed.length === 1 ? "pendência" : "pendências"}`;
+    keyRepairList.replaceChildren();
+    for (const result of failed) {
+      const row = document.createElement("li");
+      const info = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = `${keyProviderLabel(result.provider)} · ${result.label}`;
+      const hint = document.createElement("p");
+      hint.className = "settings-desc";
+      hint.textContent = {
+        invalid: "A credencial foi recusada. Adicione uma nova chave do mesmo provedor e teste antes de ativar.",
+        limited: "O provedor atingiu o limite de uso. Confira a cota ou use uma reserva com teste válido.",
+        failed: "O teste não foi concluído. Verifique a conexão e tente reparar novamente.",
+        unsupported: "Confira a chave no painel do provedor.",
+        unavailable: "Abra o perfil do navegador onde as chaves foram salvas e repita o teste.",
+      }[result.state as Exclude<SavedKeyTestResult["state"], "ok">];
+      info.append(name, hint);
+      row.append(info);
+      if (result.state === "invalid" || result.state === "limited") {
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "settings-btn-inline";
+        action.textContent = result.state === "limited" ? "Ver reservas" : "Adicionar chave";
+        action.disabled = busy;
+        action.addEventListener("click", () => openKeyCorrection(result));
+        row.append(action);
+      }
+      keyRepairList.append(row);
+    }
+  }
+
+  async function runKeyDiagnostics(repair: boolean) {
+    if (!testAllKeysBtn || testAllKeysBtn.disabled || !testAllKeysStatus || !testAllKeysResults) return;
+    testAllKeysBtn.disabled = true;
+    if (!repair) keyDiagnostics.clear();
+    renderKeyDiagnostics();
+    testAllKeysStatus.textContent = "Carregando chaves salvas…";
+    try {
+      const response = await fetch("/api/config", { cache: "no-store", signal: AbortSignal.timeout(15000) });
+      const config = await parseJsonSafe(response);
+      if (!config.ok || !config.data || config.data.ok === false) throw new Error("Cofre indisponível");
+      let latest: EloConfig = config.data;
+      const banks = { gemini: latest.api_key_bank, ...getProviderKeyBanks(latest) };
+      const targets: (Omit<SavedKeyTestResult, "state"> & { active: boolean })[] =
+        Object.entries(banks).flatMap(([provider, bank]) => (bank?.keys ?? []).map(key => ({
+          provider, id: key.id, label: key.label || key.masked, active: key.active, source: "vault" as const,
+        })));
+      if (!targets.some(target => target.provider === "gemini") && latest.has_api_key) {
+        targets.unshift({ provider: "gemini", id: null, label: "Chave configurada", active: true, source: "vault" });
+      }
+      const targetIds = new Set(targets.map(keyResultId));
+      for (const [key, prior] of keyDiagnostics) {
+        if (prior.source === "vault" && !targetIds.has(key)) keyDiagnostics.delete(key);
+      }
+
+      const localTests = testLocalProviderKeys?.(repair).catch(() => [
+        { provider: "Perfil do navegador", label: "Chaves salvas", state: "unavailable" as const },
+      ]);
+      const checked = new Map<string, SavedKeyTestResult["state"]>();
+      async function testVaultKey(target: (typeof targets)[number]) {
+        const key = keyResultId(target);
+        const existing = checked.get(key);
+        if (existing) return existing;
+        const { provider, id, label } = target;
+        const gemini = provider === "gemini";
+        let state: SavedKeyTestResult["state"] = "unsupported";
+        if (gemini || TESTABLE_KEY_PROVIDERS.has(provider)) {
+          state = "failed";
+          try {
+            const resp = await fetch(gemini ? "/api/config/keys/test" : "/api/config/provider-keys/test", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(gemini ? { id: id ?? undefined, quiet: true } : { id, provider }),
+              signal: AbortSignal.timeout(45000),
+            });
+            const { ok, data, status } = await parseJsonSafe(resp);
+            if (data?.config) latest = data.config;
+            if (ok && data?.ok === true) state = "ok";
+            else if (status === 429 || data?.error_code === "rate_limit") state = "limited";
+            else if (status === 401 || status === 403 || data?.error_code === "invalid_api_key") state = "invalid";
+          } catch {
+            // A falha desta chave não interrompe a verificação das demais.
+          }
+        }
+        checked.set(key, state);
+        keyDiagnostics.set(key, { provider, id, label, state, source: "vault" });
+        return state;
+      }
+      const selected = repair ? targets.filter(target => {
+        const state = keyDiagnostics.get(keyResultId(target))?.state;
+        return state === "invalid" || state === "limited" || state === "failed";
+      }) : targets;
+      for (const [index, target] of selected.entries()) {
+        testAllKeysStatus.textContent = `Testando chaves do cofre · ${index + 1} de ${selected.length}…`;
+        await testVaultKey(target);
+      }
+      let switched = 0;
+      let switchFailed = false;
+      if (repair) {
+        for (const active of selected) {
+          const failure = checked.get(keyResultId(active));
+          if (!active.active || !active.id || !["gemini", "openai", "anthropic"].includes(active.provider) ||
+              (failure !== "invalid" && failure !== "limited")) continue;
+          const reserves = targets.filter(target => target.provider === active.provider && target.id && target.id !== active.id);
+          for (const reserve of reserves) {
+            testAllKeysStatus.textContent = `Verificando reserva de ${keyProviderLabel(active.provider)}…`;
+            if (await testVaultKey(reserve) !== "ok") continue;
+            const gemini = active.provider === "gemini";
+            try {
+              const response = await fetch(gemini ? "/api/config/keys/activate" : "/api/config/provider-keys/activate", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id: reserve.id, repair_from: active.id, ...(gemini ? {} : { provider: active.provider }) }),
+                signal: AbortSignal.timeout(15000),
+              });
+              const { ok, data } = await parseJsonSafe(response);
+              if (ok && data?.ok && data.config) {
+                latest = data.config;
+                switched++;
+              } else {
+                switchFailed = true;
+              }
+            } catch {
+              switchFailed = true;
+            }
+            break;
+          }
+        }
+      }
+      currentConfig = latest;
+      renderApiKeyBank(latest);
+      renderProviderKeyBanks(latest);
+      if (switched) window.dispatchEvent(new CustomEvent("elo:config-updated", { detail: latest }));
+      testAllKeysStatus.textContent = "Concluindo testes das chaves deste perfil…";
+      const profileResults = await localTests ?? [];
+      for (const [key, prior] of keyDiagnostics) {
+        if (prior.source === "profile") keyDiagnostics.delete(key);
+      }
+      for (const local of profileResults) {
+        const result: SavedKeyTestResult = { ...local, source: "profile" };
+        keyDiagnostics.set(keyResultId(result), result);
+      }
+      const results = [...keyDiagnostics.values()];
+      const valid = results.filter(result => result.state === "ok").length;
+      const failed = results.filter(result => ["invalid", "limited", "failed"].includes(result.state)).length;
+      const untested = results.filter(result => result.state === "unsupported").length;
+      const unavailable = results.some(result => result.state === "unavailable");
+      testAllKeysStatus.textContent = results.length
+        ? `Válidas: ${valid} · Com problemas: ${failed} · Sem teste disponível: ${untested}${unavailable ? " · Há bancos indisponíveis" : ""}.` +
+          (switched ? ` Reservas ativadas: ${switched}.` : "") +
+          (switchFailed ? " Uma troca de chave ficou pendente. Confira o banco do provedor." : "")
+        : "Nenhuma chave salva para testar.";
+      if (repair && keyRepairGuide && results.some(result => result.state !== "ok")) keyRepairGuide.open = true;
+    } catch {
+      testAllKeysStatus.textContent = "Não foi possível carregar as chaves salvas para teste.";
+    } finally {
+      testAllKeysBtn.disabled = false;
+      renderKeyDiagnostics();
+    }
+  }
+  testAllKeysBtn?.addEventListener("click", () => void runKeyDiagnostics(false));
+  repairKeysBtn?.addEventListener("click", () => void runKeyDiagnostics(true));
 
   // Restore Default SOUL
   if (restoreSoulBtn) {

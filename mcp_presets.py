@@ -515,10 +515,10 @@ def installed_npm_executable(preset: dict) -> Path | None:
         return None
 
 
-def install_npm_package(preset: dict) -> Path:
+def install_npm_package(preset: dict, *, repair: bool = False) -> Path:
     """Install a curated npm MCP into a stable ULTRON folder and return its shim."""
     existing = installed_npm_executable(preset)
-    if existing:
+    if existing and not repair:
         return existing
     npm = shutil.which("npm") or shutil.which("npm.cmd")
     if not npm:
@@ -566,6 +566,35 @@ def _extract(archive: Path, destination: Path) -> None:
         return
     with tarfile.open(archive, "r:gz") as bundle:
         bundle.extractall(destination)
+
+
+def repair_managed_launcher(server: dict, code: str) -> tuple[str, list[str]] | None:
+    """Restore only launchers provisioned by this catalog, retaining user arguments."""
+    preset = next((item for item in _catalog() if item["id"] == server["id"]), None)
+    if preset is None:
+        return None
+    command = Path(server["command"].strip().strip('"'))
+    parts = tuple(part.casefold() for part in command.parts)
+    args = list(server.get("args") or [])
+    target_folder = (preset["id"].casefold(), str(preset["version"]).casefold())
+    runtime = preset.get("runtime", "npx")
+    if runtime == "binary":
+        target = binary_target(preset)
+        owned = parts[-6:] == ("ultron", "mcp", "bin", *target_folder, target.name.casefold())
+        if owned and code == "command_missing":
+            return str(install_binary(preset)), args
+        return None
+    if runtime != "npx":
+        return None
+    legacy = command.name.lower() in ("npx", "npx.cmd", "npx.exe") and args[:2] == [
+        "-y", f"{preset['package']}@{preset['version']}",
+    ]
+    owned = parts[-8:-1] == ("ultron", "mcp", "packages", *target_folder, "node_modules", ".bin")
+    if legacy or owned:
+        reinstall = owned and code in ("dependency_missing", "dependency_install_failed")
+        executable = install_npm_package(preset, repair=reinstall)
+        return str(executable), args[2:] if legacy else args
+    return None
 
 
 def install_binary(preset: dict) -> Path:

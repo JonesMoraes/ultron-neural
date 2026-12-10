@@ -255,13 +255,18 @@ class PanelAutofillAndEffectsTests(unittest.TestCase):
     def test_project_planetary_map_external_mode_opens_browser(self) -> None:
         import elo_tools
         from unittest.mock import patch
-        with patch.object(elo_tools, "open_browser_url") as mock_open:
+        from urllib.error import URLError
+        with patch.object(elo_tools, "open_browser_url", return_value="Sucesso: aba aberta") as mock_open, \
+                patch.object(elo_tools, "_resolve_place_coordinates", return_value=None), \
+                patch.object(elo_tools.urllib.request, "urlopen", side_effect=URLError("sem rede")), \
+                patch.object(elo_tools, "_last_projected_location", ""):
             res = elo_tools.project_planetary_map(
                 location="Império Restaurante em Monte Castelo",
                 mode="external",
             )
             self.assertIn("MAPA PLANETÁRIO", res)
             self.assertIn("em nova aba", res)
+            self.assertIn("não retornaram coordenadas", res)
             mock_open.assert_called_once()
             called_url = mock_open.call_args[0][0]
             self.assertIn("google.com/maps", called_url)

@@ -3638,6 +3638,7 @@ def _handle_api_mcp_preset_install(handler: http.server.BaseHTTPRequestHandler) 
     valores na resposta pública.
     """
     try:
+        from urllib.error import URLError
         handler.connection.settimeout(210)
         import elo_config
         import mcp_presets
@@ -3685,7 +3686,14 @@ def _handle_api_mcp_preset_install(handler: http.server.BaseHTTPRequestHandler) 
         if preset.get('runtime') == 'binary':
             # Binários oficiais (ex.: GitHub MCP) são baixados para
             # %TEMP%\Ultron\mcp\bin — nunca para a Área de Trabalho.
-            target = mcp_presets.install_binary(mcp_presets._catalog_entry(preset['id']))
+            try:
+                target = mcp_presets.install_binary(mcp_presets._catalog_entry(preset['id']))
+            except (URLError, TimeoutError):
+                _json_response(handler, 502, {
+                    "ok": False, "code": "mcp_download_failed",
+                    "error": "Não foi possível baixar o MCP pelo GitHub. Confira a conexão e tente novamente.",
+                })
+                return
             command = str(target)
         elif preset.get('runtime') == 'npx':
             catalog_entry = mcp_presets._catalog_entry(preset['id'])
@@ -4498,7 +4506,7 @@ def _handle_api_provider_key_action(handler: http.server.BaseHTTPRequestHandler,
         if not isinstance(key_id, str) or not key_id.strip():
             raise ValueError('Informe uma chave do banco.')
         if action == 'activate':
-            config = elo_config.activate_provider_api_key(provider, key_id.strip())
+            config = elo_config.activate_provider_api_key(provider, key_id.strip(), repair_from=body.get('repair_from'))
             result = {'ok': True, 'config': config}
         elif action == 'remove':
             config = elo_config.remove_provider_api_key(provider, key_id.strip())
@@ -4522,15 +4530,22 @@ def _handle_api_provider_key_action(handler: http.server.BaseHTTPRequestHandler,
 
 
 def _handle_api_mcp_test(handler: http.server.BaseHTTPRequestHandler) -> None:
-    from mcp_runtime import MCPRuntime
+    from mcp_runtime import MCPRuntime, repair_mcp_connection
 
     body = _read_json_body(handler)
     ident = body.get("id") if isinstance(body, dict) else None
     if not isinstance(ident, str) or not ident.strip():
         _json_response(handler, 400, {"ok": False, "error": "Informe o servidor MCP."})
         return
-    result = MCPRuntime().test_connection(ident)
-    _json_response(handler, 200 if result["ok"] else 400, result)
+    try:
+        if body.get("repair") is True:
+            handler.connection.settimeout(240)
+            result = repair_mcp_connection(ident)
+        else:
+            result = MCPRuntime().test_connection(ident)
+        _json_response(handler, 200 if result["ok"] else 400, result)
+    except Exception as exc:
+        _api_failure(handler, 'api/mcp/test', exc)
 
 
 def _handle_api_config_save(handler: http.server.BaseHTTPRequestHandler) -> None:
@@ -4696,7 +4711,7 @@ def _handle_api_config_test_key(handler: http.server.BaseHTTPRequestHandler) -> 
         meta = pop_meta() if callable(pop_meta) else None
         auth_ok = bool(meta.get("auth_ok")) if isinstance(meta, dict) else bool(ok)
         error_code = str(meta.get("code") or "") if isinstance(meta, dict) else ""
-        if not ok:
+        if not ok and body.get("quiet") is not True:
             _notify_active_live_provider_error(msg)
         cfg = elo_config.get_config(mask_secrets=True)
         _json_response(handler, 200, {
@@ -4731,7 +4746,7 @@ def _handle_api_config_keys_activate(handler: http.server.BaseHTTPRequestHandler
         import elo_config
         body = _read_json_body(handler) or {}
         key_id = str(body.get("id") or body.get("key_id") or "").strip()
-        cfg = elo_config.activate_api_key(key_id)
+        cfg = elo_config.activate_api_key(key_id, repair_from=body.get('repair_from'))
         _refresh_runtime_keys()
         _json_response(handler, 200, {"ok": True, "config": cfg})
     except ValueError as exc:

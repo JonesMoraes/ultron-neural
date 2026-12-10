@@ -554,14 +554,26 @@ def import_provider_api_keys(payload: dict) -> dict:
         return {'added': added, 'duplicates': duplicates, 'config': get_config()}
 
 
-def activate_provider_api_key(provider: str, key_id: str) -> dict:
+def _activation_target(entries: list[dict], active_id: str | None, key_id: str, repair_from: str | None) -> dict:
+    target = next((entry for entry in entries if entry['id'] == key_id), None)
+    if not target:
+        raise ValueError('Chave não encontrada no banco.')
+    if repair_from is not None:
+        active = next((entry for entry in entries if entry['id'] == active_id), None)
+        if active is None or active_id != repair_from or active['status'] not in ('invalid', 'rate_limit'):
+            raise ValueError('A chave ativa mudou ou voltou a responder. Teste novamente.')
+        if target['status'] != 'available':
+            raise ValueError('A chave reserva precisa passar no teste antes da ativação.')
+    return target
+
+
+def activate_provider_api_key(provider: str, key_id: str, *, repair_from: str | None = None) -> dict:
     if not isinstance(provider, str) or provider == 'gemini' or re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', provider) is None:
         raise ValueError('Provedor inválido.')
     with LOCK:
         secret = read_secrets()
-        entries, _ = _sync_external_provider_key_bank_locked(secret, provider)
-        if not any(entry['id'] == key_id for entry in entries):
-            raise ValueError('Chave não encontrada no banco.')
+        entries, active_id = _sync_external_provider_key_bank_locked(secret, provider)
+        _activation_target(entries, active_id, key_id, repair_from)
         secret['provider_api_keys'][provider]['active_id'] = key_id
         write_secrets(secret)
         return get_config()
@@ -1019,17 +1031,15 @@ def add_api_key(api_key: str, label: str = '', make_active: bool = True, status:
         return get_config()
 
 
-def activate_api_key(key_id: str) -> dict:
+def activate_api_key(key_id: str, *, repair_from: str | None = None) -> dict:
     clean_id = str(key_id or '').strip()
     with LOCK:
         try:
             secret = read_secrets()
         except RuntimeError:
             secret = {}
-        entries, _ = _sync_key_bank_locked(secret)
-        target = next((e for e in entries if e['id'] == clean_id), None)
-        if not target:
-            raise ValueError('Chave não encontrada no banco.')
+        entries, active_id = _sync_key_bank_locked(secret)
+        target = _activation_target(entries, active_id, clean_id, repair_from)
         secret['active_key_id'] = target['id']
         _sync_key_bank_locked(secret)
         write_secrets(secret)
