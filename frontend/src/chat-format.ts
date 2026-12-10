@@ -189,7 +189,7 @@ export function interpretChatApiResponse(
 ): ChatApiOutcome {
   const safeData = data ?? {};
   const defaultErr =
-    "A chave API bateu no rate limit sem cota disponível. Troque a chave API ou aguarde algum tempo.";
+    "Não consegui obter uma resposta agora. Tente novamente em instantes.";
   if (!resOk) {
     return {
       ok: false,

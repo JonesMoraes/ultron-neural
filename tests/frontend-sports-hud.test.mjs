@@ -64,7 +64,7 @@ test('sports confirmed scheduled and live flags preserve their distinct displays
   assert.equal(hud.querySelector('.hud-sports-status-badge').textContent,'AO VIVO');
   assert.deepEqual([...hud.querySelectorAll('.hud-sports-score-num')].map(el=>el.textContent),['0','2']);
 });
-test('sports card supports google fallback summary safely and uses cyan-gold theme gradient', t => {
+test('sports card supports google fallback summary safely and uses cyan and blood-red theme gradient', t => {
   const {w,hud}=setup(t);
   const evilSummary = '<img src=x onerror="evil()">Palmeiras enfrenta Peñarol dia 19/11 às 21h30 BRT.';
   w.showHolographicScoreboard({
@@ -77,5 +77,5 @@ test('sports card supports google fallback summary safely and uses cyan-gold the
   assert.equal(hud.querySelector('.hud-sports-espn-tag').textContent,'GOOGLE');
   assert.ok(hud.querySelector('.hud-sports-google-summary').textContent.includes('Palmeiras enfrenta Peñarol'));
   const cssSrc = readFileSync(new URL('../frontend/src/style.css', import.meta.url), 'utf8');
-  assert.match(cssSrc, /\.hud-sports-header[\s\S]*0,\s*240,\s*255[\s\S]*245,\s*158,\s*11/);
+  assert.match(cssSrc, /\.hud-sports-header[\s\S]*0,\s*240,\s*255[\s\S]*178,\s*34,\s*34/);
 });

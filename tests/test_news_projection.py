@@ -107,11 +107,11 @@ class LiveBridgeHistoryGuardTests(unittest.TestCase):
         raw_turns = [
             genai_types.Content(
                 role='user',
-                parts=[genai_types.Part.from_text(text='Toca sua música favorita')],
+                parts=[genai_types.Part.from_text(text='Toca Consciência Digital')],
             ),
             genai_types.Content(
                 role='model',
-                parts=[genai_types.Part.from_text(text='Tocando Highway to Hell!')],
+                parts=[genai_types.Part.from_text(text='Tocando Consciência Digital!')],
             ),
         ]
 

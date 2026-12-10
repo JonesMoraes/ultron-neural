@@ -33,7 +33,6 @@ Este repositório foi estruturado e documentado para que **você ou qualquer Int
 ### HUDs Holográficos Interativos
 1. **Lousa Didática Holográfica (`project_blackboard` / `close_blackboard`):** Quadro negro com escrita manuscrita animada para explicar matérias, matemática, código, resumos e fluxogramas passo a passo.
 2. **Player Musical Holográfico & Buscador de Pastas (`play_music`, `load_music_folder`, `control_music`):**
-   - Já inclui a música favorita do Elo (clássico tema do Homem de Ferro: `AC DC - Highway to Hell.mp3` na pasta [`musicas/`](./musicas)).
    - Quando você pede uma música que não está na pasta padrão, o Elo abre o **Buscador Holográfico de Pastas de Música** (com botão para abrir o seletor nativo de pastas do Windows/Linux ou digitar o caminho) e indexa seus arquivos `.mp3`, `.wav`, `.flac`, `.ogg` e `.m4a`.
    - Controles completos de play, pausa, próxima faixa, faixa anterior, repetir, volume e controle do player local.
 3. **Diário Pessoal em Markdown (`record_diary_entry`, `search_diary_notes`, `toggle_diary_drawer`):** Gaveta lateral e leitor holográfico onde o Elo e a Jinx registram anotações, ideias, atas de reunião e lembretes, com busca instantânea.

@@ -1,0 +1,10 @@
+Ambiente Android ULTRON
+Instalados: Android Emulator, Android 15 API 35 Google APIs x86_64 e AVD ULTRON_Teste (Pixel 4).
+Pendente: virtualizacao SVM/AMD-V na BIOS e Plataforma do Hipervisor do Windows.
+Placa-mae detectada: ASUS EX-A320M-GAMING. CPU: AMD Ryzen 5 2600.
+O modo de software falhou, portanto o iniciador exige hipervisor ativo.
+1. Ative SVM na BIOS.
+2. Execute ATIVAR-HIPERVISOR.cmd e aceite a elevacao do Windows.
+3. Reinicie o computador.
+4. Execute TESTAR-ANDROID.cmd. Ele abre o emulador, instala ULTRON 2.8.3 e abre o app.
+A chave Gemini deve ser configurada dentro do emulador; nenhum segredo do celular foi copiado.

@@ -19,6 +19,8 @@ elo_runtime.pid
 
 # Build e empacotamento
 /build/
+/android/.gradle/
+/android/app/build/
 /dist/
 /dist_packages/
 /instaladores/
@@ -58,3 +60,41 @@ Thumbs.db
 
 # MCP bundle grande (dependências externas, não fazer commit)
 /mcp-bundle/
+.session.json
+/tools/browser-agent/.session.json
+/cronres.txt
+/regtest.txt
+/snapshot-data
+/resultado_testes.txt
+/.codex-attachments/
+
+# Audio com direitos autorais (mantido apenas localmente)
+/musicas/AC DC - Highway to Hell.mp3
+
+# Dependências, builds e ambientes em qualquer subdiretório
+node_modules/
+dist/
+build/
+.venv/
+
+# Assets 3D pesados (manter fora do contexto/versionamento)
+*.glb
+*.gltf
+*.fbx
+*.obj
+*.blend
+*.stl
+*.3ds
+*.usdz
+
+# Artefatos locais de auditoria e testes
+/.scan-tmp*.txt
+/.test-duo-data-*/
+/.tmp-ui-audit/
+/_tmp_*.py
+/Manus/
+/android/.kotlin/
+/android/**/build/
+*.key
+*.pem
+!.env.example

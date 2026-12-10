@@ -58,8 +58,6 @@ export interface FileActionEffectPayload {
     | 'music_next'
     | 'music_prev'
     | 'music_pause'
-    | 'music_like'
-    | 'music_unlike'
     | 'music_shuffle'
     | 'music_repeat'
     | 'playlist_add'
@@ -169,8 +167,6 @@ const KICKER_LABELS: Record<string, string> = {
   music_next: 'Próxima faixa',
   music_prev: 'Faixa anterior',
   music_pause: 'Música pausada',
-  music_like: 'Música curtida',
-  music_unlike: 'Curtida removida',
   music_shuffle: 'Modo aleatório',
   music_repeat: 'Modo repetir',
   playlist_add: 'Fila & Playlist',
@@ -236,8 +232,6 @@ const STREAMING_KICKERS: Record<string, string> = {
   music_next: 'Avançando faixa…',
   music_prev: 'Voltando faixa…',
   music_pause: 'Pausando mídia…',
-  music_like: 'Curtindo faixa…',
-  music_unlike: 'Removendo curtida…',
   music_shuffle: 'Alternando aleatório…',
   music_repeat: 'Ajustando repetição…',
   playlist_add: 'Atualizando playlist…',
@@ -295,8 +289,6 @@ const ACTION_FALLBACK_NAMES: Record<string, string> = {
   music_next: 'próxima faixa',
   music_prev: 'faixa anterior',
   music_pause: 'música pausada',
-  music_like: 'favorita na biblioteca',
-  music_unlike: 'removida das favoritas',
   music_shuffle: 'modo aleatório',
   music_repeat: 'repetir faixa',
   playlist_add: 'playlist & fila',
@@ -363,8 +355,6 @@ const SUPPORTED_ACTIONS = new Set([
   'music_next',
   'music_prev',
   'music_pause',
-  'music_like',
-  'music_unlike',
   'music_shuffle',
   'music_repeat',
   'playlist_add',
@@ -429,7 +419,7 @@ function buildSvgMarkup(action: string, count: number): string {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2H3V6z"/>
-        <rect class="elo-fx-folder-front" x="3" y="8" width="18" height="12" rx="2" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.14)"/>
+        <rect class="elo-fx-folder-front" x="3" y="8" width="18" height="12" rx="2" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.14)"/>
       </svg>
     `;
   }
@@ -451,7 +441,7 @@ function buildSvgMarkup(action: string, count: number): string {
       <svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <rect x="4" y="4" width="11" height="14" rx="2"/>
         <g class="elo-fx-copy-ghost">
-          <rect x="4" y="4" width="11" height="14" rx="2" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.16)" stroke-dasharray="2.5 2"/>
+          <rect x="4" y="4" width="11" height="14" rx="2" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.16)" stroke-dasharray="2.5 2"/>
         </g>
       </svg>
     `;
@@ -497,7 +487,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'search_image') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="16" rx="2.5" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.1)"/>
+        <rect x="3" y="4" width="18" height="16" rx="2.5" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.1)"/>
         <circle class="elo-fx-img-sun" cx="8.5" cy="9.5" r="1.6"/>
         <path d="M21 15l-4.5-4.5L7 20"/>
         <line class="elo-fx-scan-beam" x1="5" y1="8" x2="19" y2="8" stroke-width="2"/>
@@ -508,7 +498,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'run_command') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="16" rx="2.5" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.08)"/>
+        <rect x="3" y="4" width="18" height="16" rx="2.5" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.08)"/>
         <polyline points="7 10 10.5 12.8 7 15.6"/>
         <line class="elo-fx-term-cursor" x1="12.5" y1="15.5" x2="17" y2="15.5" stroke-width="2.2"/>
       </svg>
@@ -519,7 +509,7 @@ function buildSvgMarkup(action: string, count: number): string {
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M14 4h6v6"/>
         <line class="elo-fx-app-arrow" x1="11" y1="13" x2="20" y2="4"/>
-        <rect x="4" y="8" width="12" height="12" rx="2.5" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.12)"/>
+        <rect x="4" y="8" width="12" height="12" rx="2.5" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.12)"/>
       </svg>
     `;
   }
@@ -527,7 +517,7 @@ function buildSvgMarkup(action: string, count: number): string {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle class="elo-fx-click-ring" cx="9.5" cy="9.5" r="5.5" opacity="0.75"/>
-        <path class="elo-fx-click-cursor" d="M9 9l10 4-4.2 1.6L13 19z" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.22)"/>
+        <path class="elo-fx-click-cursor" d="M9 9l10 4-4.2 1.6L13 19z" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.22)"/>
       </svg>
     `;
   }
@@ -671,7 +661,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'diary_memory') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22z" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.1)"/>
+        <path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22z" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.1)"/>
         <path d="M5 4.5V22"/>
         <path class="elo-fx-mem-spark" d="M12 7l1.2 2.4L15.6 10.6 13.2 11.8 12 14.2 10.8 11.8 8.4 10.6 10.8 9.4z" fill="currentColor" stroke="none"/>
       </svg>
@@ -689,7 +679,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'chat_open') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path class="elo-fx-anim-pulse" d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.16)"/>
+        <path class="elo-fx-anim-pulse" d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.16)"/>
         <polyline class="elo-fx-anim-expand" points="15 3 21 3 21 9" stroke-width="2.3"/>
         <line class="elo-fx-anim-expand" x1="10" y1="14" x2="21" y2="3" stroke-width="2.3"/>
       </svg>
@@ -716,7 +706,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'orb_reset') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle class="elo-fx-anim-pulse" cx="12" cy="12" r="4.5" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.35)"/>
+        <circle class="elo-fx-anim-pulse" cx="12" cy="12" r="4.5" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.35)"/>
         <circle class="elo-fx-anim-orbit" cx="12" cy="12" r="8.5" stroke-dasharray="3 3"/>
         <circle cx="12" cy="12" r="11" opacity="0.4"/>
       </svg>
@@ -734,8 +724,8 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'camera_vision') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M23 7l-7 5 7 5V7z" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.25)"/>
-        <rect x="1" y="5" width="15" height="14" rx="2.5" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.12)"/>
+        <path d="M23 7l-7 5 7 5V7z" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.25)"/>
+        <rect x="1" y="5" width="15" height="14" rx="2.5" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.12)"/>
         <circle class="elo-fx-anim-pulse" cx="8.5" cy="12" r="3.2"/>
         <circle cx="4.5" cy="8.5" r="1.3" fill="#ff4d4d"/>
       </svg>
@@ -745,7 +735,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'screen_vision') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="2" y="3.5" width="20" height="14" rx="2.5" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.12)"/>
+        <rect x="2" y="3.5" width="20" height="14" rx="2.5" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.12)"/>
         <line x1="8" y1="21.5" x2="16" y2="21.5"/>
         <line x1="12" y1="17.5" x2="12" y2="21.5"/>
         <line class="elo-fx-anim-scanline" x1="4" y1="8" x2="20" y2="8" stroke="currentColor" stroke-width="1.8"/>
@@ -768,7 +758,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'music_next') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polygon class="elo-fx-skip-next" points="5 4 15 12 5 20 5 4" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.25)"/>
+        <polygon class="elo-fx-skip-next" points="5 4 15 12 5 20 5 4" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.25)"/>
         <line class="elo-fx-skip-bar" x1="19" y1="5" x2="19" y2="19" stroke-width="2.3"/>
       </svg>
       <div class="elo-fx-sheen"></div>
@@ -778,7 +768,7 @@ function buildSvgMarkup(action: string, count: number): string {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <line class="elo-fx-skip-bar" x1="5" y1="5" x2="5" y2="19" stroke-width="2.3"/>
-        <polygon class="elo-fx-skip-prev" points="19 4 9 12 19 20 19 4" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.25)"/>
+        <polygon class="elo-fx-skip-prev" points="19 4 9 12 19 20 19 4" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.25)"/>
       </svg>
       <div class="elo-fx-sheen"></div>
     `;
@@ -787,29 +777,10 @@ function buildSvgMarkup(action: string, count: number): string {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9" opacity="0.58"/>
-        <rect class="elo-fx-pause-bar p1" x="8.3" y="8" width="2.6" height="8" rx="1" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.34)"/>
-        <rect class="elo-fx-pause-bar p2" x="13.1" y="8" width="2.6" height="8" rx="1" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.34)"/>
+        <rect class="elo-fx-pause-bar p1" x="8.3" y="8" width="2.6" height="8" rx="1" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.34)"/>
+        <rect class="elo-fx-pause-bar p2" x="13.1" y="8" width="2.6" height="8" rx="1" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.34)"/>
       </svg>
       <div class="elo-fx-sheen"></div>
-    `;
-  }
-  if (action === 'music_like') {
-    return `
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path class="elo-fx-heart-pop" d="M12 20.2s-6.8-4.2-8.7-8.1C2 9.2 4 5.8 7.4 5.8c2 0 3.5 1 4.6 2.5 1.1-1.5 2.6-2.5 4.6-2.5 3.4 0 5.4 3.4 4.1 6.3-1.9 3.9-8.7 8.1-8.7 8.1z" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.30)"/>
-        <circle class="elo-fx-heart-spark s1" cx="6" cy="5.5" r="1.2" fill="currentColor" stroke="none"/>
-        <circle class="elo-fx-heart-spark s2" cx="18" cy="5.5" r="1.2" fill="currentColor" stroke="none"/>
-        <circle class="elo-fx-heart-spark s3" cx="12" cy="3.5" r="1.1" fill="currentColor" stroke="none"/>
-      </svg>
-      <div class="elo-fx-sheen"></div>
-    `;
-  }
-  if (action === 'music_unlike') {
-    return `
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path class="elo-fx-heart-dim" d="M12 20.2s-6.8-4.2-8.7-8.1C2 9.2 4 5.8 7.4 5.8c2 0 3.5 1 4.6 2.5 1.1-1.5 2.6-2.5 4.6-2.5 3.4 0 5.4 3.4 4.1 6.3-1.9 3.9-8.7 8.1-8.7 8.1z" opacity="0.72"/>
-        <line class="elo-fx-close-x" x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke-width="2.2"/>
-      </svg>
     `;
   }
   if (action === 'music_shuffle') {
@@ -845,7 +816,7 @@ function buildSvgMarkup(action: string, count: number): string {
         <line class="elo-fx-doc-line l3" x1="3.5" y1="15.5" x2="9.5" y2="15.5"/>
         <g class="elo-fx-note-bob">
           <path d="M15.5 14.8V6.2l5-1.2v7.8"/>
-          <circle cx="13.6" cy="15.4" r="2" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.30)"/>
+          <circle cx="13.6" cy="15.4" r="2" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.30)"/>
         </g>
         <g class="elo-fx-badge-pop">
           <line x1="18.5" y1="15" x2="18.5" y2="20" stroke-width="2"/>
@@ -862,12 +833,12 @@ function buildSvgMarkup(action: string, count: number): string {
         <line class="elo-fx-synapse-link l2" x1="12" y1="12" x2="18" y2="6.5"/>
         <line class="elo-fx-synapse-link l3" x1="12" y1="12" x2="6.5" y2="18"/>
         <line class="elo-fx-synapse-link l2" x1="12" y1="12" x2="17.8" y2="17.5"/>
-        <circle cx="12" cy="12" r="3.4" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.25)"/>
+        <circle cx="12" cy="12" r="3.4" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.25)"/>
         <circle class="elo-fx-synapse-node" cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>
-        <circle class="elo-fx-synapse-node n2" cx="6" cy="6.5" r="2" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.28)"/>
-        <circle class="elo-fx-synapse-node n3" cx="18" cy="6.5" r="2" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.28)"/>
-        <circle class="elo-fx-synapse-node n3" cx="6.5" cy="18" r="1.9" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.28)"/>
-        <circle class="elo-fx-synapse-node n2" cx="17.8" cy="17.5" r="1.9" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.28)"/>
+        <circle class="elo-fx-synapse-node n2" cx="6" cy="6.5" r="2" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.28)"/>
+        <circle class="elo-fx-synapse-node n3" cx="18" cy="6.5" r="2" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.28)"/>
+        <circle class="elo-fx-synapse-node n3" cx="6.5" cy="18" r="1.9" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.28)"/>
+        <circle class="elo-fx-synapse-node n2" cx="17.8" cy="17.5" r="1.9" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.28)"/>
       </svg>
       <div class="elo-fx-sheen"></div>
     `;
@@ -877,7 +848,7 @@ function buildSvgMarkup(action: string, count: number): string {
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle class="elo-fx-recall-ring" cx="10.5" cy="10.5" r="6.2" opacity="0.55"/>
         <g class="elo-fx-recall-lens">
-          <circle cx="10.5" cy="10.5" r="5.8" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.16)"/>
+          <circle cx="10.5" cy="10.5" r="5.8" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.16)"/>
           <line x1="8.2" y1="9.5" x2="12.8" y2="9.5" opacity="0.85"/>
           <line x1="8.2" y1="12" x2="11.6" y2="12" opacity="0.7"/>
           <line x1="15" y1="15" x2="20" y2="20" stroke-width="2.2"/>
@@ -889,7 +860,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'clock_time') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.12)"/>
+        <circle cx="12" cy="12" r="9" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.12)"/>
         <line x1="12" y1="12" x2="15.2" y2="14" stroke-width="2"/>
         <line class="elo-fx-clock-min" x1="12" y1="12" x2="12" y2="6.2" stroke-width="2"/>
         <circle class="elo-fx-cal-dot" cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>
@@ -900,7 +871,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'image_generate') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="16" rx="2.8" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.11)"/>
+        <rect x="3" y="4" width="18" height="16" rx="2.8" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.11)"/>
         <path class="elo-fx-spark-main" d="M12 7.2l1.2 3.1 3.1 1.2-3.1 1.2L12 15.8l-1.2-3.1-3.1-1.2 3.1-1.2z" fill="currentColor" stroke="none"/>
         <circle class="elo-fx-spark-sub" cx="7.2" cy="8.2" r="1.2" fill="currentColor" stroke="none"/>
         <circle class="elo-fx-spark-sub s2" cx="16.8" cy="15.8" r="1.1" fill="currentColor" stroke="none"/>
@@ -912,12 +883,12 @@ function buildSvgMarkup(action: string, count: number): string {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <g class="elo-fx-mcp-left">
-          <rect x="2.5" y="7.5" width="6.5" height="9" rx="2" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.16)"/>
+          <rect x="2.5" y="7.5" width="6.5" height="9" rx="2" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.16)"/>
           <line x1="9" y1="10" x2="11.2" y2="10"/>
           <line x1="9" y1="14" x2="11.2" y2="14"/>
         </g>
         <g class="elo-fx-mcp-right">
-          <rect x="15" y="7.5" width="6.5" height="9" rx="2" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.16)"/>
+          <rect x="15" y="7.5" width="6.5" height="9" rx="2" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.16)"/>
           <line x1="12.8" y1="10" x2="15" y2="10"/>
           <line x1="12.8" y1="14" x2="15" y2="14"/>
         </g>
@@ -929,7 +900,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'music_volume') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.25)"/>
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.25)"/>
         <path class="elo-fx-anim-pulse" d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
         <path d="M19.07 4.93a10 10 0 0 1 0 14.14" opacity="0.6"/>
       </svg>
@@ -940,7 +911,7 @@ function buildSvgMarkup(action: string, count: number): string {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <g class="elo-fx-hud-fold">
-          <rect x="3.5" y="4" width="17" height="11.5" rx="2.8" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.14)"/>
+          <rect x="3.5" y="4" width="17" height="11.5" rx="2.8" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.14)"/>
           <path class="elo-fx-hud-note-dim" d="M10.5 12V7.6l4.6-1v4.4"/>
           <circle class="elo-fx-hud-note-dim" cx="9.2" cy="12.2" r="1.4" fill="currentColor" stroke="none"/>
           <circle class="elo-fx-hud-note-dim" cx="13.8" cy="11.2" r="1.4" fill="currentColor" stroke="none"/>
@@ -953,8 +924,8 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'diary_open') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.18)"/>
-        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.18)"/>
+        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.18)"/>
+        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.18)"/>
       </svg>
       <div class="elo-fx-sheen"></div>
     `;
@@ -970,8 +941,8 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'weather_info') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle class="elo-fx-anim-sun" cx="12" cy="10" r="4.2" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.3)"/>
-        <path d="M17.5 18a4.5 4.5 0 0 0-.5-8.97A7 7 0 0 0 3.5 13a4.5 4.5 0 0 0 3 4.5h11z" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.18)"/>
+        <circle class="elo-fx-anim-sun" cx="12" cy="10" r="4.2" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.3)"/>
+        <path d="M17.5 18a4.5 4.5 0 0 0-.5-8.97A7 7 0 0 0 3.5 13a4.5 4.5 0 0 0 3 4.5h11z" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.18)"/>
       </svg>
       <div class="elo-fx-sheen"></div>
     `;
@@ -979,7 +950,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'sports_score') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 9a8 8 0 0 0 16 0V4H4v5z" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.22)"/>
+        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 9a8 8 0 0 0 16 0V4H4v5z" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.22)"/>
         <path d="M12 17v4M8 21h8"/>
         <circle class="elo-fx-anim-pulse" cx="12" cy="8" r="1.8" fill="currentColor"/>
       </svg>
@@ -989,7 +960,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'news_feed') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.15)"/>
+        <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.15)"/>
         <line x1="10" y1="6" x2="18" y2="6"/>
         <line x1="10" y1="10" x2="18" y2="10"/>
         <line x1="10" y1="14" x2="15" y2="14"/>
@@ -1000,7 +971,7 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'hardware_telemetry') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="4" y="4" width="16" height="16" rx="2" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.15)"/>
+        <rect x="4" y="4" width="16" height="16" rx="2" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.15)"/>
         <rect class="elo-fx-anim-pulse" x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/>
         <line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/>
         <line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/>
@@ -1013,8 +984,8 @@ function buildSvgMarkup(action: string, count: number): string {
   if (action === 'servers_telemetry') {
     return `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="2" y="3" width="20" height="7" rx="2" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.15)"/>
-        <rect x="2" y="14" width="20" height="7" rx="2" fill="rgba(var(--holo-rgb, 255, 184, 35), 0.15)"/>
+        <rect x="2" y="3" width="20" height="7" rx="2" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.15)"/>
+        <rect x="2" y="14" width="20" height="7" rx="2" fill="rgba(var(--holo-rgb, 178, 34, 34), 0.15)"/>
         <circle class="elo-fx-anim-pulse" cx="6" cy="6.5" r="1.4" fill="currentColor"/>
         <circle cx="10" cy="6.5" r="1.4" fill="currentColor"/>
         <circle class="elo-fx-anim-pulse" cx="6" cy="17.5" r="1.4" fill="currentColor"/>

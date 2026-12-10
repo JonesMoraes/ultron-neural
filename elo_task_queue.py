@@ -6,6 +6,7 @@ import logging
 import re
 import threading
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 import elo_memory
@@ -72,9 +73,10 @@ class TaskQueue:
             routines = self._routines
             if routine is not None:
                 task["routine_name"] = routine["name"]
+                changes = {"last_run": datetime.now().astimezone().isoformat(timespec="seconds")}
                 if scheduled_date is not None:
-                    routines = [dict(row, last_date=scheduled_date) if row["id"] == routine["id"] else row
-                                for row in routines]
+                    changes["last_date"] = scheduled_date
+                routines = [dict(row, **changes) if row is routine else row for row in routines]
             prune = {row["id"] for row in own if row["status"] not in _ACTIVE}
             keep = {row["id"] for row in own[-19:]}
             rows = [row for row in self._tasks if row["id"] not in prune or row["id"] in keep] + [task]
@@ -100,22 +102,40 @@ class TaskQueue:
         self._save(self._tasks, rows)
         self._routines = rows
 
-    def create_routine(self, persona, name, query, schedule):
+    def _validate_routine(self, name, query, schedule, frequency, weekday):
         name = name.strip()
         query = self._validate_query(query)
         if not 1 <= len(name) <= 80:
             raise ValueError("Informe um nome com até 80 caracteres.")
         if schedule and not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", schedule):
             raise ValueError("Informe um horário no formato HH:MM.")
+        if frequency is None:
+            frequency = "daily" if schedule else "manual"
+        if frequency not in ("manual", "daily", "weekdays", "weekly") or (frequency == "manual") == bool(schedule):
+            raise ValueError("Informe uma frequência compatível com o horário da rotina.")
+        if frequency == "weekly":
+            if type(weekday) is not int or not 0 <= weekday <= 6:
+                raise ValueError("Escolha um dia da semana.")
+        else:
+            weekday = None
+        return {"name": name, "query": query, "schedule": schedule, "frequency": frequency, "weekday": weekday}
+
+    def create_routine(self, persona, name, query, schedule, frequency=None, weekday=None):
+        fields = self._validate_routine(name, query, schedule, frequency, weekday)
         with self._lock:
             if sum(row["persona"] == persona for row in self._routines) >= 20:
                 raise ValueError("Limite de 20 rotinas por persona.")
             routine_id = uuid.uuid4().hex
             self._replace_routines(self._routines + [{
-                "id": routine_id, "persona": persona, "name": name, "query": query,
-                "schedule": schedule, "enabled": True, "last_date": "",
+                "id": routine_id, "persona": persona, **fields, "enabled": True, "last_date": "",
             }])
             return routine_id
+
+    def update_routine(self, persona, routine_id, name, query, schedule, frequency=None, weekday=None):
+        changes = self._validate_routine(name, query, schedule, frequency, weekday)
+        with self._lock:
+            routine = self._find_routine(persona, routine_id)
+            self._replace_routines([dict(row, **changes) if row is routine else row for row in self._routines])
 
     def run_routine(self, persona, routine_id):
         with self._lock:
@@ -139,6 +159,11 @@ class TaskQueue:
         with self._lock:
             for routine in self._routines:
                 if not routine["enabled"] or routine["schedule"] != clock or routine["last_date"] >= today:
+                    continue
+                frequency = routine.get("frequency", "daily")
+                if frequency == "weekdays" and now.weekday() >= 5:
+                    continue
+                if frequency == "weekly" and routine.get("weekday") != now.weekday():
                     continue
                 try:
                     self._enqueue(routine["persona"], routine["query"], routine, scheduled_date=today)

@@ -102,11 +102,11 @@ export function evaluateGatheringParticle(
   const peak = 0.72 + Math.max(0, Math.min(1, executingBoost)) * 0.25;
   const alpha = fadeIn * fadeOut * shimmer * peak;
 
-  // Mesma assinatura cromática das partículas do núcleo (dourado ULTRON / rosa Jinx)
+  // Mesma assinatura cromática das partículas do núcleo (vermelho-sangue ULTRON / rosa Jinx)
   const boost = Math.max(0, Math.min(1, executingBoost));
   const r = isJinx ? 0.90 + 0.08 * boost : 0.92 + 0.07 * boost;
-  const g = isJinx ? 0.14 + 0.24 * boost : 0.58 + 0.18 * boost;
-  const b = isJinx ? 0.56 + 0.20 * boost : 0.04 + 0.06 * boost;
+  const g = isJinx ? 0.14 + 0.24 * boost : 0.12 + 0.05 * boost;
+  const b = isJinx ? 0.56 + 0.20 * boost : 0.04 + 0.02 * boost;
 
   return { x, y, z, alpha, r, g, b };
 }

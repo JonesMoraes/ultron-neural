@@ -208,11 +208,18 @@ class ApiKeyBankTests(unittest.TestCase):
             return SimpleNamespace(chats=chats, close=lambda: None)
 
         import chatbot_gemini_text
+        from gemini_models import TEXT_MODELS
         with patch.object(chatbot_gemini_text.genai, 'Client', fake_client):
             reply = chatbot_gemini_text.GeminiTextChat(persona='elo').ask('Teste de sobrecarga')
 
         self.assertEqual(reply, 'Resposta da terceira chave.')
-        self.assertEqual(attempted_keys, keys)
+        # Sobrecarga e do modelo, nao da chave: cada chave sobrecarregada esgota a cadeia de
+        # modelos de texto antes de a chave rotacionar; a terceira responde no primeiro modelo.
+        models_per_key = len(TEXT_MODELS)
+        self.assertEqual(
+            attempted_keys,
+            [keys[0]] * models_per_key + [keys[1]] * models_per_key + [keys[2]],
+        )
         self.assertEqual(self.config.get_active_api_key()[1], keys[-1])
 
     def test_ws_server_tts_and_live_failover_and_http_bank_endpoints(self):

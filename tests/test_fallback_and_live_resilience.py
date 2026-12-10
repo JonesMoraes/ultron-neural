@@ -112,7 +112,17 @@ class TestFallbackAndLiveResilience(unittest.TestCase):
                 self.assertEqual(tried_live_models, ["gemini-3.8-live"])
 
     def test_live_retries_503_six_times_before_trying_key_failover(self):
-        ws = SimpleNamespace(path="/", send=AsyncMock())
+        ws = SimpleNamespace(path="/", send=AsyncMock(), closed=False)
+        sleep_calls = []
+
+        async def fake_sleep(seconds):
+            sleep_calls.append(seconds)
+            if len(sleep_calls) > 12:
+                # Trava de seguranca: o laco de cooldown nao pode ser infinito no teste.
+                raise AssertionError("o laco de cooldown do banco de chaves nao terminou")
+            if seconds >= 45:
+                ws.closed = True  # o navegador fecha durante o resfriamento
+
         with patch.dict(os.environ, {"ELO_GOOGLE_API_KEY": "test-key"}), \
              patch("google.genai.Client") as client, \
              patch("chatbot_gemini_text.load_env_file"), \
@@ -124,17 +134,17 @@ class TestFallbackAndLiveResilience(unittest.TestCase):
              patch.object(ws_server, "set_active_persona"), \
              patch.object(ws_server, "set_state"), \
              patch.object(ws_server, "_run_live_session_once", side_effect=RuntimeError("503 UNAVAILABLE")) as run, \
-             patch("asyncio.sleep", new_callable=AsyncMock) as delay:
-            with self.assertRaisesRegex(RuntimeError, "503"):
-                asyncio.run(ws_server._live_handler_scoped(ws))
+             patch("asyncio.sleep", new=fake_sleep):
+            asyncio.run(ws_server._live_handler_scoped(ws))
+        # 1 tentativa + 6 retries de 503; sem outra chave, entra no cooldown e sai quando o navegador fecha.
         self.assertEqual(run.await_count, 7)
         self.assertEqual([c.args[2] for c in run.await_args_list], ["gemini-3.8-live"] * 7)
-        self.assertEqual([c.args[0] for c in delay.await_args_list], [3, 6, 9, 12, 15, 18])
+        self.assertEqual(sleep_calls, [3, 6, 9, 12, 15, 18, 45])
         events = [json.loads(c.args[0]) for c in ws.send.await_args_list]
         self.assertEqual(events, [
             {"type": "live_reconnecting", "model": "gemini-3.8-live", "attempt": attempt}
             for attempt in range(1, 7)
-        ])
+        ] + [{"type": "live_reconnecting", "model": "gemini-3.8-live", "cooldown_s": 45}])
         self.assertEqual(
             [c.kwargs for c in client.call_args_list],
             [{"http_options": {"api_version": "v1beta"}, "api_key": "test-key"}] * 7,

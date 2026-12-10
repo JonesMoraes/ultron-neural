@@ -2,9 +2,9 @@ const storageKey = "ultron_startup_persona";
 
 function storedPersona() {
   try {
-    return localStorage.getItem(storageKey) === "jinx" ? "jinx" : "elo";
+    return localStorage.getItem(storageKey) === "elo" ? "elo" : "jinx";
   } catch {
-    return "elo";
+    return "jinx";
   }
 }
 

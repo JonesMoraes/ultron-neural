@@ -1,4 +1,6 @@
-﻿#define AppVersion "2.8.1"
+#ifndef AppVersion
+  #define AppVersion "2.8.1"
+#endif
 #define RuntimeExcludes "*.bak,*.log,*.dpapi,*.db,*.sqlite,*.sqlite3,*.sqlite-wal,*.sqlite-shm,*.pyc,.env,.env.*,config.local.json,credentials.json,token.json,tokens.json,session.json,.session.json,secrets.json,\__pycache__,\app_profile,\browser_profiles,\.git"
 [Setup]
 AppId={{D8E5F921-9988-4F8A-A4E2-8BCDE1234567}
@@ -16,7 +18,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 SetupIconFile=ultron.ico
 UninstallDisplayIcon={app}\ultron.ico
 OutputDir=instaladores
-OutputBaseFilename=Instalar_ULTRON_Neural
+OutputBaseFilename=Instalar_ULTRON_Neural-{#AppVersion}
 Compression=lzma2/fast
 SolidCompression=no
 WizardStyle=modern

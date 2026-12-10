@@ -11,9 +11,108 @@ Cria uma camada visual flutuante e translúcida (click-through) que mostra:
 import os
 import sys
 import subprocess
+import importlib.util
+import threading
 
 def _get_runner():
     return os.path.join(os.path.dirname(__file__), "overlay_runner.py")
+
+
+_CONTROL_BORDER_LOCK = threading.RLock()
+_CONTROL_BORDER_THREAD = None
+_CONTROL_BORDER_STOP = None
+_CONTROL_BORDER_TIMER = None
+_CONTROL_BORDER_RUNNER = None
+_CONTROL_BORDER_ACTIVE_CALLS = 0
+
+
+def _load_overlay_runner():
+    global _CONTROL_BORDER_RUNNER
+    if _CONTROL_BORDER_RUNNER is not None:
+        return _CONTROL_BORDER_RUNNER
+    runner_path = _get_runner()
+    if not os.path.isfile(runner_path):
+        return None
+    spec = importlib.util.spec_from_file_location("ultron_computer_use_overlay_runner", runner_path)
+    if not spec or not spec.loader:
+        return None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    _CONTROL_BORDER_RUNNER = module
+    return module
+
+
+def _stop_computer_control_border():
+    global _CONTROL_BORDER_THREAD, _CONTROL_BORDER_STOP, _CONTROL_BORDER_TIMER, _CONTROL_BORDER_ACTIVE_CALLS
+    with _CONTROL_BORDER_LOCK:
+        if _CONTROL_BORDER_ACTIVE_CALLS > 0:
+            _CONTROL_BORDER_TIMER = None
+            return
+        stop_event = _CONTROL_BORDER_STOP
+        thread = _CONTROL_BORDER_THREAD
+        _CONTROL_BORDER_STOP = None
+        _CONTROL_BORDER_THREAD = None
+        _CONTROL_BORDER_TIMER = None
+        _CONTROL_BORDER_ACTIVE_CALLS = 0
+    if stop_event is not None:
+        stop_event.set()
+    if thread is not None and thread is not threading.current_thread():
+        thread.join(timeout=1.0)
+
+
+def set_computer_control_border(active, release_delay=0.75):
+    """Mantém uma moldura de foco visível durante ações Computer Use consecutivas."""
+    global _CONTROL_BORDER_THREAD, _CONTROL_BORDER_STOP, _CONTROL_BORDER_TIMER, _CONTROL_BORDER_ACTIVE_CALLS
+    if os.name != "nt":
+        return
+
+    with _CONTROL_BORDER_LOCK:
+        if _CONTROL_BORDER_TIMER is not None:
+            _CONTROL_BORDER_TIMER.cancel()
+            _CONTROL_BORDER_TIMER = None
+
+        if active:
+            _CONTROL_BORDER_ACTIVE_CALLS += 1
+            if _CONTROL_BORDER_THREAD is not None and _CONTROL_BORDER_THREAD.is_alive():
+                return
+            runner = _load_overlay_runner()
+            if runner is None:
+                return
+            stop_event = threading.Event()
+
+            def _show_border():
+                global _CONTROL_BORDER_STOP, _CONTROL_BORDER_THREAD, _CONTROL_BORDER_ACTIVE_CALLS
+                try:
+                    runner.show_smooth_smoky_aura(
+                        duration_sec=None,
+                        all_screens=True,
+                        stop_event=stop_event,
+                        control_border=True,
+                    )
+                except Exception:
+                    pass
+                finally:
+                    with _CONTROL_BORDER_LOCK:
+                        if _CONTROL_BORDER_STOP is stop_event:
+                            if _CONTROL_BORDER_ACTIVE_CALLS == 0:
+                                _CONTROL_BORDER_STOP = None
+                                _CONTROL_BORDER_THREAD = None
+
+            _CONTROL_BORDER_STOP = stop_event
+            _CONTROL_BORDER_THREAD = threading.Thread(
+                target=_show_border,
+                name="ultron-computer-use-border",
+                daemon=True,
+            )
+            _CONTROL_BORDER_THREAD.start()
+            return
+
+        _CONTROL_BORDER_ACTIVE_CALLS = max(0, _CONTROL_BORDER_ACTIVE_CALLS - 1)
+        if _CONTROL_BORDER_ACTIVE_CALLS == 0 and _CONTROL_BORDER_THREAD is not None and _CONTROL_BORDER_THREAD.is_alive():
+            timer = threading.Timer(max(0.0, float(release_delay)), _stop_computer_control_border)
+            timer.daemon = True
+            _CONTROL_BORDER_TIMER = timer
+            timer.start()
 
 def trigger_screen_aura(duration=3.0, hwnd=None, x=None, y=None, all_screens=False, label=""):
     """

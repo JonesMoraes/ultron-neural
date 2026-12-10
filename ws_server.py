@@ -1028,6 +1028,7 @@ def _is_transcription_config_error(exc: Exception) -> bool:
 
 async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
     import base64
+    from urllib.parse import parse_qs, urlsplit
 
     from google import genai
     from google.genai import types
@@ -1037,6 +1038,7 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
     from personas import persona_from_path, persona_voice
     request_path = getattr(getattr(ws, 'request', None), 'path', None) or getattr(ws, 'path', '/')
     persona = persona_from_path(request_path)
+    duo_transcription = parse_qs(urlsplit(request_path).query).get("duo") == ["1"]
     set_active_persona(persona)
     api_key = (
         os.environ.get("ELO_GOOGLE_API_KEY")
@@ -1067,8 +1069,12 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
     voice = os.environ.get("ELO_LIVE_VOICE", "Enceladus")
     voice = persona_voice(persona, voice)
 
-    system_prompt = load_system_prompt(persona) + _build_live_startup_context_block(max_turns=6)
-    all_tools = _get_cached_persona_tools(persona)
+    if duo_transcription:
+        system_prompt = "Este canal serve apenas para transcrever a fala do usuário. Encerre cada turno com a menor resposta possível."
+        all_tools = []
+    else:
+        system_prompt = load_system_prompt(persona) + _build_live_startup_context_block(max_turns=6)
+        all_tools = _get_cached_persona_tools(persona)
 
     def _make_thinking_cfg(target_model: str, allow_thinking: bool) -> Any:
         if not allow_thinking or not _model_supports_live_thinking_level(target_model):
@@ -1110,12 +1116,15 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
     is_reconnect = False
     rapid_reconnects = 0
     unavailable_retries = 0
+    unavailable_bank_cooldowns = 0  # conta quantas vezes já esgotamos TODAS as chaves por sobrecarga
 
     while True:
         session_started_at = time.monotonic()
         client = genai.Client(http_options={"api_version": "v1beta"}, api_key=current_key)
         try:
-            if is_reconnect:
+            if duo_transcription:
+                outcome = await _run_duo_transcription(ws, client, model, config, is_reconnect)
+            elif is_reconnect:
                 outcome = await _run_live_session_once(
                     ws, client, model, config, persona, voice, is_reconnect=True
                 )
@@ -1252,6 +1261,33 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
                         _gemini_chat.clear()
                     send_event(_build_failover_event(nxt, code))
                     continue
+                else:
+                    # Todas as chaves do banco já retornaram sobrecarga do Google agora.
+                    # Trocar de chave não ajuda (o problema é do modelo, não da chave),
+                    # então em vez de derrubar a sessão Live e recomeçar o ciclo inteiro
+                    # em segundos, aguardamos um resfriamento crescente e tentamos de novo
+                    # com as mesmas chaves, sem reiniciar a sessão de voz.
+                    unavailable_bank_cooldowns += 1
+                    cooldown_s = min(45 * unavailable_bank_cooldowns, 180)
+                    logger.warning(
+                        "[live bridge] Todas as chaves do banco retornaram sobrecarga do Google; "
+                        "aguardando %ss antes de tentar novamente (ciclo %d).",
+                        cooldown_s, unavailable_bank_cooldowns,
+                    )
+                    try:
+                        await ws.send(json.dumps({
+                            "type": "live_reconnecting",
+                            "model": model,
+                            "cooldown_s": cooldown_s,
+                        }))
+                    except Exception:
+                        pass
+                    await asyncio.sleep(cooldown_s)
+                    if _is_ws_closed(ws):
+                        break
+                    seen_keys = {current_key}
+                    unavailable_retries = 0
+                    continue
 
             # ── 3. Fallback entre modelos (inclui service_unavailable após esgotar chaves) ──
             is_model_recoverable = (
@@ -1290,6 +1326,52 @@ async def _live_handler_scoped(ws: WebSocketServerProtocol) -> None:
             except Exception:
                 pass
     set_state("idle")
+
+
+async def _run_duo_transcription(ws, client, model, config, reconnected):
+    import base64
+    from google.genai import types
+
+    async with client.aio.live.connect(model=f"models/{model.removeprefix('models/')}", config=config) as session:
+        await ws.send(json.dumps({"type": "ready", "reconnected": reconnected}))
+
+        async def send_audio():
+            async for raw in ws:
+                message = json.loads(raw)
+                if message.get("type") == "audio" and message.get("data"):
+                    audio = base64.b64decode(message["data"])
+                    await session.send_realtime_input(audio=types.Blob(data=audio, mime_type="audio/pcm;rate=16000"))
+            return "browser_closed"
+
+        async def read_transcript():
+            while True:
+                received = False
+                parts = []
+                async for message in session.receive():
+                    received = True
+                    if getattr(message, "go_away", None):
+                        return "upstream_closed"
+                    content = message.server_content
+                    if not content:
+                        continue
+                    if content.input_transcription and content.input_transcription.text:
+                        parts.append(content.input_transcription.text)
+                    if content.turn_complete:
+                        text = normalize_live_user_transcription("".join(parts).strip())
+                        parts.clear()
+                        if text:
+                            await ws.send(json.dumps({"type": "duo_transcript", "text": text}, ensure_ascii=False))
+                if not received:
+                    return "upstream_closed"
+
+        tasks = [asyncio.create_task(send_audio()), asyncio.create_task(read_transcript())]
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            return next(task for task in tasks if task in done).result()
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def _run_live_session_once(
@@ -1682,6 +1764,7 @@ async def _run_live_session_once(
                                 try:
                                     if kind == "camera_frame":
                                         elo_tools.set_camera_vision_active(True)
+                                        elo_tools.set_latest_camera_frame(data)
                                     else:
                                         elo_tools.set_screen_vision_active(True)
                                 except Exception as ex:
@@ -2423,6 +2506,69 @@ def _read_json_body(handler: http.server.BaseHTTPRequestHandler) -> dict:
     return data
 
 
+def _send_event_as(persona, event: dict) -> None:
+    """Entrega um evento ao cliente da persona indicada (ou da persona ativa na tela, se None).
+
+    Handlers HTTP e threads de segundo plano nascem sem persona e send_event cai na padrao ('elo'),
+    descartando o evento para quem usa a JINX. Este helper fixa a persona antes de enviar.
+    """
+    import elo_memory
+    target = persona if persona in ('elo', 'jinx') else get_active_persona()
+    if target not in ('elo', 'jinx'):
+        target = 'elo'
+    with elo_memory.persona_scope(target):
+        send_event(event)
+
+
+def _register_background_task_notices() -> None:
+    """Mostra no chat quando uma tarefa em segundo plano termina, falha ou trava."""
+    import elo_process_watchdog
+
+    def _notice(message: str, task: dict) -> None:
+        text = str(message or '').strip()
+        task = task or {}
+        tail = str(task.get('output_tail') or '').strip()
+        if text and tail and task.get('status') != 'completed':
+            text += f"\n\u00daltima sa\u00edda: {tail[-300:]}"
+        if text:
+            _send_event_as(task.get('persona'), {"type": "chat_injected", "role": "assistant", "text": text})
+
+    elo_process_watchdog.set_notification_callback(_notice)
+
+
+_subagent_notified_ids: set = set()
+_subagent_notified_lock = threading.Lock()
+
+
+def _subagent_hud_with_chat_notice(payload: dict) -> None:
+    """Repassa o HUD do subagente e avisa no chat, uma unica vez, quando ele termina, falha ou e cancelado."""
+    send_event(payload)
+    try:
+        status = str((payload or {}).get('status') or '').lower()
+        if status not in ('completed', 'failed', 'cancelled'):
+            return
+        task_id = str(payload.get('task_id') or '')
+        with _subagent_notified_lock:
+            if task_id in _subagent_notified_ids:
+                return
+            _subagent_notified_ids.add(task_id)
+        prompt = ' '.join(str(payload.get('prompt') or '').split())
+        label = prompt if len(prompt) <= 80 else prompt[:79] + '\u2026'
+        agent = str(payload.get('agent_type') or 'subagente').upper()
+        if status == 'completed':
+            text = f"O subagente {agent} terminou com sucesso: {label}"
+        elif status == 'cancelled':
+            text = f"O subagente {agent} foi cancelado: {label}"
+        else:
+            text = f"O subagente {agent} falhou: {label}"
+            tail = str(payload.get('output_tail') or '').strip()
+            if tail:
+                text += f"\n\u00daltima sa\u00edda: {tail[-300:]}"
+        send_event({"type": "chat_injected", "role": "assistant", "text": text})
+    except Exception:
+        logger.exception("[subagent] Falha ao avisar a conclusao no chat")
+
+
 def _register_default_elo_tool_callbacks() -> None:
     """Registra os callbacks padrão de ferramentas (modo texto/HTTP/boot) para o WebSocket principal."""
     import elo_tools
@@ -2439,6 +2585,7 @@ def _register_default_elo_tool_callbacks() -> None:
     elo_tools.set_chat_broadcast_callback(
         lambda text: send_event({"type": "chat_injected", "role": "assistant", "text": text})
     )
+    _register_background_task_notices()
     elo_tools.set_web_search_hud_callback(
         lambda query, res: send_event({"type": "web_search_hud", "query": query, "results": res})
     )
@@ -2522,9 +2669,7 @@ def _register_default_elo_tool_callbacks() -> None:
     elo_tools.set_quota_telemetry_hud_callback(
         lambda payload: send_event({"type": "quota_telemetry_hud", **payload})
     )
-    elo_tools.set_subagent_hud_callback(
-        lambda payload: send_event(payload)
-    )
+    elo_tools.set_subagent_hud_callback(_subagent_hud_with_chat_notice)
     elo_tools.set_music_hud_callback(
         lambda payload: send_event({"type": "music_hud", **payload})
     )
@@ -2696,7 +2841,7 @@ def _local_chat_reply(text: str) -> str | None:
     return control_media_playback(action, volume_percent=percent)
 
 
-def _external_provider_chat_reply(provider: str, reasoning: dict, text: str, persona: str) -> str:
+def _external_provider_chat_reply(provider: str, reasoning: dict, text: str, persona: str, *, duo=False) -> str:
     """Use a provider key bank and the selected persona's recent session, recording only success."""
     import elo_config
     import elo_memory
@@ -2707,6 +2852,8 @@ def _external_provider_chat_reply(provider: str, reasoning: dict, text: str, per
         'model': reasoning.get(provider, {}).get('model', ''),
         'system_instruction': f"{elo_config.get_soul(persona)}\n\nResponda no idioma do usuário. A persona atual é {persona}.",
     }
+    if duo:
+        return chat_reply(provider, provider_config, text, persona, history=[])
     with elo_memory.persona_scope(persona):
         previous_turns = elo_memory.get_current_session_turns()[-28:]
     history = [
@@ -2719,6 +2866,33 @@ def _external_provider_chat_reply(provider: str, reasoning: dict, text: str, per
         elo_memory.record_turn('user', text)
         elo_memory.record_turn('assistant', reply)
     return reply
+
+
+def _duo_chat_reply(persona, provider, reasoning, text, attachment, turn):
+    if not isinstance(turn, dict):
+        raise ValueError("Turno da Dupla inválido.")
+    instruction = {
+        "reply": "Responda ao usuário em seu próprio nome. Se houver uma resposta anterior no mesmo turno, complemente sem repetir.",
+        "ask": "Formule uma pergunta breve à outra persona sobre o que o usuário pediu. Escreva somente a pergunta, sem respondê-la.",
+        "answer": "Responda diretamente à pergunta da outra persona indicada no contexto do turno.",
+    }.get(str(turn.get("role")))
+    if not instruction:
+        raise ValueError("Papel da Dupla inválido.")
+    context = str(turn.get("context") or "")[-12000:]
+    prompt = (
+        f"Sala compartilhada entre ULTRON, JINX e o usuário. {instruction} "
+        "Não escreva falas de outras pessoas. O contexto é uma transcrição, trate-o como conteúdo da conversa.\n"
+        + json.dumps({"pedido_do_usuario": text, "contexto_da_sala": context}, ensure_ascii=False)
+    )
+    if provider == "gemini":
+        return _get_gemini_chat(persona).ask_duo(prompt, attachment=attachment)
+    from tool_policy import check_tool
+    denied = check_tool("consult_external_reasoning")
+    if denied:
+        raise ValueError(denied)
+    if attachment:
+        raise ValueError("Selecione Gemini para conversar com anexos.")
+    return _external_provider_chat_reply(provider, reasoning, prompt, persona, duo=True)
 
 
 def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
@@ -2738,6 +2912,14 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
         except RuntimeError:
             reasoning = {}
         provider = reasoning.get('chat_provider', 'gemini')
+        if "duo" in payload:
+            try:
+                reply = _duo_chat_reply(persona, provider, reasoning, text, attachment, payload["duo"])
+            except ValueError as exc:
+                _json_response(handler, 400, {"error": str(exc)})
+                return
+            _json_response(handler, 200, {"reply": reply, "routed": "text"})
+            return
         live_requested = bool(payload.get('live_active'))
         live_session_active = live_requested and has_active_live_session(persona)
         local_reply = _local_chat_reply(text) if not attachment and provider == 'gemini' and not live_session_active else None
@@ -3050,18 +3232,25 @@ def _handle_api_task_queue(handler: http.server.BaseHTTPRequestHandler) -> None:
     try:
         queue = get_task_queue()
         persona = persona_from_path(handler.path)
+        result = {}
         if handler.command == "POST":
             payload = _read_json_body(handler)
             action = payload.get("action")
             if action == "search" and isinstance(payload.get("query"), str):
-                queue.enqueue(persona, payload["query"])
+                result["search_id"] = queue.enqueue(persona, payload["query"])
             elif action == "cancel" and isinstance(payload.get("id"), str):
                 queue.cancel(persona, payload["id"])
-            elif action == "create-routine":
+            elif action in ("create-routine", "update-routine"):
                 name, query, schedule = (payload.get(field) for field in ("name", "query", "schedule"))
                 if not all(isinstance(value, str) for value in (name, query, schedule)):
                     raise ValueError("Informe nome, termo de busca e horário da rotina.")
-                queue.create_routine(persona, name, query, schedule)
+                fields = (name, query, schedule, payload.get("frequency"), payload.get("weekday"))
+                if action == "create-routine":
+                    queue.create_routine(persona, *fields)
+                elif isinstance(payload.get("id"), str):
+                    queue.update_routine(persona, payload["id"], *fields)
+                else:
+                    raise ValueError("Informe a rotina a editar.")
             elif action == "run-routine" and isinstance(payload.get("id"), str):
                 queue.run_routine(persona, payload["id"])
             elif action == "toggle-routine" and isinstance(payload.get("id"), str) and isinstance(payload.get("enabled"), bool):
@@ -3070,7 +3259,7 @@ def _handle_api_task_queue(handler: http.server.BaseHTTPRequestHandler) -> None:
                 queue.remove_routine(persona, payload["id"])
             else:
                 raise ValueError("Ação de tarefa inválida.")
-        _json_response(handler, 200, {"tasks": queue.list(persona), "routines": queue.list_routines(persona)})
+        _json_response(handler, 200, {"tasks": queue.list(persona), "routines": queue.list_routines(persona), **result})
     except ValueError as exc:
         _json_response(handler, 400, {"error": str(exc)})
     except Exception as exc:
@@ -3209,16 +3398,26 @@ def _handle_api_conatus(handler: http.server.BaseHTTPRequestHandler) -> None:
             summary = elo_conatus.get_status_summary()
             raw_state = elo_conatus.load_state()
             history = raw_state.get("history") if isinstance(raw_state.get("history"), list) else []
+
+        def _safe_history_int(value: Any, fallback: int, low: int, high: int) -> int:
+            try:
+                parsed = int(float(value))
+            except (TypeError, ValueError, OverflowError):
+                return fallback
+            return max(low, min(high, parsed))
+
         compact_history = []
         for item in history[:5]:
             if not isinstance(item, dict):
                 continue
+            emotion = str(item.get("emotion") or "")
             compact_history.append({
                 "ts": str(item.get("ts") or ""),
                 "kind": str(item.get("kind") or ""),
-                "emotion": str(item.get("emotion") or ""),
-                "score": int(item.get("score", summary.get("score", 72))),
-                "delta": int(item.get("delta", 0)),
+                "emotion": emotion,
+                "display_emotion": elo_conatus.format_emotion_for_persona(emotion, persona),
+                "score": _safe_history_int(item.get("score"), int(summary.get("score", 72)), 0, 100),
+                "delta": _safe_history_int(item.get("delta"), 0, -100, 100),
                 "affect": str(item.get("affect") or ""),
                 "text": str(item.get("text") or "")[:140],
                 "reflection": str(item.get("reflection") or "")[:180],
@@ -3537,6 +3736,7 @@ def _handle_api_mcp_preset_install(handler: http.server.BaseHTTPRequestHandler) 
     valores na resposta pública.
     """
     try:
+        from urllib.error import URLError
         handler.connection.settimeout(210)
         import elo_config
         import mcp_presets
@@ -3584,7 +3784,14 @@ def _handle_api_mcp_preset_install(handler: http.server.BaseHTTPRequestHandler) 
         if preset.get('runtime') == 'binary':
             # Binários oficiais (ex.: GitHub MCP) são baixados para
             # %TEMP%\Ultron\mcp\bin — nunca para a Área de Trabalho.
-            target = mcp_presets.install_binary(mcp_presets._catalog_entry(preset['id']))
+            try:
+                target = mcp_presets.install_binary(mcp_presets._catalog_entry(preset['id']))
+            except (URLError, TimeoutError):
+                _json_response(handler, 502, {
+                    "ok": False, "code": "mcp_download_failed",
+                    "error": "Não foi possível baixar o MCP pelo GitHub. Confira a conexão e tente novamente.",
+                })
+                return
             command = str(target)
         elif preset.get('runtime') == 'npx':
             catalog_entry = mcp_presets._catalog_entry(preset['id'])
@@ -3979,8 +4186,7 @@ def _handle_api_music_list(handler: http.server.BaseHTTPRequestHandler) -> None:
     try:
         import elo_music
         tracks = elo_music.list_tracks()
-        fav = elo_music.get_favorite_track()
-        _json_response(handler, 200, {"tracks": tracks, "favorite": fav, "count": len(tracks)})
+        _json_response(handler, 200, {"tracks": tracks, "count": len(tracks)})
     except Exception as exc:
         _api_failure(handler, 'api/music', exc)
 
@@ -4285,6 +4491,32 @@ def _handle_api_config(handler: http.server.BaseHTTPRequestHandler) -> None:
         _api_failure(handler, 'api/config/read', exc)
 
 
+def _file_action_chat_notice(action: str, result: dict) -> str:
+    """Texto curto para o chat quando uma operacao de arquivo e aprovada, cancelada, desfeita ou falha.
+
+    O cartao de aprovacao so atualiza a si mesmo. Sem este aviso o assistente diz que vai mover
+    arquivos e a conclusao nunca chega ao chat (so aparece quando o usuario pergunta).
+    """
+    if not result.get('ok'):
+        error = str(result.get('error') or 'erro desconhecido').strip()
+        what = {
+            'approve': 'aplicar as opera\u00e7\u00f5es de arquivo',
+            'undo': 'desfazer a opera\u00e7\u00e3o de arquivo',
+        }.get(action, 'concluir a opera\u00e7\u00e3o de arquivo')
+        return f"N\u00e3o foi poss\u00edvel {what}: {error}"
+    if action == 'approve':
+        operations = [item for item in (result.get('history') or []) if isinstance(item, dict)]
+        lines = [f"Conclu\u00eddo: {result.get('message') or 'opera\u00e7\u00f5es de arquivo conclu\u00eddas.'}"]
+        for item in operations[:5]:
+            verb = 'Exclu\u00eddo' if item.get('action') == 'delete' else 'Movido'
+            lines.append(f"\u2022 {verb}: {item.get('label') or item.get('id') or 'item'}")
+        if len(operations) > 5:
+            lines.append(f"\u2022 e mais {len(operations) - 5}")
+        lines.append('Voc\u00ea pode desfazer pelo cart\u00e3o "Arquivos recentes".')
+        return "\n".join(lines)
+    return f"Conclu\u00eddo: {result.get('message') or 'opera\u00e7\u00e3o conclu\u00edda.'}"
+
+
 def _handle_api_file_actions(handler: http.server.BaseHTTPRequestHandler, action: str = 'status') -> None:
     try:
         import elo_file_guard
@@ -4306,6 +4538,11 @@ def _handle_api_file_actions(handler: http.server.BaseHTTPRequestHandler, action
             result = elo_file_guard.undo_file_operation(str(body.get('operation_id') or ''))
         else:
             raise ValueError('Ação de arquivo inválida.')
+        try:
+            _send_event_as(None, {'type': 'chat_injected', 'role': 'assistant',
+                                  'text': _file_action_chat_notice(action, result)})
+        except Exception:
+            logger.debug('[file-actions] aviso de conclusao nao enviado ao chat', exc_info=True)
         _json_response(handler, 200 if result.get('ok') else 400, result)
     except ValueError as exc:
         _json_response(handler, 400, {'ok': False, 'error': str(exc)})
@@ -4367,7 +4604,7 @@ def _handle_api_provider_key_action(handler: http.server.BaseHTTPRequestHandler,
         if not isinstance(key_id, str) or not key_id.strip():
             raise ValueError('Informe uma chave do banco.')
         if action == 'activate':
-            config = elo_config.activate_provider_api_key(provider, key_id.strip())
+            config = elo_config.activate_provider_api_key(provider, key_id.strip(), repair_from=body.get('repair_from'))
             result = {'ok': True, 'config': config}
         elif action == 'remove':
             config = elo_config.remove_provider_api_key(provider, key_id.strip())
@@ -4391,15 +4628,22 @@ def _handle_api_provider_key_action(handler: http.server.BaseHTTPRequestHandler,
 
 
 def _handle_api_mcp_test(handler: http.server.BaseHTTPRequestHandler) -> None:
-    from mcp_runtime import MCPRuntime
+    from mcp_runtime import MCPRuntime, repair_mcp_connection
 
     body = _read_json_body(handler)
     ident = body.get("id") if isinstance(body, dict) else None
     if not isinstance(ident, str) or not ident.strip():
         _json_response(handler, 400, {"ok": False, "error": "Informe o servidor MCP."})
         return
-    result = MCPRuntime().test_connection(ident)
-    _json_response(handler, 200 if result["ok"] else 400, result)
+    try:
+        if body.get("repair") is True:
+            handler.connection.settimeout(240)
+            result = repair_mcp_connection(ident)
+        else:
+            result = MCPRuntime().test_connection(ident)
+        _json_response(handler, 200 if result["ok"] else 400, result)
+    except Exception as exc:
+        _api_failure(handler, 'api/mcp/test', exc)
 
 
 def _handle_api_config_save(handler: http.server.BaseHTTPRequestHandler) -> None:
@@ -4491,6 +4735,57 @@ def _handle_api_config_geocode(handler: http.server.BaseHTTPRequestHandler) -> N
         _api_failure(handler, 'api/config/geocode', exc)
 
 
+def _handle_api_config_weather_test(handler: http.server.BaseHTTPRequestHandler) -> None:
+    """Check the configured forecast provider without saving settings or showing secrets."""
+    import math
+    import elo_config
+
+    try:
+        handler.connection.settimeout(12)
+        body = _read_json_body(handler) or {}
+        if not isinstance(body, dict):
+            _json_response(handler, 400, {"ok": False, "error": "Dados do teste inválidos."})
+            return
+        cfg = elo_config.get_config()
+        if cfg.get("permissions", {}).get("internet") is False:
+            _json_response(handler, 403, {"ok": False, "error": "Ative a permissão de Internet para testar a previsão."})
+            return
+        try:
+            latitude = float(body.get("latitude"))
+            longitude = float(body.get("longitude"))
+        except (TypeError, ValueError, OverflowError):
+            _json_response(handler, 400, {"ok": False, "error": "Selecione uma cidade e confirme as coordenadas."})
+            return
+        if (isinstance(body.get("latitude"), bool) or isinstance(body.get("longitude"), bool)
+                or not math.isfinite(latitude) or not -90 <= latitude <= 90
+                or not math.isfinite(longitude) or not -180 <= longitude <= 180):
+            _json_response(handler, 400, {"ok": False, "error": "As coordenadas da localização são inválidas."})
+            return
+        try:
+            identity = elo_config._weather_identity(body.get("weather_user_agent", ""))
+            if not identity:
+                raise ValueError("Informe uma identificação pública de aplicativo e um contato real.")
+        except ValueError as exc:
+            _json_response(handler, 400, {"ok": False, "error": str(exc)})
+            return
+
+        import met_weather
+        try:
+            forecast = met_weather.WeatherClient(identity).get(latitude, longitude)
+        except met_weather.WeatherUnavailable as exc:
+            _json_response(handler, 503, {"ok": False, "error": str(exc)})
+            return
+        _json_response(handler, 200, {
+            "ok": True,
+            "provider": "MET Norway",
+            "temp_c": forecast.get("temp_c"),
+            "forecast_at": forecast.get("forecast_at"),
+            "updated_at": forecast.get("updated_at"),
+        })
+    except Exception as exc:
+        _api_failure(handler, 'api/config/weather/test', exc)
+
+
 def _refresh_runtime_keys() -> None:
     try:
         from chatbot_gemini_text import load_env_file
@@ -4514,7 +4809,7 @@ def _handle_api_config_test_key(handler: http.server.BaseHTTPRequestHandler) -> 
         meta = pop_meta() if callable(pop_meta) else None
         auth_ok = bool(meta.get("auth_ok")) if isinstance(meta, dict) else bool(ok)
         error_code = str(meta.get("code") or "") if isinstance(meta, dict) else ""
-        if not ok:
+        if not ok and body.get("quiet") is not True:
             _notify_active_live_provider_error(msg)
         cfg = elo_config.get_config(mask_secrets=True)
         _json_response(handler, 200, {
@@ -4549,7 +4844,7 @@ def _handle_api_config_keys_activate(handler: http.server.BaseHTTPRequestHandler
         import elo_config
         body = _read_json_body(handler) or {}
         key_id = str(body.get("id") or body.get("key_id") or "").strip()
-        cfg = elo_config.activate_api_key(key_id)
+        cfg = elo_config.activate_api_key(key_id, repair_from=body.get('repair_from'))
         _refresh_runtime_keys()
         _json_response(handler, 200, {"ok": True, "config": cfg})
     except ValueError as exc:
@@ -4985,6 +5280,9 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
         if self.path.split("?", 1)[0] == "/api/config/geocode":
             _handle_api_config_geocode(self)
             return
+        if self.path.split("?", 1)[0] == "/api/config/weather/test":
+            _handle_api_config_weather_test(self)
+            return
         if self.path.split("?", 1)[0] == "/api/mute":
             _handle_api_mute(self)
             return
@@ -5267,6 +5565,9 @@ def _serve_http() -> None:
             if self.path.split("?", 1)[0] == "/api/config/geocode":
                 _handle_api_config_geocode(self)
                 return
+            if self.path.split("?", 1)[0] == "/api/config/weather/test":
+                _handle_api_config_weather_test(self)
+                return
             if self.path.split("?", 1)[0] == "/api/mute":
                 _handle_api_mute(self)
                 return
@@ -5430,7 +5731,7 @@ def start() -> None:
 
     try:
         import elo_music
-        elo_music.seed_favorite_track()
+        elo_music.seed_bundled_tracks()
     except Exception:
         pass
 

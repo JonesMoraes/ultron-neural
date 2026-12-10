@@ -38,6 +38,14 @@ class ToolPolicyCatalogTests(unittest.TestCase):
                 self.assertIsNone(tool_policy.check_tool(name), f'{name} deveria liberar com {group}')
                 current_permissions = [all_disabled]
 
+    def test_each_tool_name_belongs_to_exactly_one_permission_set(self):
+        sets = {'SAFE_LOCAL': tool_policy.SAFE_LOCAL, **tool_policy.GROUPS}
+        names = list(sets)
+        for index, first in enumerate(names):
+            for second in names[index + 1:]:
+                overlap = sets[first] & sets[second]
+                self.assertFalse(overlap, f'{sorted(overlap)} esta em {first} e em {second}')
+
     def test_unlisted_tool_fails_closed_and_local_safe_tools_stay_available(self):
         self.assertIn('não autorizada', tool_policy.check_tool('unknown_tool').lower())
         self.assertIsNone(tool_policy.check_tool('get_current_time'))

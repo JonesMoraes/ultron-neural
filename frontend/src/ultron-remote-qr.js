@@ -2,7 +2,8 @@ import qrcode from "./vendor/qrcode-generator.mjs";
 
 export function inviteQrDataURL(link) {
   const url = new URL(link);
-  if (url.protocol !== "https:" || !url.hostname.endsWith(".trycloudflare.com") || url.port ||
+  const allowedHost = url.hostname.endsWith(".trycloudflare.com") || url.hostname.endsWith(".ts.net");
+  if (url.protocol !== "https:" || !allowedHost || url.port ||
       url.pathname !== "/remote/pair" || url.username || url.password || url.search ||
       !/^[A-Za-z0-9_-]{43}$/.test(url.hash.slice(1))) {
     throw new Error("Convite privado inválido.");

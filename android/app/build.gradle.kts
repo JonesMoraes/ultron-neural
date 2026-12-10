@@ -3,16 +3,29 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val frontendDist = rootProject.file("../frontend/dist")
+val bundledFrontend = layout.buildDirectory.dir("generated/assets/ultronFrontend")
+val bundleFrontend by tasks.registering(Copy::class) {
+    from(frontendDist)
+    from(rootProject.file("../ULTRON_SOUL.md"))
+    into(bundledFrontend)
+    doFirst {
+        if (!frontendDist.resolve("index.html").isFile) {
+            throw GradleException("Frontend não compilado. Execute 'npm run build' em frontend/ antes do build Android.")
+        }
+    }
+}
+
 android {
-    namespace = "br.com.moreiralabs.ultron"
+    namespace = "br.com.jonesmoraes.ultron"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "br.com.moreiralabs.ultron"
+        applicationId = "br.com.jonesmoraes.ultron"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20801
-        versionName = "2.8.1"
+        versionCode = 20805
+        versionName = "2.8.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -40,6 +53,12 @@ android {
     buildFeatures {
         buildConfig = true
     }
+
+    sourceSets.getByName("main").assets.srcDir(bundledFrontend)
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(bundleFrontend)
 }
 
 dependencies {
@@ -49,6 +68,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // QR Code scanner
     implementation("androidx.camera:camera-core:1.3.4")
@@ -58,6 +78,7 @@ dependencies {
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
 }

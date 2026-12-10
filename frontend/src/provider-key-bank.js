@@ -1,11 +1,20 @@
 import { renderKeySummary } from "./provider-key-summary.js";
 
 const summaryReaders = new Map();
+const testTriggers = new Map();
 
 export function refreshExternalKeySummaries(config) {
   for (const [provider, refresh] of summaryReaders) {
     void refresh(config.reasoning?.[provider]?.has_key === true);
   }
+}
+
+/** @returns {Promise<import("./settings").SavedKeyTestResult[]>} */
+export async function testAllLocalProviderKeys(repair = false) {
+  const results = await Promise.all([...testTriggers].map(async ([provider, trigger]) =>
+    await trigger(repair) ?? [{ provider, label: "Banco deste perfil", state: "unavailable" }],
+  ));
+  return results.flat();
 }
 
 const encoder = new TextEncoder();
@@ -113,7 +122,7 @@ for (const section of document.querySelectorAll("[data-provider-keys]")) {
 
   function message(text, tone) {
     status.textContent = text;
-    status.style.color = { error: "#f87171", success: "#4ade80", pending: "#fbbf24" }[tone] || "";
+    status.style.color = { error: "#f87171", success: "#4ade80", pending: "#b22222" }[tone] || "";
   }
 
   async function activate(value) {
@@ -123,12 +132,15 @@ for (const section of document.querySelectorAll("[data-provider-keys]")) {
     }
   }
 
-  async function check(apiKey) {
-    models.hidden = true;
-    models.replaceChildren();
-    message("Testando chave…", "pending");
+  async function check(apiKey, showModels) {
+    if (showModels) {
+      models.hidden = true;
+      models.replaceChildren();
+      message("Testando chave…", "pending");
+    }
     const result = await api("/api/config/reasoning/test-key", { provider, ...(apiKey && { api_key: apiKey }) });
     if (!Array.isArray(result.models)) throw new Error("O provedor não confirmou o teste.");
+    if (!showModels) return;
     models.replaceChildren(new Option("Selecione um modelo", ""), ...result.models.map(
       ({ id, name }) => new Option(name && name !== id ? name + " (" + id + ")" : id, id),
     ));
@@ -147,7 +159,11 @@ for (const section of document.querySelectorAll("[data-provider-keys]")) {
     renderKeySummary(provider, active, entry ? entry.lastTest : bank?.legacyTest);
   }
 
-  async function testKey(db, bank, configured, secret) {
+  function failedState(error) {
+    return { 401: "invalid", 403: "invalid", 429: "limited" }[error.httpStatus] || "failed";
+  }
+
+  async function testKey(db, bank, configured, secret, showModels = true) {
     const entry = secret ? bank.entries.find(item => item.secret === secret) : null;
     const active = !secret && configured ? bank.entries.find(item => item.id === bank.activeId) : null;
     const stored = entry || active;
@@ -159,9 +175,9 @@ for (const section of document.querySelectorAll("[data-provider-keys]")) {
     }
     let state = "ok";
     try {
-      await check(secret);
+      await check(secret, showModels);
     } catch (error) {
-      state = { 401: "invalid", 403: "invalid", 429: "limited" }[error.httpStatus] || "failed";
+      state = failedState(error);
       throw error;
     } finally {
       if (remember(state)) {
@@ -190,6 +206,13 @@ for (const section of document.querySelectorAll("[data-provider-keys]")) {
       top.append(element("span", "api-key-label", entry.label || "Chave " + (index + 1)),
         element("span", "api-key-masked", mask));
       if (active) top.append(element("span", "api-key-active-badge", "Ativa"));
+      const lastTest = entry.id === null ? bank.legacyTest : entry.lastTest;
+      const state = { ok: "Válida", invalid: "Recusada", limited: "Sem cota", failed: "Falha no teste" }[lastTest?.state];
+      if (state) {
+        const badge = element("span", "integration-summary-chip", state);
+        badge.dataset.state = lastTest.state;
+        top.append(badge);
+      }
       info.append(top);
 
       const actions = element("div", "api-key-actions");
@@ -234,6 +257,7 @@ for (const section of document.querySelectorAll("[data-provider-keys]")) {
   }
 
   let busy = false;
+  let currentOperation = Promise.resolve();
   let summaryRevision = 0;
   summaryReaders.set(provider, async hasActive => {
     if (busy) return;
@@ -259,13 +283,15 @@ for (const section of document.querySelectorAll("[data-provider-keys]")) {
     for (const control of [key, label, save, test, ...list.querySelectorAll("button")]) control.disabled = disabled;
   }
 
-  async function run(operation) {
+  async function run(operation, refreshConfig = true) {
     if (busy) return;
     busy = true;
+    let finish;
+    currentOperation = new Promise(resolve => { finish = resolve; });
     summaryRevision++;
     disableControls(true);
     try {
-      await navigator.locks.request("ultron-keys-" + provider, async () => {
+      return await navigator.locks.request("ultron-keys-" + provider, async () => {
         const db = await bankDatabase();
         try {
           const bank = await readBank(db, provider);
@@ -275,9 +301,10 @@ for (const section of document.querySelectorAll("[data-provider-keys]")) {
           render(bank, configured());
           disableControls(true);
           if (operation) {
-            await operation(db, bank, configured());
-            config = await api("/api/config");
+            const result = await operation(db, bank, configured());
+            if (refreshConfig) config = await api("/api/config");
             render(bank, configured());
+            return result;
           }
         } finally {
           db.close();
@@ -288,6 +315,7 @@ for (const section of document.querySelectorAll("[data-provider-keys]")) {
     } finally {
       busy = false;
       disableControls(false);
+      finish();
     }
   }
 
@@ -332,6 +360,32 @@ for (const section of document.querySelectorAll("[data-provider-keys]")) {
       if (!value && !configured) throw new Error("Cole uma chave ou ative uma chave salva para testar.");
       return testKey(db, bank, configured, value);
     });
+  });
+  testTriggers.set(provider, async repair => {
+    while (busy) await currentOperation;
+    return run(async (db, bank, configured) => {
+      const targets = bank.entries.map((entry, index) => ({
+        id: entry.id, secret: entry.secret, label: entry.label || "Chave " + (index + 1),
+        state: entry.lastTest?.state,
+      }));
+      if (configured && !bank.entries.some(entry => entry.id === bank.activeId)) {
+        targets.push({ id: null, secret: undefined, label: "Chave configurada", state: bank.legacyTest?.state });
+      }
+      const results = [];
+      for (const { id, secret, label, state: previous } of targets) {
+        let state = previous;
+        if (!repair || (previous && previous !== "ok")) {
+          state = "ok";
+          try {
+            await testKey(db, bank, configured, secret, false);
+          } catch (error) {
+            state = failedState(error);
+          }
+        }
+        if (state) results.push({ provider, id, label, state });
+      }
+      return results;
+    }, false);
   });
   key.addEventListener("input", () => {
     models.hidden = true;

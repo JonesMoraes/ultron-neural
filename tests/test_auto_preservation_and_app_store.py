@@ -24,7 +24,7 @@ class TestAutoPreservationAndAppStore(unittest.TestCase):
 
     def test_close_application_blocks_elo_and_jinx(self):
         """Elo e Jinx nunca podem ser encerrados via close_application."""
-        for target in ["Elo", "elo", "Elo Neural", "Jinx", "jinx", "Jinx Neural", "Moreira Labs", "Sol 2.0"]:
+        for target in ["Elo", "elo", "Elo Neural", "Jinx", "jinx", "Jinx Neural", "Jones Moraes", "Sol 2.0"]:
             res = elo_tools.close_application(target)
             self.assertIn("Aviso de proteção", res)
             self.assertIn("ULTRON Neural não pode encerrar a si mesmo", res)

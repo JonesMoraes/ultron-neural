@@ -34,6 +34,8 @@ from gemini_models import LIVE_MODEL, TEXT_MODELS
 SUPPORTED_TEXT_MODELS = TEXT_MODEL_FALLBACK_CHAIN = TEXT_MODELS
 SUPPORTED_LIVE_MODELS = LIVE_MODEL_FALLBACK_CHAIN = (LIVE_MODEL,)
 OFFICIAL_VOICES = json.loads((ROOT / 'voices.json').read_text(encoding='utf-8'))
+OFFICIAL_VOICE_IDS = {voice['id'] for voice in OFFICIAL_VOICES}
+VOICE_FIELDS = ('voice', 'jinx_voice')
 APP_ICON_IDS = {
     'app_icon': {f'{number:02d}' for number in range(1, 12)},
     'jinx_app_icon': {'default', *(f'{number:02d}' for number in range(1, 11))},
@@ -159,6 +161,9 @@ def _read_config_json():
         for field, allowed_icons in APP_ICON_IDS.items():
             icon = app_settings[field]
             if not isinstance(icon, str) or icon not in allowed_icons:
+                app_settings[field] = DEFAULTS['app_settings'][field]
+        for field in VOICE_FIELDS:
+            if app_settings.get(field) not in OFFICIAL_VOICE_IDS:
                 app_settings[field] = DEFAULTS['app_settings'][field]
         for field in VOICE_EFFECT_FIELDS:
             value = str(app_settings[field])
@@ -549,14 +554,26 @@ def import_provider_api_keys(payload: dict) -> dict:
         return {'added': added, 'duplicates': duplicates, 'config': get_config()}
 
 
-def activate_provider_api_key(provider: str, key_id: str) -> dict:
+def _activation_target(entries: list[dict], active_id: str | None, key_id: str, repair_from: str | None) -> dict:
+    target = next((entry for entry in entries if entry['id'] == key_id), None)
+    if not target:
+        raise ValueError('Chave não encontrada no banco.')
+    if repair_from is not None:
+        active = next((entry for entry in entries if entry['id'] == active_id), None)
+        if active is None or active_id != repair_from or active['status'] not in ('invalid', 'rate_limit'):
+            raise ValueError('A chave ativa mudou ou voltou a responder. Teste novamente.')
+        if target['status'] != 'available':
+            raise ValueError('A chave reserva precisa passar no teste antes da ativação.')
+    return target
+
+
+def activate_provider_api_key(provider: str, key_id: str, *, repair_from: str | None = None) -> dict:
     if not isinstance(provider, str) or provider == 'gemini' or re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', provider) is None:
         raise ValueError('Provedor inválido.')
     with LOCK:
         secret = read_secrets()
-        entries, _ = _sync_external_provider_key_bank_locked(secret, provider)
-        if not any(entry['id'] == key_id for entry in entries):
-            raise ValueError('Chave não encontrada no banco.')
+        entries, active_id = _sync_external_provider_key_bank_locked(secret, provider)
+        _activation_target(entries, active_id, key_id, repair_from)
         secret['provider_api_keys'][provider]['active_id'] = key_id
         write_secrets(secret)
         return get_config()
@@ -625,10 +642,25 @@ def _read_env_local():
             'ELO_GEMINI_MODEL':meta['live_model'], 'ELO_GEMINI_TEXT_MODEL':meta['text_model'],
             'ELO_THINKING_LEVEL':meta.get('thinking_level', 'MEDIUM')}
 
+def _refresh_browser_agent_path(servers):
+    """Aponta o Browser Agent salvo para o mcp-server.mjs atual quando o caminho antigo não existe mais."""
+    current = ROOT / 'tools' / 'browser-agent' / 'mcp-server.mjs'
+    if not current.is_file():
+        return servers
+    for server in servers:
+        if not isinstance(server, dict) or server.get('id') != 'browser-agent-chrome':
+            continue
+        args = server.get('args') or []
+        if args and Path(str(args[0])).is_file():
+            continue
+        server['args'] = [str(current.resolve())]
+    return servers
+
 def _hydrate_remote_mcp_servers(servers):
     """Restore catalog endpoint metadata for remote MCPs saved by older ULTRON builds."""
     if not isinstance(servers, list):
         return servers
+    _refresh_browser_agent_path(servers)
     try:
         import mcp_presets
         remote = {entry['id']: entry for entry in mcp_presets._catalog()
@@ -720,6 +752,8 @@ def save_config(updates):
                     raise ValueError('Nome/modelo/voz vazio ou longo demais.')
                 if name in APP_ICON_IDS and value not in APP_ICON_IDS[name]:
                     raise ValueError('Ícone do aplicativo inválido.')
+                if name in VOICE_FIELDS and value not in OFFICIAL_VOICE_IDS:
+                    raise ValueError('Selecione uma voz oficial do Gemini Live.')
                 if name in VOICE_EFFECT_FIELDS and value not in {str(level) for level in range(101)}:
                     raise ValueError('Informe uma intensidade de efeito entre 0 e 100.')
                 cfg['app_settings'][name] = value
@@ -905,7 +939,7 @@ def classify_provider_error(exc: Exception, context: str = 'chat') -> tuple[str,
                 else 'Não foi possível concluir a chamada ao provedor Google (o sistema local do ULTRON está operacional). Confira a configuração e tente novamente.',
             )
     if any(token in raw for token in (
-        'timeout', 'timed out', 'readtimeout', 'connecttimeout', 'pooltimeout', 'writetimeout', 'deadline_exceeded',
+        'timeout', 'timed out', 'time-out', 'readtimeout', 'connecttimeout', 'pooltimeout', 'writetimeout', 'deadline_exceeded',
     )):
         return (
             'connection_error',
@@ -997,17 +1031,15 @@ def add_api_key(api_key: str, label: str = '', make_active: bool = True, status:
         return get_config()
 
 
-def activate_api_key(key_id: str) -> dict:
+def activate_api_key(key_id: str, *, repair_from: str | None = None) -> dict:
     clean_id = str(key_id or '').strip()
     with LOCK:
         try:
             secret = read_secrets()
         except RuntimeError:
             secret = {}
-        entries, _ = _sync_key_bank_locked(secret)
-        target = next((e for e in entries if e['id'] == clean_id), None)
-        if not target:
-            raise ValueError('Chave não encontrada no banco.')
+        entries, active_id = _sync_key_bank_locked(secret)
+        target = _activation_target(entries, active_id, clean_id, repair_from)
         secret['active_key_id'] = target['id']
         _sync_key_bank_locked(secret)
         write_secrets(secret)

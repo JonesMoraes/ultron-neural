@@ -1,6 +1,6 @@
 /**
  * 3D Holographic Planetary Map HUD
- * Moreira Labs - ULTRON Neural
+ * Jones Moraes - ULTRON Neural
  * 
  * Features:
  * - Interactive 3D Earth Globe rendered natively via Three.js WebGL.
@@ -380,7 +380,7 @@ export class PlanetaryMapController {
     // Create a pulsing traveling photon packet along the arc
     const pulseGeo = new THREE.SphereGeometry(0.045, 12, 12);
     const pulseMat = new THREE.MeshBasicMaterial({
-      color: 0xffd000,
+      color: 0xb22222,
       blending: THREE.AdditiveBlending,
     });
     const pulseMesh = new THREE.Mesh(pulseGeo, pulseMat);

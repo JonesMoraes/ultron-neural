@@ -166,6 +166,23 @@ class ProviderKeyBankTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Provedor'):
             self.config.activate_provider_api_key('gemini', openai_keys[0]['id'])
 
+    def test_repair_switch_checks_both_keys_and_never_overwrites_a_new_active_key(self):
+        result = self.config.import_provider_api_keys({'providers': {
+            'openai': ['sk-proj-FirstOpenAIKey1111', 'sk-proj-SecondOpenAIKey2222'],
+        }})
+        bank = result['config']['provider_api_key_banks']['openai']
+        active, reserve = [entry['id'] for entry in bank['keys']]
+        with self.assertRaisesRegex(ValueError, 'ativa mudou ou voltou'):
+            self.config.activate_provider_api_key('openai', reserve, repair_from=active)
+        self.config.set_provider_api_key_status('openai', active, 'invalid')
+        with self.assertRaisesRegex(ValueError, 'reserva precisa passar'):
+            self.config.activate_provider_api_key('openai', reserve, repair_from=active)
+        self.config.set_provider_api_key_status('openai', reserve, 'available')
+        switched = self.config.activate_provider_api_key('openai', reserve, repair_from=active)
+        self.assertEqual(switched['provider_api_key_banks']['openai']['active_id'], reserve)
+        with self.assertRaisesRegex(ValueError, 'ativa mudou ou voltou'):
+            self.config.activate_provider_api_key('openai', reserve, repair_from=active)
+
 
 if __name__ == '__main__':
     unittest.main()

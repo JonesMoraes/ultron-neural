@@ -1,10 +1,12 @@
 """Testes TDD para Fases 1, 2 e 4 do Plano de Fechamento do Computer Use."""
 
+import ctypes
 import json
 import os
 import sys
 import tempfile
 import time
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -20,6 +22,7 @@ import elo_config
 import elo_tools
 import tool_policy
 import engine as cu_engine
+import overlay as cu_overlay
 from engine import SolComputerUse
 
 
@@ -27,6 +30,35 @@ class TestComputerUsePrecisionAndSafety(unittest.TestCase):
     def setUp(self):
         elo_tools.clear_recent_execution_guards()
         self.engine = SolComputerUse(enable_visual_aura=False)
+
+    def test_monitor_info_pointer_signature_is_shared_across_modules(self):
+        runner = cu_overlay._load_overlay_runner()
+        self.assertIs(cu_engine.user32.GetMonitorInfoW.argtypes[1], ctypes.c_void_p)
+        self.assertIs(runner.user32.GetMonitorInfoW.argtypes[1], ctypes.c_void_p)
+
+    def test_computer_use_border_stays_active_until_last_call_finishes(self):
+        entered = threading.Event()
+        observed_stop = []
+
+        class Runner:
+            @staticmethod
+            def show_smooth_smoky_aura(**kwargs):
+                stop_event = kwargs["stop_event"]
+                entered.set()
+                stop_event.wait(timeout=1.0)
+                observed_stop.append(stop_event.is_set())
+
+        with patch.object(cu_overlay, "_load_overlay_runner", return_value=Runner):
+            cu_overlay.set_computer_control_border(True)
+            self.assertTrue(entered.wait(timeout=0.5))
+            cu_overlay.set_computer_control_border(True)
+            cu_overlay.set_computer_control_border(False, release_delay=0.01)
+            time.sleep(0.04)
+            self.assertTrue(cu_overlay._CONTROL_BORDER_THREAD.is_alive())
+            cu_overlay.set_computer_control_border(False, release_delay=0.01)
+            time.sleep(0.04)
+
+        self.assertEqual(observed_stop, [True])
 
     # ── Fase 1: Precisão, Invalidação de Cache e Detecção UIPI/UAC ──────────
 

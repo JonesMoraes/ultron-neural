@@ -12,11 +12,11 @@ Esta pasta combina o ZIP oficial com o código e os recursos da instalação atu
 - Durante a recuperação inicial, `frontend/recovered/` preservava os 59 arquivos da interface instalada conferidos por SHA-256. Essa cópia deixou de ser entrada do build após a migração do aplicativo para `frontend/src/`.
 - `frontend/src/`, `frontend/index.html` e `frontend/public/` foram reconstruídos e migrados para a interface ativa. `npm --prefix frontend run dev` serve essa interface e `npm --prefix frontend run build` gera o bundle de produção em `frontend/dist/`.
 - `mcp-bundle/`, `skills/`, `packaging/` e os recursos instalados foram incorporados. Conferimos os 18.476 arquivos recuperados do pacote MCP e as 12 skills por SHA-256. Arquivos de sessão, caches Python e dados locais de usuários ficaram fora da recuperação.
-- `docs/build-recuperado/` contém scripts e arquivos intermediários encontrados na pasta de build anterior. Os scripts antigos foram preservados como referência. Use `GERAR-ULTRON.ps1` para gerar o pacote nesta pasta.
+- Os scripts e arquivos intermediários da pasta de build anterior (`docs/build-recuperado/`) foram removidos do repositório, mas continuam no histórico do Git. Use `GERAR-ULTRON.ps1` para gerar o pacote nesta pasta.
 
 ## Executar a partir do código no Windows
 
-Use Python 3.12 x64 e Node.js. Execute os comandos abaixo no PowerShell, a partir da raiz do projeto.
+Use Python 3.12 (x64) e Node.js. O CI e os testes locais rodam em Python 3.12. Execute os comandos abaixo no PowerShell, a partir da raiz do projeto.
 
 ```powershell
 py -3.12 -m venv .venv

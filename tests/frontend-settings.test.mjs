@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -7,8 +8,10 @@ const { JSDOM } = require('jsdom');
 const ts = require('typescript');
 const html = readFileSync(new URL('../frontend/index.html', import.meta.url), 'utf8');
 const source = readFileSync(new URL('../frontend/src/settings.ts', import.meta.url), 'utf8');
+const styleCss = readFileSync(new URL('../frontend/src/style.css', import.meta.url), 'utf8');
 const capabilitySource = readFileSync(new URL('../frontend/src/settings-capabilities.js', import.meta.url), 'utf8');
-const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const compilerOptions = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 };
+const code = ts.transpileModule(source, { compilerOptions }).outputText;
 const cfg = {
   has_api_key: false, api_key_masked: '', user_name: 'Comprador', agent_name: 'Orion',
   jinx_name: 'Aurora', voice: 'Enceladus', jinx_voice: 'Aoede',
@@ -283,6 +286,259 @@ test('MCP card test saves the current configuration and shows actionable diagnos
   assert.deepEqual(calls.map(call => call.url), ['/api/config', '/api/mcp/test']);
   assert.equal(calls[1].body.id, 'notion-mcp');
   assert.match(doc.querySelector('.mcp-status-text').textContent, /NOTION_TOKEN/);
+});
+
+test('bulk integration test saves once and checks enabled integrations across tabs', async t => {
+  const { window, doc } = await setup(t, {
+    mcp_servers: [
+      { id: 'reference-mcp', name: 'Referência', enabled: true },
+      { id: 'github-mcp', name: 'GitHub', enabled: true },
+      { id: 'openai-codex', name: 'Codex', enabled: true },
+      { id: 'paused', name: 'Pausada', enabled: false },
+    ],
+  });
+  const button = doc.getElementById('mcp-btn-test-all');
+  assert.equal(button.closest('[role="tabpanel"]'), null);
+  doc.querySelector('[data-id="github-mcp"]').hidden = true;
+  doc.querySelector('[data-id="openai-codex"]').hidden = true;
+  const requests = [];
+  window.fetch = async (path, options) => {
+    const body = JSON.parse(options.body);
+    requests.push({ path, body });
+    if (path === '/api/mcp/test' && body.id === 'github-mcp') {
+      return { ok: false, status: 400, json: async () => ({ ok: false, error: 'Token necessário.' }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, tool_count: 2 }) };
+  };
+  button.click();
+  assert.equal(button.disabled, true);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(requests.map(({ path, body }) => [path, body.id]), [
+    ['/api/config', undefined], ['/api/mcp/test', 'reference-mcp'],
+    ['/api/mcp/test', 'github-mcp'], ['/api/mcp/test', 'openai-codex'],
+  ]);
+  assert.match(doc.getElementById('mcp-test-all-status').textContent, /2 de 3 integrações responderam/);
+  assert.match(doc.querySelector('[data-id="github-mcp"] .mcp-status-text').textContent, /Token necessário/);
+  assert.equal(button.disabled, false);
+});
+
+test('integration repair retries failed entries and guides credential entry with an immediate retest', async t => {
+  const servers = [
+    { id: 'everything-mcp', name: 'Everything', command: 'npx', args: ['-y', 'fixture'], enabled: true },
+    { id: 'private-mcp', name: 'Conector privado', auth_header_env: 'SERVICE_TOKEN', url: 'https://example.com/mcp', enabled: true },
+    { id: 'ready', name: 'Pronto', command: 'node', enabled: true },
+  ];
+  const { window, doc } = await setup(t, { mcp_servers: servers });
+  const postCalls = [];
+  let credentialSaved = false;
+  const response = (data, status = 200) => ({ ok: status === 200, status, json: async () => data });
+  window.fetch = async (path, options) => {
+    const body = JSON.parse(options.body);
+    postCalls.push([path, body]);
+    if (path === '/api/config') {
+      credentialSaved ||= body.mcp_servers?.some(server => server.env?.SERVICE_TOKEN === 'fake-token');
+      return response({ ok: true, config: { ...cfg, mcp_servers: body.mcp_servers.map(server => ({
+        ...server, env: credentialSaved && server.id === 'private-mcp' ? { SERVICE_TOKEN: '••••' } : server.env,
+      })) } });
+    }
+    if (body.id === 'everything-mcp') {
+      if (!body.repair) return response({ ok: false, code: 'command_missing', error: 'Executável ausente.' }, 400);
+      return response({ ok: true, repaired: true, tool_count: 2, config: {
+        mcp_servers: [{ id: 'everything-mcp', command: 'repaired.cmd', args: [] }],
+      } });
+    }
+    if (body.id === 'private-mcp' && !credentialSaved) {
+      return response({ ok: false, code: 'credentials_missing', missing_credentials: ['SERVICE_TOKEN'], error: 'Credencial necessária.' }, 400);
+    }
+    return response({ ok: true, tool_count: 1 });
+  };
+  const repair = doc.getElementById('mcp-btn-repair');
+  assert.equal(repair.disabled, true);
+  doc.getElementById('mcp-btn-test-all').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(repair.disabled, false);
+  repair.click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.deepEqual(postCalls.filter(([, body]) => body.repair).map(([, body]) => body.id), ['everything-mcp', 'private-mcp']);
+  assert.match(doc.getElementById('mcp-test-all-status').textContent, /1 de 2 integrações voltaram/);
+  const guide = doc.getElementById('mcp-repair-guide');
+  assert.equal(guide.open, true);
+  assert.equal(guide.querySelectorAll('li').length, 1);
+  guide.querySelector('button').click();
+  const credential = doc.querySelector('#mcp-repair-fields input');
+  assert.equal(credential.type, 'password');
+  credential.value = 'fake-token';
+  doc.getElementById('mcp-form-save-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(credentialSaved, true);
+  assert.equal(guide.hidden, true);
+  assert.equal(repair.disabled, true);
+  assert.equal(doc.getElementById('mcp-edit-dialog').classList.contains('is-closed'), true);
+  assert.match(doc.getElementById('setting-mcp').value, /repaired\.cmd/);
+  assert.doesNotMatch(doc.getElementById('setting-mcp').value, /fake-token/);
+});
+
+test('bulk key test checks reserves, imported keys and local results without submitting drafts', async t => {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const config = {
+    ...cfg,
+    has_api_key: true,
+    api_key_bank: { keys: [
+      { id: 'gemini-main', label: 'Principal', active: true },
+      { id: 'gemini-reserve', label: 'Reserva', active: false },
+    ] },
+    provider_api_key_banks: {
+      openai: { keys: [{ id: 'oa-1', label: 'OpenAI importada' }] },
+      other: { keys: [{ id: 'other-1', label: 'Provedor sem teste' }] },
+    },
+  };
+  const requests = [];
+  const win = dom.window;
+  win.fetch = async (path, options) => {
+    if (path === '/api/config') return { ok: true, json: async () => structuredClone(config) };
+    if (path === '/api/config/keys/test' || path === '/api/config/provider-keys/test') {
+      const body = JSON.parse(options.body);
+      requests.push({ path, body });
+      const limited = body.id === 'gemini-reserve';
+      return { ok: true, json: async () => ({ ok: !limited, error_code: limited ? 'rate_limit' : '', config }) };
+    }
+    return { ok: true, json: async () => ({ ok: true }) };
+  };
+  win.localTests = async () => [{ provider: 'groq', label: 'Reserva local', state: 'ok' }];
+  win.eval('var exports={};\n' + code + '\nexports.initSettings(window.localTests);');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const doc = win.document;
+  const input = doc.getElementById('setting-api-key');
+  input.value = 'rascunho-nao-salvo';
+  const button = doc.getElementById('settings-test-all-keys-btn');
+  button.click();
+  assert.equal(button.disabled, true);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(requests, [
+    { path: '/api/config/keys/test', body: { id: 'gemini-main', quiet: true } },
+    { path: '/api/config/keys/test', body: { id: 'gemini-reserve', quiet: true } },
+    { path: '/api/config/provider-keys/test', body: { id: 'oa-1', provider: 'openai' } },
+  ]);
+  assert.equal(input.value, 'rascunho-nao-salvo');
+  assert.match(doc.getElementById('settings-test-all-keys-status').textContent, /Válidas: 3 · Com problemas: 1 · Sem teste disponível: 1/);
+  assert.match(doc.getElementById('settings-test-all-keys-results').textContent, /Reserva · Sem cota.*Reserva local · Válida/);
+  assert.equal(button.disabled, false);
+});
+
+test('key repair revalidates a reserve before switching and opens the remaining provider form', async t => {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const win = dom.window;
+  const config = {
+    ...cfg,
+    has_api_key: true,
+    api_key_bank: { keys: [
+      { id: 'main', label: 'Principal', active: true },
+      { id: 'backup', label: 'Reserva', active: false },
+    ] },
+    provider_api_key_banks: { anthropic: { keys: [{ id: 'claude', label: 'Claude', active: true }] } },
+  };
+  const attempts = [];
+  win.fetch = async (path, options) => {
+    const respond = data => ({ ok: true, json: async () => structuredClone(data) });
+    if (path === '/api/config') return respond(config);
+    if (path.endsWith('/test') || path.endsWith('/activate')) {
+      const body = JSON.parse(options.body);
+      attempts.push([path, body]);
+      if (path.endsWith('/activate')) {
+        config.api_key_bank.keys[0].active = false;
+        config.api_key_bank.keys[1].active = true;
+        return respond({ ok: true, config });
+      }
+      return respond({ ok: body.id === 'backup', error_code: body.id !== 'backup' ? 'invalid_api_key' : '', config });
+    }
+    return respond({ ok: true });
+  };
+  win.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const doc = win.document;
+  const repair = doc.getElementById('settings-repair-keys-btn');
+  assert.equal(repair.disabled, true);
+  doc.getElementById('settings-test-all-keys-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(repair.disabled, false);
+  attempts.length = 0;
+  repair.click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.deepEqual(attempts, [
+    ['/api/config/keys/test', { id: 'main', quiet: true }],
+    ['/api/config/provider-keys/test', { id: 'claude', provider: 'anthropic' }],
+    ['/api/config/keys/test', { id: 'backup', quiet: true }],
+    ['/api/config/keys/activate', { id: 'backup', repair_from: 'main' }],
+  ]);
+  assert.match(doc.getElementById('settings-test-all-keys-status').textContent, /Reservas ativadas: 1/);
+  assert.match(doc.querySelector('#api-key-bank-list .is-active').textContent, /Reserva/);
+  const guide = doc.getElementById('key-repair-guide');
+  assert.equal(guide.open, true);
+  [...guide.querySelectorAll('li')].find(row => row.textContent.includes('Anthropic')).querySelector('button').click();
+  assert.equal(doc.getElementById('provider-key-registration').open, true);
+  assert.equal(doc.activeElement, doc.getElementById('provider-anthropic-api-key'));
+});
+
+test('local key batch verifies every saved credential and keeps failed tests identifiable', async t => {
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const win = dom.window;
+  Object.defineProperty(win, 'crypto', { value: webcrypto });
+  win.TextEncoder = TextEncoder;
+  win.TextDecoder = TextDecoder;
+  win.navigator.locks = { request: async (_name, run) => run() };
+  const key = await webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const bank = { activeId: 'main', entries: [
+    { id: 'main', label: 'Principal', secret: 'fake-main' },
+    { id: 'backup', label: 'Reserva', secret: 'fake-backup' },
+  ] };
+  const data = await webcrypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(bank)));
+  const stores = new Map([['groq', { key, iv, data }]]);
+  function request(result) {
+    const req = { result };
+    queueMicrotask(() => req.onsuccess());
+    return req;
+  }
+  win.indexedDB = { open: () => request({
+    close() {},
+    transaction() {
+      const transaction = { objectStore: () => ({
+        get: provider => request(stores.get(provider)),
+        put(record, provider) {
+          stores.set(provider, record);
+          queueMicrotask(() => transaction.oncomplete());
+        },
+      }) };
+      return transaction;
+    },
+  }) };
+  const attempted = [];
+  win.fetch = async (path, options) => {
+    if (path === '/api/config') return { ok: true, json: async () => ({ reasoning: { groq: { has_key: true } } }) };
+    const body = JSON.parse(options.body);
+    attempted.push(body);
+    const valid = body.api_key === 'fake-backup';
+    return { ok: valid, status: valid ? 200 : 401, json: async () => ({ ok: valid, models: [] }) };
+  };
+  const source = readFileSync(new URL('../frontend/src/provider-key-bank.js', import.meta.url), 'utf8');
+  const code = ts.transpileModule(source, { compilerOptions }).outputText;
+  const exports = {};
+  win.Function('exports', 'require', code)(exports, () => ({ renderKeySummary() {} }));
+  const results = await exports.testAllLocalProviderKeys();
+  assert.deepEqual(attempted, [
+    { provider: 'groq', api_key: 'fake-main' },
+    { provider: 'groq', api_key: 'fake-backup' },
+  ]);
+  assert.deepEqual(structuredClone(results), [
+    { provider: 'groq', id: 'main', label: 'Principal', state: 'invalid' },
+    { provider: 'groq', id: 'backup', label: 'Reserva', state: 'ok' },
+  ]);
+  attempted.length = 0;
+  assert.deepEqual(structuredClone(await exports.testAllLocalProviderKeys(true)), structuredClone(results));
+  assert.deepEqual(attempted, [{ provider: 'groq', api_key: 'fake-main' }]);
 });
 
 test('MCP Registry search shows unverified trust and disables unsupported formats safely', async t => {
@@ -827,59 +1083,20 @@ test('saving first-time name and API key validates via test-key, tolerates auth_
   assert.match(invalid.footerStatus, /confira/i);
 });
 
-test('city and state automatically fill latitude, longitude and confirmation without clicking buscar', async t => {
-  const dom = new JSDOM(html, { url: 'http://127.0.0.1:13000/', runScripts: 'outside-only' });
-  t.after(() => dom.window.close());
-  const geocodeCalls = [];
-
-  dom.window.fetch = async (url, options) => {
-    const u = String(url);
-    if (u === '/api/config/geocode' && options?.method === 'POST') {
-      const reqBody = JSON.parse(options.body);
-      geocodeCalls.push(reqBody);
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          ok: true,
-          latitude: -22.9056,
-          longitude: -47.0608,
-          city: 'Campinas',
-          state: 'SP',
-          country: 'BR',
-        }),
-      };
-    }
-    return {
-      ok: true,
-      status: 200,
-      json: async () => structuredClone({ ...cfg, location: { city: '', state: '', country: '' } }),
-    };
+test('settings preserves the selected city and confirmed coordinates when saving', async t => {
+  const location = {
+    city: 'Campinas', state: 'SP', country: 'BR',
+    latitude: -22.9056, longitude: -47.0608, confirmed: true,
   };
-
-  dom.window.eval('var exports={};\n' + code + '\nexports.initSettings();');
+  const { doc, writes } = await setup(t, { location });
+  assert.equal(doc.getElementById('setting-city').value, 'Campinas');
+  assert.equal(doc.getElementById('setting-location-confirmed').checked, true);
+  doc.getElementById('settings-save-btn').click();
   await new Promise(resolve => setTimeout(resolve, 25));
-  const doc = dom.window.document;
-  const cityInput = doc.getElementById('setting-city');
-  const stateInput = doc.getElementById('setting-state');
-
-  cityInput.value = 'Campinas';
-  cityInput.dispatchEvent(new dom.window.Event('input'));
-  stateInput.value = 'sp';
-  stateInput.dispatchEvent(new dom.window.Event('input'));
-  stateInput.dispatchEvent(new dom.window.Event('blur'));
-
-  await new Promise(resolve => setTimeout(resolve, 80));
-  assert.equal(geocodeCalls.length >= 1, true);
-  assert.deepEqual(geocodeCalls.at(-1), { city: 'Campinas', state: 'sp' });
-  assert.equal(doc.getElementById('setting-latitude')?.value, '-22.9056');
-  assert.equal(doc.getElementById('setting-longitude')?.value, '-47.0608');
-  assert.equal(doc.getElementById('setting-country')?.value, 'BR');
-  assert.equal(doc.getElementById('setting-location-confirmed')?.checked, true);
-  assert.match(doc.getElementById('geocode-feedback')?.textContent || '', /Campinas/i);
+  assert.deepEqual(writes[0].location, location);
 });
 
-test('HUD projection cards clip rounded corners with overflow hidden and settings panel uses cyan-orange dual glow underneath', () => {
+test('HUD projection cards clip rounded corners with overflow hidden and settings panel uses cyan and blood-red dual glow underneath', () => {
   const styleCss = readFileSync(new URL('../frontend/src/style.css', import.meta.url), 'utf8');
   const settingsCss = readFileSync(new URL('../frontend/src/settings.css', import.meta.url), 'utf8');
 
@@ -892,20 +1109,20 @@ test('HUD projection cards clip rounded corners with overflow hidden and setting
   assert.ok(haloRuleMatch, 'HUD dual-gradient ::before rule missing in style.css');
   assert.doesNotMatch(haloRuleMatch[1], /inset\s*:\s*-/i, 'HUD card ::before must not bleed outside rounded border with negative inset');
   assert.match(haloRuleMatch[1], /0,\s*240,\s*255/, 'Sentiment & HUD cards ::before must carry cyan gradient');
-  assert.match(haloRuleMatch[1], /245,\s*158,\s*11/, 'Sentiment & HUD cards ::before must carry orange/amber gradient');
+  assert.match(haloRuleMatch[1], /178,\s*34,\s*34/, 'Sentiment & HUD cards ::before must carry blood-red gradient');
 
   const wordCardMatches = [...styleCss.matchAll(/\.hud-word-card\s*\{([^}]*)\}/g)];
   assert.ok(wordCardMatches.length >= 2, '.hud-word-card base rule missing');
   assert.ok(
-    wordCardMatches.some((m) => /0,\s*240,\s*255/.test(m[1]) && /245,\s*158,\s*11/.test(m[1])),
-    '.hud-word-card must carry dual cyan + orange/amber glow'
+    wordCardMatches.some((m) => /0,\s*240,\s*255/.test(m[1]) && /178,\s*34,\s*34/.test(m[1])),
+    '.hud-word-card must carry dual cyan + blood-red glow'
   );
 
   const conatusMatches = [...styleCss.matchAll(/\.hud-conatus-card\s*\{([^}]*)\}/g)];
   assert.ok(conatusMatches.length >= 3, '.hud-conatus-card base rule missing');
   assert.ok(
-    conatusMatches.some((m) => m[1].includes('--conatus-glow') && /245,\s*158,\s*11/.test(m[1])),
-    'Conatus must retain its emotion-dependent glow and amber highlight' 
+    conatusMatches.some((m) => m[1].includes('--conatus-glow') && /178,\s*34,\s*34/.test(m[1])),
+    'Conatus must retain its emotion-dependent glow and blood-red highlight'
   );
 
   const jinxThemeCss = readFileSync(new URL('../frontend/src/persona-theme.css', import.meta.url), 'utf8');
@@ -915,7 +1132,7 @@ test('HUD projection cards clip rounded corners with overflow hidden and setting
   const overlayMatch = settingsCss.match(/\.settings-drawer-overlay\s*\{([^}]*)\}/);
   assert.ok(overlayMatch, '.settings-drawer-overlay rule missing');
   assert.match(overlayMatch[1], /0,\s*240,\s*255/, '.settings-drawer-overlay must carry cyan ambient glow underneath panel');
-  assert.match(overlayMatch[1], /245,\s*158,\s*11|255,\s*215,\s*0/, '.settings-drawer-overlay must carry orange/amber ambient glow underneath panel');
+  assert.match(overlayMatch[1], /178,\s*34,\s*34/, '.settings-drawer-overlay must carry blood-red ambient glow underneath panel');
 
   const modalMatch = settingsCss.match(/\.settings-modal\s*\{([^}]*)\}/);
   assert.ok(modalMatch, '.settings-modal rule missing');
@@ -1088,13 +1305,13 @@ test('official updater checks for updates and applies a safe fast-forward from s
     requests.push({ url: String(url), method: options.method || 'GET' });
     const payload = options.method === 'POST'
       ? { ok: true, updated: true, message: 'Atualização aplicada. Feche e reabra o ULTRON.' }
-      : { ok: true, can_apply: true, behind: 2, latest_commit: 'abc1234', message: '2 atualizações oficiais disponíveis.' };
+      : { ok: true, can_apply: true, behind: 2, latest_version: '2.8.1.42', message: '2 atualizações oficiais disponíveis.' };
     return { ok: true, json: async () => payload };
   };
 
   doc.getElementById('update-check-btn').click();
   await new Promise(resolve => setTimeout(resolve, 30));
-  assert.match(doc.getElementById('update-status').textContent, /2 atualizações oficiais disponíveis.*abc1234/);
+  assert.match(doc.getElementById('update-status').textContent, /2 atualizações oficiais disponíveis.*2\.8\.1\.42/);
   assert.equal(doc.getElementById('update-apply-btn').hidden, false);
 
   doc.getElementById('update-apply-btn').click();
@@ -1105,4 +1322,119 @@ test('official updater checks for updates and applies a safe fast-forward from s
     ['/api/update/check', 'GET'],
     ['/api/update/apply', 'POST'],
   ]);
+});
+
+test('Conatus ignores an older persona response and exposes the selected persona accessibly', async t => {
+  const { window, doc } = await setup(t);
+  doc.documentElement.dataset.persona = 'elo';
+  doc.querySelector('[data-tab="conatus"]').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+
+  const pending = {};
+  window.fetch = url => new Promise(resolve => {
+    const persona = new URL(String(url), window.location.href).searchParams.get('persona');
+    pending[persona] = resolve;
+  });
+  doc.getElementById('conatus-view-jinx-btn').click();
+  doc.getElementById('conatus-view-elo-btn').click();
+
+  const payload = (persona, affect) => ({
+    persona, score: 80, delta: 2, emotion: 'alegria', display_emotion: 'alegria', affect,
+    word: 'ALEGRIA', category: 'Positiva', reflection: 'Estado atual.', color: '#b22222',
+    mood_tier: 'alto', mood_label: 'Alegre', voice_tone: 'Tom natural',
+    palette: [{ label: 'alegria', color: '#b22222', category: 'Positiva', is_active: true }],
+    history: [], metrics: { errors_total: 2 },
+  });
+  pending.elo({ ok: true, json: async () => payload('elo', 'Estado atual do ULTRON') });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  pending.jinx({ ok: true, json: async () => payload('jinx', 'Resposta antiga da Jinx') });
+  await new Promise(resolve => setTimeout(resolve, 0));
+
+  assert.equal(doc.querySelector('.conatus-settings-affect').textContent, 'Estado atual do ULTRON');
+  assert.equal(doc.getElementById('conatus-view-elo-btn').getAttribute('aria-pressed'), 'true');
+  assert.equal(doc.getElementById('conatus-view-jinx-btn').getAttribute('aria-pressed'), 'false');
+  assert.equal(doc.getElementById('conatus-settings-stage').hasAttribute('aria-busy'), false);
+  assert.match(doc.querySelector('.conatus-history-empty').textContent, /Ainda não há transições/);
+  assert.match(doc.querySelector('.conatus-history-section').textContent, /2 erros registrados/);
+});
+
+test('Conatus reloads Jinx data and styles the selected persona independently from the app persona', async t => {
+  const { window, doc } = await setup(t);
+  doc.documentElement.dataset.persona = 'elo';
+  doc.getElementById('settings-drawer').classList.remove('is-closed');
+  doc.querySelector('[data-tab="conatus"]').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  const requests = [];
+  window.fetch = async url => {
+    const requestUrl = new URL(String(url), window.location.href);
+    const persona = requestUrl.searchParams.get('persona');
+    if (requestUrl.pathname === '/api/conatus') requests.push(persona);
+    return {
+      ok: true,
+      json: async () => ({
+        persona,
+        score: persona === 'jinx' ? 37 : 86,
+        delta: 0,
+        emotion: persona === 'jinx' ? 'coragem' : 'serenidade',
+        display_emotion: persona === 'jinx' ? 'coragem' : 'serenidade',
+        affect: persona === 'jinx' ? 'Estado próprio da Jinx' : 'Estado próprio do ULTRON',
+        word: persona === 'jinx' ? 'CORAGEM' : 'PAZ',
+        category: persona === 'jinx' ? 'Ativa' : 'Serena',
+        color: persona === 'jinx' ? '#ff0080' : '#b22222',
+        palette: [],
+        history: [],
+        metrics: {},
+      }),
+    };
+  };
+
+  doc.getElementById('conatus-view-jinx-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+
+  assert.equal(requests.at(-1), 'jinx');
+  assert.equal(doc.getElementById('conatus-view-jinx-btn').getAttribute('aria-pressed'), 'true');
+  assert.equal(doc.getElementById('conatus-view-elo-btn').getAttribute('aria-pressed'), 'false');
+  assert.equal(doc.querySelector('.conatus-settings-card').getAttribute('data-conatus-persona'), 'jinx');
+  assert.match(doc.querySelector('.conatus-settings-persona-label').textContent, /Aurora/);
+  assert.equal(doc.querySelector('.conatus-settings-score-num').textContent, '37%');
+  assert.equal(doc.querySelector('.conatus-settings-affect').textContent, 'Estado próprio da Jinx');
+  assert.match(styleCss, /\.conatus-persona-btn\.is-active\[data-conatus-persona="jinx"\]/);
+  assert.doesNotMatch(styleCss, /html\[data-persona="jinx"\]\s+\.conatus-persona-btn\.is-active/);
+});
+
+test('IA and providers settings save OpenAI and Anthropic keys into the masked provider bank', async t => {
+  const { window, doc } = await setup(t);
+  const secret = 'sk-proj-OpenAISecretExample123';
+  const savedConfig = {
+    ...cfg,
+    provider_api_key_banks: {
+      openai: { total: 1, keys: [{ id: 'openai-1', label: 'Projeto', masked: 'sk-p••••0123', active: true, status: 'untested' }] },
+      anthropic: { total: 0, keys: [] },
+    },
+  };
+  let posted;
+  window.fetch = async (url, options = {}) => {
+    if (String(url) === '/api/config/provider-keys/import') {
+      posted = JSON.parse(options.body);
+      return { ok: true, status: 200, json: async () => ({ ok: true, added: 1, duplicates: 0, config: savedConfig }) };
+    }
+    return { ok: true, status: 200, json: async () => structuredClone(cfg) };
+  };
+
+  doc.getElementById('provider-openai-api-key').value = secret;
+  doc.getElementById('provider-openai-key-label').value = 'Projeto';
+  const openAiForm = doc.querySelector('[data-provider-key-form="openai"]');
+  assert.ok(openAiForm.closest('#tab-panel-general'), 'OpenAI key form belongs in IA & Provedores');
+  assert.ok(openAiForm.closest('#provider-key-registration'), 'OpenAI key form belongs with credential registration');
+  openAiForm.dispatchEvent(
+    new window.Event('submit', { bubbles: true, cancelable: true }),
+  );
+  await new Promise(resolve => setTimeout(resolve, 25));
+
+  assert.deepEqual(posted.providers.openai, [{ key: secret, label: 'Projeto' }]);
+  assert.equal(doc.getElementById('provider-openai-api-key').value, '');
+  assert.match(doc.getElementById('provider-keys-status').textContent, /salva\(s\) no cofre/);
+  assert.match(doc.getElementById('provider-key-banks').textContent, /sk-p••••0123/);
+  assert.doesNotMatch(doc.getElementById('provider-key-banks').textContent, new RegExp(secret));
+  assert.equal(doc.getElementById('provider-anthropic-api-key').type, 'password');
 });

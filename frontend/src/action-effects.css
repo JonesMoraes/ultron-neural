@@ -1,6 +1,6 @@
 :root {
-  --holo-color: #ffc64f;
-  --holo-rgb: 255, 184, 35;
+  --holo-color: #b22222;
+  --holo-rgb: 178, 34, 34;
   --fx-duration-enter: 340ms;
   --fx-duration-hold: 1650ms;
   --fx-duration-exit: 420ms;
@@ -41,7 +41,7 @@ html[data-persona="jinx"] {
   padding: 8px 12px 8px 10px;
   border-radius: 13px;
   background: rgba(11, 15, 25, 0.72);
-  border: 1px solid rgba(var(--holo-rgb, 255, 184, 35), 0.34);
+  border: 1px solid rgba(var(--holo-rgb, 178, 34, 34), 0.34);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(3px) saturate(125%);
   -webkit-backdrop-filter: blur(3px) saturate(125%);
@@ -82,7 +82,7 @@ html[data-persona="jinx"] {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  color: var(--holo-color, #ffc64f);
+  color: var(--holo-color, #b22222);
   opacity: calc(0.65 + 0.35 * var(--fx-glow-alpha));
 }
 
@@ -104,7 +104,7 @@ html[data-persona="jinx"] {
   font-weight: 700;
   letter-spacing: 1.1px;
   text-transform: uppercase;
-  color: rgba(var(--holo-rgb, 255, 184, 35), 0.92);
+  color: rgba(var(--holo-rgb, 178, 34, 34), 0.92);
   line-height: 1.15;
 }
 
@@ -292,7 +292,7 @@ html[data-persona="jinx"] {
 }
 
 .elo-fx-chip[data-action="delete"] .elo-fx-icon-stage {
-  color: rgba(var(--holo-rgb, 255, 184, 35), 0.78);
+  color: rgba(var(--holo-rgb, 178, 34, 34), 0.78);
 }
 
 .elo-fx-delete-body {
@@ -363,8 +363,8 @@ html[data-persona="jinx"] {
   width: 9px;
   height: 10px;
   border-radius: 2px;
-  border: 1px solid rgba(var(--holo-rgb, 255, 184, 35), 0.72);
-  background: rgba(var(--holo-rgb, 255, 184, 35), 0.16);
+  border: 1px solid rgba(var(--holo-rgb, 178, 34, 34), 0.72);
+  background: rgba(var(--holo-rgb, 178, 34, 34), 0.16);
   opacity: 0;
   transform: scale(0.5);
   animation: eloFxBatchPop 280ms var(--fx-ease-out) forwards;
@@ -605,16 +605,16 @@ html[data-persona="jinx"] {
 
 .elo-fx-chip.cyan-theme,
 .elo-fx-chip[data-theme="cyan"] {
-  border-color: rgba(var(--holo-rgb, 255, 184, 35), 0.42);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 16px rgba(var(--holo-rgb, 255, 184, 35), 0.22);
+  border-color: rgba(var(--holo-rgb, 178, 34, 34), 0.42);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 16px rgba(var(--holo-rgb, 178, 34, 34), 0.22);
 }
 .elo-fx-chip.cyan-theme .elo-fx-icon-stage,
 .elo-fx-chip[data-theme="cyan"] .elo-fx-icon-stage {
-  color: var(--holo-color, #ffc64f);
+  color: var(--holo-color, #b22222);
 }
 .elo-fx-chip.cyan-theme .elo-fx-kicker,
 .elo-fx-chip[data-theme="cyan"] .elo-fx-kicker {
-  color: rgba(var(--holo-rgb, 255, 184, 35), 0.95);
+  color: rgba(var(--holo-rgb, 178, 34, 34), 0.95);
 }
 
 /* Micro-animações dos novos efeitos e SVGs */
@@ -723,52 +723,6 @@ html[data-persona="jinx"] {
 @keyframes eloFxPauseSettle {
   0% { transform: scaleY(1.06); opacity: 1; }
   100% { transform: scaleY(0.84); opacity: 0.72; }
-}
-
-.elo-fx-heart-pop {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: eloFxHeartBeat 1.25s var(--fx-ease-out) infinite;
-}
-.elo-fx-heart-spark {
-  transform-box: fill-box;
-  transform-origin: center;
-  opacity: 0;
-}
-.elo-fx-heart-spark.s1 { animation: eloFxSparkBurst1 1.25s var(--fx-ease-out) infinite; }
-.elo-fx-heart-spark.s2 { animation: eloFxSparkBurst2 1.25s var(--fx-ease-out) 90ms infinite; }
-.elo-fx-heart-spark.s3 { animation: eloFxSparkBurst3 1.25s var(--fx-ease-out) 150ms infinite; }
-@keyframes eloFxHeartBeat {
-  0% { transform: scale(0.90); }
-  22% { transform: scale(1.17); }
-  42% { transform: scale(0.96); }
-  58% { transform: scale(1.08); }
-  100% { transform: scale(0.94); }
-}
-@keyframes eloFxSparkBurst1 {
-  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
-  30% { opacity: 1; transform: translate(-3.5px, -3.5px) scale(1.1); }
-  100% { opacity: 0; transform: translate(-5.5px, -5.5px) scale(0.4); }
-}
-@keyframes eloFxSparkBurst2 {
-  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
-  30% { opacity: 1; transform: translate(3.8px, -3.2px) scale(1.1); }
-  100% { opacity: 0; transform: translate(5.8px, -5px) scale(0.4); }
-}
-@keyframes eloFxSparkBurst3 {
-  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
-  30% { opacity: 1; transform: translate(0, -4.2px) scale(1.05); }
-  100% { opacity: 0; transform: translate(0, -6.5px) scale(0.35); }
-}
-
-.elo-fx-heart-dim {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: eloFxHeartDim 1.2s var(--fx-ease-in-out) forwards;
-}
-@keyframes eloFxHeartDim {
-  0% { transform: scale(1.02); opacity: 0.92; }
-  100% { transform: scale(0.88); opacity: 0.52; }
 }
 
 .elo-fx-shuffle-path {
@@ -916,10 +870,10 @@ html[data-persona="jinx"] {
 }
 
 .elo-fx-layer[data-face-mode="true"] .elo-fx-chip {
-  border-color: rgba(var(--holo-rgb, 255, 184, 35), 0.48);
+  border-color: rgba(var(--holo-rgb, 178, 34, 34), 0.48);
   box-shadow:
     0 12px 28px rgba(0, 0, 0, 0.52),
-    0 0 18px rgba(var(--holo-rgb, 255, 184, 35), 0.16);
+    0 0 18px rgba(var(--holo-rgb, 178, 34, 34), 0.16);
 }
 
 @media (max-width: 680px) {

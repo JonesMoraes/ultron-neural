@@ -1,6 +1,6 @@
 /**
  * Planetary Map HUD Math & Telemetry Utilities
- * Moreira Labs - ULTRON Neural
+ * Jones Moraes - ULTRON Neural
  */
 
 export interface LatLon {

@@ -152,6 +152,58 @@ class LocalHTTPTests(unittest.TestCase):
             self.assertEqual(len(events), 2)
             self.assertEqual(len(requests), 1)
 
+    def test_weather_test_endpoint_checks_provider_without_saving_configuration(self):
+        import elo_config
+        import met_weather
+        port = self.server(True)
+        origin = f'http://127.0.0.1:{port}'
+        headers = {'Origin': origin, 'Content-Type': 'application/json'}
+        identity = 'WeatherTest/1 https://example.org/contact'
+        elo_config.save_config({'permissions': {'internet': True}})
+        before = elo_config.get_config()
+        with patch.object(met_weather, 'WeatherClient') as weather_client:
+            weather_client.return_value.get.return_value = {
+                'temp_c': 21.4, 'forecast_at': '2026-12-04T12:00:00Z',
+                'updated_at': '2026-12-04T09:00:00Z',
+            }
+            status, _, body = self.request(port, 'POST', '/api/config/weather/test',
+                body=json.dumps({'latitude': -23.55, 'longitude': -46.63,
+                    'weather_user_agent': identity}), headers=headers)
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['provider'], 'MET Norway')
+        self.assertEqual(result['temp_c'], 21.4)
+        self.assertNotIn(identity, body.decode('utf8'))
+        weather_client.assert_called_once_with(identity)
+        weather_client.return_value.get.assert_called_once_with(-23.55, -46.63)
+        self.assertEqual(elo_config.get_config(), before)
+
+    def test_weather_test_endpoint_respects_permissions_and_validates_inputs(self):
+        import elo_config
+        import met_weather
+        port = self.server(True)
+        headers = {'Origin': f'http://127.0.0.1:{port}', 'Content-Type': 'application/json'}
+        elo_config.save_config({'permissions': {'internet': False}})
+        with patch.object(met_weather, 'WeatherClient') as weather_client:
+            status, _, body = self.request(port, 'POST', '/api/config/weather/test',
+                body=json.dumps({'latitude': 0, 'longitude': 0,
+                    'weather_user_agent': 'WeatherTest/1 https://example.org/contact'}), headers=headers)
+            self.assertEqual(status, 403)
+            self.assertIn('permissão de Internet', json.loads(body)['error'])
+            weather_client.assert_not_called()
+
+            elo_config.save_config({'permissions': {'internet': True}})
+            for payload in (
+                {'latitude': 91, 'longitude': 0, 'weather_user_agent': 'WeatherTest/1 https://example.org'},
+                {'latitude': 0, 'longitude': 0, 'weather_user_agent': ''},
+            ):
+                status, _, body = self.request(port, 'POST', '/api/config/weather/test',
+                    body=json.dumps(payload), headers=headers)
+                self.assertEqual(status, 400)
+                self.assertFalse(json.loads(body)['ok'])
+            weather_client.assert_not_called()
+
     def test_large_or_malformed_json_is_rejected_before_config_changes(self):
         port=self.server();headers={'Origin':f'http://127.0.0.1:{port}','Content-Type':'application/json'}
         for payload,expected in (('{' ,400),('[]',400),('null',400)):

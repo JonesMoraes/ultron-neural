@@ -246,6 +246,7 @@ _on_guardian_security_hud: Optional[Callable[[dict[str, Any]], None]] = None
 _on_diary_hud: Optional[Callable[[dict[str, Any]], None]] = None
 _on_camera_toggle: Optional[Callable[[bool], None]] = None
 _camera_vision_active: bool = False
+_latest_camera_frame: Optional[tuple[bytes, float]] = None
 _latest_uploaded_document: Optional[dict[str, Any]] = None
 _on_screen_vision_toggle: Optional[Callable[[bool], None]] = None
 _screen_vision_active: bool = False
@@ -522,8 +523,15 @@ def set_camera_toggle_callback(cb: Optional[Callable[[bool], None]]) -> None:
 
 def set_camera_vision_active(active: bool) -> None:
     """Atualiza o estado de transmissão em tempo real da câmera/webcam."""
-    global _camera_vision_active
+    global _camera_vision_active, _latest_camera_frame
     _camera_vision_active = bool(active)
+    if not _camera_vision_active:
+        _latest_camera_frame = None
+
+def set_latest_camera_frame(data: Optional[bytes]) -> None:
+    """Guarda só o último frame JPEG da webcam (em memória) para o reconhecimento facial sob demanda."""
+    global _latest_camera_frame
+    _latest_camera_frame = (bytes(data), time.monotonic()) if data else None
 
 def is_camera_vision_active() -> bool:
     """Retorna True se o visor da webcam estiver ativo e transmitindo frames."""
@@ -1094,6 +1102,11 @@ _TOOL_EFFECT_ACTION_MAP: dict[str, tuple[str, bool]] = {
     "toggle_mic_anti_return": ("mic_mute", True),
     "toggle_camera_vision": ("camera_vision", True),
     "toggle_screen_vision": ("screen_vision", True),
+    "register_face": ("memory_learn", True),
+    "identify_face_on_camera": ("camera_vision", True),
+    "list_known_faces": ("memory_recall", True),
+    "forget_face": ("delete", True),
+    "sync_face_database": ("system_diag", True),
     "toggle_face_morph": ("face_open", True),
     "reset_orb_to_normal": ("orb_reset", True),
     "end_conversation": ("call_end", True),
@@ -1155,6 +1168,11 @@ _TOOL_EFFECT_DEFAULT_NAMES: dict[str, str] = {
     "delete_diary_entry": "Excluir Nota Diário",
     "toggle_camera_vision": "Câmera Ao Vivo",
     "toggle_screen_vision": "Visão de Tela",
+    "register_face": "Cadastro Facial",
+    "identify_face_on_camera": "Reconhecimento Facial",
+    "list_known_faces": "Rostos Cadastrados",
+    "forget_face": "Esquecer Rosto",
+    "sync_face_database": "Sincronizar Rostos",
     "toggle_face_morph": "Modo Rosto 3D",
     "project_planetary_map": "Mapa Planetário",
     "close_planetary_map": "Fechar Mapa",
@@ -1591,6 +1609,14 @@ def _tool_hook(func: Callable[..., Any]) -> Callable[..., Any]:
 
         outcome = 'finished'
         error_hint = ''
+        is_computer_use = tool_name.startswith('computer_')
+        if is_computer_use:
+            try:
+                computer = _get_computer_engine()
+                if computer is not None:
+                    computer.set_control_active(True)
+            except Exception:
+                pass
         progress('started')
         fx_resolved = _resolve_tool_effect(tool_name, args, kwargs, default_detail=detail)
         fx_id = f'tool-{action_id[:12]}'
@@ -1656,6 +1682,7 @@ def _tool_hook(func: Callable[..., Any]) -> Callable[..., Any]:
                     if inflight_entry is not None:
                         inflight_entry[0].set()
             elapsed_ms = max(0, int((time.monotonic() - started_at) * 1000))
+            logger.info("[latency] tool=%s outcome=%s ms=%d", tool_name, outcome, elapsed_ms)
             progress(outcome, error_hint, elapsed_ms)
             if fx_resolved is not None:
                 _emit_file_action_effect(
@@ -1669,6 +1696,13 @@ def _tool_hook(func: Callable[..., Any]) -> Callable[..., Any]:
             if _on_tool_end:
                 try:
                     _on_tool_end(tool_name)
+                except Exception:
+                    pass
+            if is_computer_use:
+                try:
+                    computer = _get_computer_engine()
+                    if computer is not None:
+                        computer.set_control_active(False)
                 except Exception:
                     pass
     return wrapper
@@ -2278,7 +2312,7 @@ def create_document(
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
     }}
     .btn-action {{
-      background: #d97706;
+      background: #b22222;
       color: #ffffff;
       border: none;
       padding: 8px 16px;
@@ -2293,7 +2327,7 @@ def create_document(
       font-family: inherit;
     }}
     .btn-action:hover {{
-      background: #b45309;
+      background: #7f1d1d;
       transform: translateY(-1px);
     }}
     .doc-header {{ border-bottom: 2px solid #f1f5f9; padding-bottom: 24px; margin-bottom: 36px; }}
@@ -2303,9 +2337,9 @@ def create_document(
       font-weight: 700;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: #b45309;
-      background: #fef3c7;
-      border: 1px solid #fde68a;
+      color: #7f1d1d;
+      background: #fca5a5;
+      border: 1px solid #fca5a5;
       padding: 4px 10px;
       border-radius: 6px;
       margin-bottom: 14px;
@@ -2321,12 +2355,12 @@ def create_document(
     ul, ol {{ margin: 14px 0 18px 24px; color: #334155; font-size: 15px; }}
     li {{ margin-bottom: 6px; }}
     blockquote {{
-      border-left: 4px solid #d97706;
-      background: #fffbeb;
+      border-left: 4px solid #7f1d1d;
+      background: #fff1f2;
       padding: 14px 20px;
       border-radius: 0 8px 8px 0;
       font-style: italic;
-      color: #92400e;
+      color: #7f1d1d;
       margin: 22px 0;
     }}
     table.styled-table {{
@@ -2363,7 +2397,7 @@ def create_document(
     }}
     code {{
       background: #f1f5f9;
-      color: #b45309;
+      color: #7f1d1d;
       padding: 2px 6px;
       border-radius: 4px;
       font-family: Consolas, Monaco, monospace;
@@ -4588,8 +4622,8 @@ URL_SHORTCUTS: dict[str, str] = {
     "globo": "https://www.globo.com",
     "g1": "https://g1.globo.com",
     "espn": "https://www.espn.com.br",
-    "moreira labs": "https://moreiralabs.com.br",
-    "moreiralabs": "https://moreiralabs.com.br",
+    "jones moraes": "https://github.com/JonesMoraes/ultron-neural",
+    "jonesmoraes": "https://github.com/JonesMoraes/ultron-neural",
 }
 
 
@@ -4959,7 +4993,7 @@ def _is_protected_elo_window(hwnd: int) -> bool:
             user32.GetWindowTextW(hwnd, buff, length + 1)
             title = buff.value.strip().lower()
 
-        if any(p in title for p in ("elo neural", "jinx neural", "moreira labs", "sol 2.0")) or bool(re.search(r"(?:^|[\s\-–—|])(?:ultron|jinx|elo|jinx)(?:$|[\s\-–—|])", title)):
+        if any(p in title for p in ("elo neural", "jinx neural", "Jones Moraes", "sol 2.0")) or bool(re.search(r"(?:^|[\s\-–—|])(?:ultron|jinx|elo|jinx)(?:$|[\s\-–—|])", title)):
             return True
 
         pid = wintypes.DWORD()
@@ -5065,7 +5099,7 @@ def close_application(app_name: str = "") -> str:
             clean_app = recent_app.title()
     low = clean_app.lower()
 
-    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx", "jinx neural", "moreira labs", "sol 2.0")):
+    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx neural", "jones moraes", "sol 2.0")):
         return "Aviso de proteção: O ULTRON Neural não pode encerrar a si mesmo por este comando. A conversa continua 100% ativa! Para desligar a chamada, diga 'Pode desligar, ULTRON' ou 'Até mais, ULTRON'. 💙"
 
     closed = False
@@ -5292,7 +5326,7 @@ computer_restore_window = restore_application
 
 @_tool_hook
 def reset_orb_to_normal() -> str:
-    """Restaura o orbe de partículas douradas à sua forma esférica neural padrão imediatamente,
+    """Restaura o orbe de partículas vermelho-sangue à sua forma esférica neural padrão imediatamente,
     encerrando e desfazendo qualquer metamorfose ativa (seja planeta/corpo celeste 3D,
     rosto cibernético ou outra escultura), ignorando qualquer cronômetro ou tempo restante de exibição.
     
@@ -5321,13 +5355,13 @@ def reset_orb_to_normal() -> str:
         except Exception:
             pass
 
-    return "O orbe foi restaurado imediatamente: a exibição do planeta/escultura foi cancelada e as partículas voltaram à forma esférica neural dourada padrão diante do usuário."
+    return "O orbe foi restaurado imediatamente: a exibição do planeta/escultura foi cancelada e as partículas voltaram à forma esférica neural vermelho-sangue padrão diante do usuário."
 
 
 @_tool_hook
 def toggle_face_morph(show_face: bool) -> str:
     """Ativa ou desativa a projeção do rosto cibernético 3D do ULTRON na interface neural.
-    Quando ativado, as partículas douradas do orbe se rearranjam em um rosto tridimensional detalhado com olhos óticos luminosos.
+    Quando ativado, as partículas vermelho-sangue do orbe se rearranjam em um rosto tridimensional detalhado com olhos óticos luminosos.
     Quando desativado, as partículas retornam imediatamente à forma esférica do orbe normal.
     
     Args:
@@ -8162,6 +8196,15 @@ def project_planetary_map(location: str = "", mode: str = "globe") -> str:
     if extracted_city and extracted_city.lower() not in clean_loc.lower():
         search_query = f"{clean_loc}, {extracted_city}"
 
+    browser_result = ""
+    if clean_mode == "external":
+        maps_url = f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(search_query, safe='')}"
+        try:
+            browser_result = open_browser_url(maps_url, browser="chrome")
+        except Exception:
+            logger.warning("Falha ao abrir o mapa no navegador.")
+            browser_result = "Erro: não foi possível abrir o mapa no navegador."
+
     target_zoom = 12
     if is_poi:
         target_zoom = 18
@@ -8254,6 +8297,15 @@ def project_planetary_map(location: str = "", mode: str = "globe") -> str:
             logger.warning(f"Erro geocoding Nominatim para '{search_query}': {exc}")
 
     if not geo_data:
+        if browser_result.startswith("Sucesso:"):
+            _last_projected_location = clean_loc
+            return (
+                f"=== MAPA PLANETÁRIO: {clean_loc.upper()} ===\n"
+                "A busca foi aberta em nova aba no navegador. "
+                "Os provedores de mapa não retornaram coordenadas para o globo."
+            )
+        if browser_result:
+            return browser_result
         return f"Não consegui localizar as coordenadas geográficas de '{clean_loc}' nos provedores abertos de mapa."
 
     if not is_poi or not _last_projected_location:
@@ -8282,25 +8334,13 @@ def project_planetary_map(location: str = "", mode: str = "globe") -> str:
         except Exception as exc:
             logger.error(f"Erro ao disparar callback _on_planetary_map_hud: {exc}")
 
-    # Abertura imediata no navegador do usuário quando modo for external (com launch guard e foco no Chrome)
-    if clean_mode == "external":
-        maps_target_query = search_query or clean_loc or geo_data.get("name") or "Florianópolis"
-        maps_web_url = f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(maps_target_query)}"
-        try:
-            recent_guard = _check_recent_launch_guard(maps_web_url)
-            if recent_guard:
-                logger.info(f"[project_planetary_map] Evitando reabertura rápida de Maps no navegador: {maps_web_url}")
-            else:
-                open_browser_url(maps_web_url, browser="chrome")
-                _record_launch_guard(maps_web_url, f"Google Maps aberto em nova aba para '{maps_target_query}'")
-                logger.info(f"[project_planetary_map] Google Maps aberto diretamente no navegador: {maps_web_url}")
-        except Exception as wb_err:
-            logger.warning(f"Erro abrindo navegador para Maps: {wb_err}")
-
     elev_str = f" • Altitude: {int(geo_data['elevation'])}m" if geo_data.get("elevation") is not None else ""
     pop_str = f" • População: {int(geo_data['population']):,}" if geo_data.get("population") is not None else ""
     state_str = f", {geo_data['state']}" if geo_data.get("state") else ""
-    mode_desc = "no modo Satélite embutido" if clean_mode == "satellite" else ("em nova aba no navegador" if clean_mode == "external" else "no globo 3D")
+    mode_desc = "no modo Satélite embutido" if clean_mode == "satellite" else "no globo 3D"
+    browser_note = ""
+    if browser_result:
+        browser_note = "\nA busca foi aberta em nova aba no navegador." if browser_result.startswith("Sucesso:") else f"\n{browser_result}"
 
     return (
         f"=== MAPA PLANETÁRIO 3D: {geo_data['name'].upper()} ===\n"
@@ -8308,6 +8348,7 @@ def project_planetary_map(location: str = "", mode: str = "globe") -> str:
         f"• Coordenadas: Lat {geo_data['latitude']:.4f}°, Lon {geo_data['longitude']:.4f}°\n"
         f"• Fuso Horário: {geo_data['timezone']}{elev_str}{pop_str}\n"
         f"(O mapa foi projetado {mode_desc} e a câmera orbital navegou diretamente até {geo_data['name']}!)."
+        f"{browser_note}"
     )
 
 
@@ -9418,19 +9459,17 @@ def set_music_volume(volume_percent: int = 85, target: str = "") -> str:
 
 
 @_tool_hook
-def play_music(song_name: str = "", favorite: bool = False, folder_path: str = "", volume_percent: int = 0) -> str:
+def play_music(song_name: str = "", folder_path: str = "", volume_percent: int = 0) -> str:
     """Toca uma música da biblioteca local ou de uma pasta do computador.
 
 
-    Quando o usuário der um comando direto e claro de música no player interno:
-    - 'ULTRON, toca a sua música favorita' ou 'toca sua música favorita' -> TOQUE SEMPRE 'Highway to Hell' do AC/DC!
-    - 'ULTRON, toca no seu player [música]', 'toca AC/DC no seu player', 'toca Consciência Digital', 'toca Moreira Labs';
+    Use para tocar uma faixa pelo título/artista, selecionar no player interno ou carregar uma pasta:
+    - 'ULTRON, toca AC/DC no seu player', 'toca Consciência Digital', 'toca Jones Moraes';
     - 'ULTRON, toca [música] da minha playlist pessoal' ou 'toca [música] da pasta X';
     - 'ULTRON, toca [música] no volume 50%' ou 'toca [música] no volume 100%'.
 
     Args:
-        song_name: Nome da música ou artista (ex: 'Highway to Hell', 'AC/DC', 'Consciência Digital', 'Moreira Labs'). Se vazio ou se contiver 'favorita', toca a música favorita oficial.
-        favorite: Se True, força a execução da música favorita oficial do ULTRON ('Highway to Hell' do AC/DC).
+        song_name: Nome da música ou artista (ex: 'Consciência Digital', 'Jones Moraes').
         folder_path: Opcional, nome ou caminho da pasta de onde puxar ou carregar a música (ex: 'playlist pessoal', '5 PLAYLIST PESSOAL', 'D:\\5 PLAYLIST PESSOAL').
         volume_percent: Opcional, porcentagem de volume de 1 a 100 se o usuário pedir para tocar em determinado volume.
 
@@ -9440,7 +9479,7 @@ def play_music(song_name: str = "", favorite: bool = False, folder_path: str = "
     import elo_music
     import urllib.parse
 
-    elo_music.seed_favorite_track()
+    elo_music.seed_bundled_tracks()
 
     if volume_percent > 0:
         try:
@@ -9450,68 +9489,46 @@ def play_music(song_name: str = "", favorite: bool = False, folder_path: str = "
 
 
     track = None
-    song_lower = (song_name or "").lower().strip()
-    is_explicit_fav = (
-        favorite
-        or any(
-            term in song_lower
-            for term in (
-                "favorita",
-                "preferida",
-                "sua musica",
-                "sua música",
-                "homem de ferro",
-                "iron man",
-                "highway to hell",
-                "ac/dc",
-                "ac dc",
+    f_hint = (folder_path or "").strip()
+    cleaned_song = (song_name or "").strip()
+    if _strip_accents_lower(cleaned_song) in {
+        "uma musica", "musica", "um som", "som", "qualquer musica", "algo",
+        "uma cancao", "cancao", "toca uma musica", "no seu player", "no player interno",
+    }:
+        cleaned_song = ""
+    if not f_hint:
+        for phrase in ("da playlist pessoal", "na playlist pessoal", "da minha playlist", "na minha playlist"):
+            if phrase in cleaned_song.lower():
+                f_hint = "playlist pessoal"
+                cleaned_song = cleaned_song.lower().replace(phrase, "").strip()
+                break
+
+    if f_hint and not elo_music.resolve_folder_path(f_hint):
+        elo_music.authorize_and_load_folder(f_hint)
+
+    all_tracks = elo_music.list_tracks(include_external=True)
+    ext_folders = elo_music._load_library_config().get("external_folders", [])
+
+    if not cleaned_song and not f_hint:
+        if not ext_folders and len(all_tracks) <= 1:
+            if _on_music_hud:
+                try:
+                    _on_music_hud({
+                        "type": "music_hud",
+                        "action": "open_browser",
+                        "query": "",
+                        "tracks": all_tracks,
+                    })
+                except Exception:
+                    pass
+            return (
+                "Projetei na sua tela o Buscador e Seletor de Pastas de Música do ULTRON, usuário! "
+                "Você pode clicar em 'Escolher Pasta no Computador' na tela para selecionar onde estão suas músicas e tocar qualquer faixa, "
+                "ou me falar em qual pasta do seu computador estão suas músicas (ex: 'pasta Músicas')."
             )
-        )
-    )
-    if is_explicit_fav:
-        track = elo_music.get_favorite_track()
+        track = all_tracks[0] if all_tracks else None
     else:
-        f_hint = (folder_path or "").strip()
-        cleaned_song = (song_name or "").strip()
-        if _strip_accents_lower(cleaned_song) in {
-            "uma musica", "musica", "um som", "som", "qualquer musica", "algo",
-            "uma cancao", "cancao", "toca uma musica", "no seu player", "no player interno",
-        }:
-            cleaned_song = ""
-        if not f_hint:
-            for phrase in ("da playlist pessoal", "na playlist pessoal", "da minha playlist", "na minha playlist"):
-                if phrase in cleaned_song.lower():
-                    f_hint = "playlist pessoal"
-                    cleaned_song = cleaned_song.lower().replace(phrase, "").strip()
-                    break
-
-        if f_hint and not elo_music.resolve_folder_path(f_hint):
-            elo_music.authorize_and_load_folder(f_hint)
-
-        all_tracks = elo_music.list_tracks(include_external=True)
-        ext_folders = elo_music._load_library_config().get("external_folders", [])
-
-        if not cleaned_song and not f_hint:
-            if not ext_folders and len(all_tracks) <= 1:
-                if _on_music_hud:
-                    try:
-                        _on_music_hud({
-                            "type": "music_hud",
-                            "action": "open_browser",
-                            "query": "",
-                            "tracks": all_tracks,
-                        })
-                    except Exception:
-                        pass
-                return (
-                    "Projetei na sua tela o Buscador e Seletor de Pastas de Música do ULTRON, usuário! "
-                    "Você pode clicar em 'Escolher Pasta no Computador' na tela para selecionar onde estão suas músicas e tocar qualquer faixa, "
-                    "me falar em qual pasta do seu computador estão suas músicas (ex: 'pasta Músicas'), "
-                    "ou pedir para eu tocar minha música favorita ('Highway to Hell' do AC/DC)!"
-                )
-            track = all_tracks[0] if all_tracks else None
-        else:
-            track = elo_music.find_matching_track(cleaned_song, folder_hint=f_hint)
+        track = elo_music.find_matching_track(cleaned_song, folder_hint=f_hint)
 
     if not track:
         all_tracks = elo_music.list_tracks(include_external=True)
@@ -9549,12 +9566,6 @@ def play_music(song_name: str = "", favorite: bool = False, folder_path: str = "
             pass
 
     vol_info = f" com volume em {_current_music_volume_percent}%" if volume_percent > 0 else ""
-    if track.get("is_favorite"):
-        return (
-            f"Tocando agora a minha música favorita de todos os tempos: 'Highway to Hell' do AC/DC, usuário! "
-            f"Faixa iniciada no player interno do ULTRON com reprodução direta{vol_info} e visor holográfico ativo."
-        )
-
     folder_info = f" (da sua pasta '{track.get('source_folder', 'disco local')}')" if track.get("source_folder") and "Interna" not in track.get("source_folder", "") else ""
     return (
         f"Iniciando a reprodução de '{track['title']}' ({track['artist']}){folder_info}{vol_info} "
@@ -9677,8 +9688,6 @@ def control_music(action: str = "pause", volume_percent: int = 85) -> str:
 
     elif any(term in act for term in ("repeat", "replay", "repet", "de novo", "novamente")):
         track = elo_music.get_current_track()
-        if not track:
-            track = elo_music.get_favorite_track()
         if not track:
             return "usuário, não há nenhuma faixa carregada para repetir."
         elo_music.set_current_track(track)
@@ -9860,7 +9869,6 @@ def get_current_song_info() -> str:
                         "type": "song_title_hud",
                         "title": track['title'],
                         "artist": track['artist'],
-                        "is_favorite": bool(track.get("is_favorite")),
                         "source_folder": track.get("source_folder", ""),
                     })
                 except Exception:
@@ -9879,7 +9887,6 @@ def get_current_song_info() -> str:
                     "type": "song_title_hud",
                     "title": ext['title'],
                     "artist": ext['artist'],
-                    "is_favorite": False,
                     "source_folder": ext.get("source", "player externo"),
                 })
             except Exception:
@@ -9897,7 +9904,6 @@ def get_current_song_info() -> str:
                     "type": "song_title_hud",
                     "title": track['title'],
                     "artist": track['artist'],
-                    "is_favorite": bool(track.get("is_favorite")),
                     "source_folder": track.get("source_folder", ""),
                 })
             except Exception:
@@ -9920,10 +9926,10 @@ def list_available_songs(folder_hint: str = "") -> str:
         folder_hint: Opcional, filtrar ou listar músicas de uma pasta específica (ex: 'playlist pessoal' ou 'musicas').
 
     Returns:
-        Lista com títulos, artistas e destaque para a música favorita do ULTRON.
+        Lista com títulos e artistas disponíveis para reprodução.
     """
     import elo_music
-    elo_music.seed_favorite_track()
+    elo_music.seed_bundled_tracks()
     tracks = elo_music.list_tracks(include_external=True)
     if _on_music_hud:
         try:
@@ -9943,9 +9949,8 @@ def list_available_songs(folder_hint: str = "") -> str:
 
     lines = []
     for t in tracks[:35]:
-        star = " [FAVORITA DO ULTRON]" if t.get("is_favorite") else ""
         source = f" ({t.get('source_folder')})" if t.get("source_folder") and "Interna" not in t.get("source_folder", "") else ""
-        lines.append(f"• {t['title']} — {t['artist']}{star}{source} ({t.get('size_mb', 0)} MB)")
+        lines.append(f"• {t['title']} — {t['artist']}{source} ({t.get('size_mb', 0)} MB)")
 
     more_str = f"\n... e mais {len(tracks) - 35} faixas adicionais registradas na sua biblioteca." if len(tracks) > 35 else ""
 
@@ -9953,7 +9958,7 @@ def list_available_songs(folder_hint: str = "") -> str:
         f"=== DISCOGRAFIA E MÚSICAS DISPONÍVEIS NO ULTRON ({len(tracks)} faixa(s)) ===\n"
         + "\n".join(lines)
         + more_str
-        + f"\n\nResumo para o usuário: Temos {len(tracks)} faixas disponíveis no total, com destaque absoluto para minha favorita: Highway to Hell do AC/DC!"
+        + f"\n\nResumo para o usuário: Temos {len(tracks)} faixas disponíveis na biblioteca."
     )
 
 
@@ -9975,7 +9980,7 @@ def load_music_folder(folder_name_or_path: str = "playlist pessoal", copy_to_lib
     """
     import elo_music
 
-    elo_music.seed_favorite_track()
+    elo_music.seed_bundled_tracks()
     clean_hint = (folder_name_or_path or "").strip()
     if not clean_hint or clean_hint.lower() in ("escolher", "selecionar", "buscador", "abrir", "procurar"):
         tracks = elo_music.list_tracks(include_external=True)
@@ -11903,6 +11908,11 @@ def computer_mouse_scroll(delta: int, window: str = "") -> str:
     return f"Scroll do mouse executado com intensidade {delta}."
 
 
+def _vision_cache_dir() -> Path:
+    from commercial_paths import get_data_dir
+    return get_data_dir() / "cache" / "sol_vision"
+
+
 @_tool_hook
 def computer_screenshot(window: str = "", output_path: str = "") -> str:
     """Captura um print pontual (screenshot) de uma janela ou da tela do Windows.
@@ -11944,8 +11954,6 @@ def computer_screenshot(window: str = "", output_path: str = "") -> str:
             f"Screenshot da janela '{w['title']}' já foi capturada há instantes e está visível na sua visão e no HUD. "
             f"NÃO capture novamente em loop; prossiga diretamente com a próxima ação como computer_click ou digitação."
         )
-    _last_screenshot_timestamp = now
-
     if output_path:
         try:
             import tool_policy
@@ -11953,24 +11961,30 @@ def computer_screenshot(window: str = "", output_path: str = "") -> str:
         except Exception as auth_exc:
             return f"Erro: caminho de saída não autorizado para screenshot ({auth_exc})."
     else:
-        cache_dir = os.path.join(os.path.expanduser("~"), ".cache", "sol_vision")
-        os.makedirs(cache_dir, exist_ok=True)
+        try:
+            cache_dir = _vision_cache_dir()
+        except OSError:
+            return "Erro: não foi possível acessar o cache de capturas do ULTRON."
         try:
             cached_shots = sorted(
-                Path(cache_dir).glob("elo_shot_*.jpg"),
+                cache_dir.glob("elo_shot_*.jpg"),
                 key=lambda p: p.stat().st_mtime,
             )
             for old_shot in cached_shots[:-19]:
                 old_shot.unlink(missing_ok=True)
         except Exception:
             pass
-        output_path = os.path.join(cache_dir, f"elo_shot_{w['hwnd']}_{int(time.time())}.jpg")
-    
-    img = eng.capture_window(w["hwnd"], output_path=output_path, as_base64=False, max_width=1920, quality=85)
-    
+        output_path = str(cache_dir / f"elo_shot_{w['hwnd']}_{int(now)}.jpg")
+
     try:
+        img = eng.capture_window(w["hwnd"], output_path=output_path, as_base64=False, max_width=1920, quality=85)
         with open(output_path, "rb") as f:
             raw_bytes = f.read()
+    except (OSError, RuntimeError, ValueError):
+        return "Erro: não foi possível concluir a captura de tela."
+
+    _last_screenshot_timestamp = now
+    try:
         b64 = base64.b64encode(raw_bytes).decode("ascii")
         _last_computer_screenshot_bytes = raw_bytes
         _last_computer_screenshot_meta = {
@@ -12025,9 +12039,11 @@ def computer_crop(window: str = "", x: int = 0, y: int = 0, width: int = 100, he
         except Exception as auth_exc:
             return f"Erro: caminho de saída não autorizado para recorte ({auth_exc})."
     else:
-        cache_dir = os.path.join(os.path.expanduser("~"), ".cache", "sol_vision")
-        os.makedirs(cache_dir, exist_ok=True)
-        output_path = os.path.join(cache_dir, f"elo_crop_{w['hwnd']}_{int(time.time())}.jpg")
+        try:
+            cache_dir = _vision_cache_dir()
+        except OSError:
+            return "Erro: não foi possível acessar o cache de capturas do ULTRON."
+        output_path = str(cache_dir / f"elo_crop_{w['hwnd']}_{int(time.time())}.jpg")
     
     cropped = eng.crop_window(w["hwnd"], x, y, width, height, output_path=output_path)
     
@@ -12428,11 +12444,24 @@ def _watch_codex_background_task_for_hud(
                             "images": norm_images,
                             "agent": agent_name,
                         })
+                    if _on_chat_broadcast:
+                        try:
+                            if st == "completed":
+                                _on_chat_broadcast(f"{server_label} terminou a tarefa solicitada.")
+                            else:
+                                detail = (out_txt or "sem detalhes").replace("\n", " ")[:300]
+                                _on_chat_broadcast(f"{server_label} n\u00e3o conseguiu concluir a tarefa: {detail}")
+                        except Exception:
+                            pass
                     return
             except Exception:
                 continue
 
-    threading.Thread(target=_poller, daemon=True, name=f"elo-codex-hud-{clean_id}").start()
+    # Mantém a persona (ELO/JINX) da conversa na thread do poller; sem isso o card e o aviso
+    # de conclusão seriam entregues à persona padrão e sumiriam para quem usa a JINX.
+    import contextvars
+    poller_ctx = contextvars.copy_context()
+    threading.Thread(target=poller_ctx.run, args=(_poller,), daemon=True, name=f"elo-codex-hud-{clean_id}").start()
 
 
 @_tool_hook
@@ -13633,3 +13662,162 @@ TOOL_REGISTRY['start_background_job'] = start_background_job
 TOOL_REGISTRY['check_background_job'] = check_background_job
 TOOL_REGISTRY['cancel_background_job'] = cancel_background_job
 TOOL_REGISTRY['delegate_task'] = delegate_task
+
+
+# ---------------------------------------------------------------------------
+# Reconhecimento facial local (banco em elo_face_db.py; Supabase é opcional).
+# ---------------------------------------------------------------------------
+_FACE_FRAME_MAX_AGE_SECONDS = 10.0
+_face_db_instance: Any = None
+_face_db_lock = threading.Lock()
+
+
+def _get_face_db() -> Any:
+    global _face_db_instance
+    with _face_db_lock:
+        if _face_db_instance is None:
+            import elo_face_db
+            _face_db_instance = elo_face_db.FaceDB()
+        return _face_db_instance
+
+
+def _fresh_camera_frame() -> Optional[bytes]:
+    """Último frame da webcam, só se a câmera estiver ligada e o frame for recente."""
+    frame = _latest_camera_frame
+    if not _camera_vision_active or not frame:
+        return None
+    data, captured_at = frame
+    if time.monotonic() - captured_at > _FACE_FRAME_MAX_AGE_SECONDS:
+        return None
+    return data
+
+
+def _face_error(exc: Exception, action: str) -> str:
+    import elo_face_db
+    if isinstance(exc, (elo_face_db.FaceDependencyError, elo_face_db.FaceCloudError,
+                        PermissionError, ValueError)):
+        return f'Erro: {exc}'
+    return f'Erro ao {action}: {type(exc).__name__}'
+
+
+@_tool_hook
+def register_face(person_name: str, consent_given: bool = False, photo_paths: str = "") -> str:
+    """Cadastra o rosto de uma pessoa para o ULTRON reconhecê-la depois. Guarda só vetores numéricos, nunca a foto.
+    Use quando o usuário pedir 'ULTRON, memoriza meu rosto', 'cadastra o rosto da Maria', 'aprende quem sou eu'.
+    PRIVACIDADE: antes de chamar, a própria pessoa precisa dizer que autoriza guardar o rosto dela.
+    Se ela ainda não disse, pergunte e só então chame com consent_given=True. Nunca cadastre alguém sem esse consentimento.
+
+    Args:
+        person_name: Nome da pessoa.
+        consent_given: True somente se a pessoa confirmou que autoriza o cadastro.
+        photo_paths: Caminhos de fotos separados por ponto e vírgula (cada foto com um único rosto). Vazio usa o frame atual da webcam, que precisa estar ligada.
+    """
+    if consent_given is not True:
+        return ('Erro: não cadastro rosto sem o consentimento explícito da pessoa. '
+                'Pergunte se ela autoriza guardar o rosto e chame de novo com consent_given=True.')
+    try:
+        raw_paths = [p.strip().strip('"') for p in str(photo_paths or '').split(';') if p.strip()]
+        if raw_paths:
+            sources: list[Any] = [str(authorize_path(p)) for p in raw_paths[:10]]
+        else:
+            frame = _fresh_camera_frame()
+            if frame is None:
+                return 'Erro: ligue a webcam (toggle_camera_vision) ou informe photo_paths.'
+            sources = [frame]
+        result = _get_face_db().register(person_name, sources, consent=True)
+    except Exception as exc:
+        return _face_error(exc, 'cadastrar o rosto')
+    ignored = result['ignoradas']
+    if not result['aceitas']:
+        reasons = '; '.join(f'{name}: {why}' for name, why in ignored) or 'nenhuma imagem utilizável'
+        return (f"Não consegui cadastrar {result['nome']}: {reasons}. "
+                'Preciso de fotos nítidas com um único rosto.')
+    cloud = {
+        'sincronizado': ' Também sincronizei com a nuvem.',
+        'somente_local': ' A nuvem falhou: ficou salvo só neste computador e sincroniza depois.',
+    }.get(result['nuvem'], '')
+    skipped = f' ({len(ignored)} foto(s) ignorada(s))' if ignored else ''
+    return (f"Cadastrei {result['aceitas']} amostra(s) do rosto de {result['nome']}{skipped}.{cloud} "
+            'Amostras com ângulos e luzes diferentes melhoram a precisão.')
+
+
+@_tool_hook
+def identify_face_on_camera() -> str:
+    """Identifica quem está na frente da webcam, comparando com os rostos cadastrados (comparação 100% local).
+    Use quando o usuário perguntar 'quem sou eu?', 'quem está na câmera?', 'você me reconhece?'.
+    A webcam precisa estar ligada (toggle_camera_vision). É uma estimativa, não serve como autenticação de segurança.
+    """
+    frame = _fresh_camera_frame()
+    if frame is None:
+        return 'A webcam não está transmitindo. Ligue-a com toggle_camera_vision e tente de novo.'
+    try:
+        import elo_face_db
+        db = _get_face_db()
+        if not db.status()['amostras']:
+            return 'Ainda não há rostos cadastrados. Use register_face primeiro.'
+        found = db.recognize(frame)
+    except Exception as exc:
+        return _face_error(exc, 'reconhecer o rosto')
+    if not found:
+        return 'Não vi nenhum rosto na câmera agora.'
+    parts = [
+        'um rosto que não reconheço' if item['nome'] == elo_face_db.UNKNOWN
+        else f"{item['nome']} (distância {item['distancia']:.2f})"
+        for item in found
+    ]
+    return 'Estou vendo: ' + '; '.join(parts) + '.'
+
+
+@_tool_hook
+def list_known_faces() -> str:
+    """Lista as pessoas com rosto cadastrado e quantas amostras cada uma tem.
+    Use quando o usuário perguntar 'quem você conhece?', 'quais rostos você guardou?'.
+    """
+    try:
+        db = _get_face_db()
+        people = db.people()
+        status = db.status()
+    except Exception as exc:
+        return _face_error(exc, 'listar os rostos')
+    if not people:
+        return 'Não há nenhum rosto cadastrado.'
+    listing = ', '.join(f'{name} ({count})' for name, count in people.items())
+    pending = status['pendentes_nuvem']
+    tail = f' {pending} amostra(s) ainda não sincronizadas com a nuvem.' if pending and status['nuvem_configurada'] else ''
+    return f'Rostos cadastrados: {listing}.{tail}'
+
+
+@_tool_hook
+def forget_face(person_name: str) -> str:
+    """Esquece (apaga) o rosto cadastrado de uma pessoa, no computador e na nuvem.
+    Use quando o usuário pedir 'esquece meu rosto', 'apaga o cadastro da Maria'.
+
+    Args:
+        person_name: Nome da pessoa a esquecer.
+    """
+    try:
+        result = _get_face_db().remove(person_name)
+    except Exception as exc:
+        return _face_error(exc, 'apagar o rosto')
+    if not result['removidas'] and result['nuvem'] != 'removido':
+        return f"Não encontrei ninguém chamado {result['nome']} no cadastro."
+    return f"Apaguei o cadastro facial de {result['nome']} ({result['removidas']} amostra(s) locais)."
+
+
+@_tool_hook
+def sync_face_database() -> str:
+    """Sincroniza os rostos cadastrados com o Supabase: envia o que está pendente e baixa o que houver na nuvem.
+    Use quando o usuário pedir 'sincroniza os rostos' ou depois de cadastrar alguém em outro dispositivo.
+    """
+    try:
+        total = _get_face_db().sync()
+    except Exception as exc:
+        return _face_error(exc, 'sincronizar os rostos')
+    return f'Sincronizado: {total} amostra(s) de rosto no cache local.'
+
+
+TOOL_REGISTRY['register_face'] = register_face
+TOOL_REGISTRY['identify_face_on_camera'] = identify_face_on_camera
+TOOL_REGISTRY['list_known_faces'] = list_known_faces
+TOOL_REGISTRY['forget_face'] = forget_face
+TOOL_REGISTRY['sync_face_database'] = sync_face_database

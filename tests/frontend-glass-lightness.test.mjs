@@ -173,8 +173,11 @@ test('HUD cards and main panels keep light GPU blur limits (<=4px cards, <=5px p
   const styleRules = parseRuleBlocks(STYLE_CSS);
   const settingsRules = parseRuleBlocks(SETTINGS_CSS);
 
+  const connectionBadge = styleRules.filter((rule) => selectorMatches(rule.selector, '#connection-badge'));
+  assert.ok(connectionBadge.length >= 1, '#connection-badge rule missing');
+  assert.deepEqual(connectionBadge.flatMap((rule) => extractBlurValues(rule.body)), []);
+
   const hudCardSelectors = [
-    '#connection-badge',
     '#mute-button',
     '#diary-button',
     '#vision-indicator',

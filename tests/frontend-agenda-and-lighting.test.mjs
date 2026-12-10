@@ -10,14 +10,21 @@ const html = readFileSync(resolve(root, 'frontend/index.html'), 'utf8');
 const css = readFileSync(resolve(root, 'frontend/src/style.css'), 'utf8');
 const mainTs = readFileSync(resolve(root, 'frontend/src/main.ts'), 'utf8');
 
-test('top bar inclui o painel de Lembrancas e Calendario ao lado de mutar, Diario e Painel', () => {
-  const topControlsMatch = html.match(/<div id="top-left-controls">[\s\S]*?<\/div>/);
-  assert.ok(topControlsMatch, 'Deve existir #top-left-controls');
-  const block = topControlsMatch[0];
+test('top bar agrupa navegação, áudio e persona com agenda e painel disponíveis', () => {
+  const start = html.indexOf('<div id="top-left-controls"');
+  const end = html.indexOf('<!-- Painel de Configurações', start);
+  assert.ok(start >= 0 && end > start, 'Deve existir #top-left-controls');
+  const block = html.slice(start, end);
   assert.ok(block.includes('id="mute-button"'));
   assert.ok(block.includes('id="diary-button"'));
   assert.ok(block.includes('id="agenda-button"'), 'Falta #agenda-button em #top-left-controls');
   assert.ok(block.includes('id="settings-button"'));
+  assert.ok(block.includes('role="group" aria-label="Navegação"'));
+  assert.ok(block.includes('role="group" aria-label="Sessão e áudio"'));
+  assert.ok(block.includes('id="assistant-label"'));
+  assert.ok(block.includes('id="persona-toggle-button"'));
+  assert.match(block, /<details id="topbar-more">[\s\S]*?id="mic-mode-button"[\s\S]*?id="duo-call-button"[\s\S]*?<\/details>/);
+  assert.match(block, /<\/details>[\s\S]*?id="connection-badge"/);
 
   assert.ok(html.includes('id="agenda-drawer"'), 'Falta gaveta #agenda-drawer em index.html');
   assert.ok(html.includes('Lembranças'), 'Titulo do painel deve mencionar Lembranças e Calendário');
@@ -33,7 +40,7 @@ test('main.ts trata eventos de agenda, lembretes ativos e automute', () => {
   assert.ok(mainTs.includes('settings_updated'), 'main.ts deve repassar settings_updated para sincronizar o painel ao vivo');
 });
 
-test('iluminacao estatica suave nos cantos inferior esquerdo e superior direito para Elo e Jinx', () => {
+test('iluminacao estatica suave ciano e vermelho-sangue para Elo, rosa e roxo para Jinx', () => {
   assert.ok(html.includes('id="corner-ambient-lighting"'), 'index.html deve incluir camada #corner-ambient-lighting');
   assert.match(css, /#corner-ambient-lighting/);
   assert.match(css, /\.corner-glow-bl/);
@@ -42,7 +49,7 @@ test('iluminacao estatica suave nos cantos inferior esquerdo e superior direito 
   const cornerSection = css.slice(css.indexOf('#corner-ambient-lighting'), css.indexOf('#corner-ambient-lighting') + 2600);
   assert.ok(!cornerSection.includes('chatInputGlowTravel'), 'A iluminação dos cantos deve ser estática e não girar');
   assert.ok(cornerSection.includes('#00f0ff') || cornerSection.includes('0, 240, 255'), 'Elo deve ter tom azul ciano nos cantos');
-  assert.ok(cornerSection.includes('#ffd700') || cornerSection.includes('255, 215, 0') || cornerSection.includes('245, 158, 11'), 'Elo deve ter tom dourado nos cantos');
+  assert.ok(cornerSection.includes('#b22222') || cornerSection.includes('178, 34, 34'), 'Elo deve ter tom vermelho-sangue nos cantos');
 });
 
 test('digitar na agenda e listas nao dispara atalhos F/R do Elo e date/time usam tema escuro visivel', () => {
