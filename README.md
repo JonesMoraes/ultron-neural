@@ -4,7 +4,11 @@ Código-fonte da versão Windows com as personas ULTRON e JINX.
 
 ## Iniciar
 
-No Windows, abra `INICIAR-ULTRON.cmd`. A configuração de desenvolvimento fica em `%LOCALAPPDATA%\ULTRON-Neural-Recuperado`. Se precisar preparar o frontend, execute `npm --prefix frontend run build`.
+No Windows, abra `INICIAR-ULTRON.cmd` na pasta do clone. Na primeira execução, ele desinstala a edição anterior do ULTRON, limpa os ambientes gerados do clone e instala Python, Node.js e um navegador Chromium se estiverem ausentes. Em seguida, instala os pacotes Python, inclusive reconhecimento facial, e os pacotes do frontend e da ponte de navegador, compila a interface e abre o app.
+
+Para repetir a limpeza e acompanhar o progresso pelo PowerShell, use `.\INICIAR-ULTRON.cmd --reinstalar`. As sobras da versão empacotada, que podem incluir sessões de MCPs, são movidas para `%LOCALAPPDATA%\ULTRON-install-backup-*`. Perfis, chaves, memórias e preferências permanecem nas pastas de dados do aplicativo.
+
+O acesso remoto via Cloudflare tenta instalar o Cloudflared pelo WinGet. MCPs de terceiros e contas externas continuam sendo configurados no Painel de Controle. O ambiente de compilação do APK tem instruções próprias em [Android](docs/ANDROID-APK.md).
 
 ## Restaurar meus MCPs
 

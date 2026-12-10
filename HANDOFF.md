@@ -126,3 +126,11 @@
 - `_tmp_patch4.py` foi retirado do versionamento porque as duas funções que o patch adicionava já estão implementadas em `elo_face_db.py`. Os resíduos locais de auditoria, testes e logs foram removidos da pasta do projeto.
 - `npm run build` passou. `unittest discover -s tests -p 'test_*.py'` executou 738 testes, com 4 pulados. `node --test --test-reporter=spec tests/*.test.mjs` passou com 231 testes.
 - Próximo passo para migração: clonar a branch `codex/android-independent` e executar `INICIAR-ULTRON.cmd`. Configurar as credenciais na nova instalação. O Cloudflared portátil é opcional e a instalação está descrita em `docs/ANDROID-APK.md`.
+
+## Instalação limpa pelo inicializador Windows
+
+- `INICIAR-ULTRON.cmd` limpa a instalação na primeira preparação e no modo `--reinstalar`. Instala dependências Python, reconhecimento facial, pacotes npm fixados em lockfiles e tenta instalar Cloudflared quando necessário. Reaproveita a instalação quando os manifestos não mudaram.
+- `scripts/Preparar-Instalacao-ULTRON.ps1` chama os desinstaladores conhecidos, preserva dados de usuário e retira possíveis sessões dos pacotes antigos de Programs. Limpa os diretórios gerados do clone.
+- `tools/browser-agent/package.json` declara a dependência ws já presente no lockfile. `README.md` documenta o fluxo e o escopo do desktop.
+- Testes: 738 Python executados, com 4 pulados, e 231 Node aprovados. A limpeza isolada, a abertura simulada pelo CMD, a resolução local das dependências Python e o detector facial passaram.
+- Próximo passo: validar o primeiro lançamento em Windows com WinGet e internet. O teste de instalação npm em pasta nova parou por DNS. Nenhuma desinstalação real foi executada neste PC.

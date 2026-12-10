@@ -1,4 +1,5 @@
 @echo off
+if /i "%~1"=="--reinstalar" goto :START
 if defined ULTRON_HIDDEN_LAUNCH goto :START
 setlocal
 set "ULTRON_LAUNCH_ARGS=%*"
@@ -17,7 +18,7 @@ echo ========================================================================
 echo.
 echo   Requisitos do Sistema:
 echo   - Python 3.12 ou superior (64-bit)
-echo   - Node.js (para compilar a interface grafica)
+echo   - Node.js 22 ou superior (para compilar a interface grafica)
 echo   - Google Chrome, Microsoft Edge ou Brave
 echo   - Chave de API Google Gemini (gratuita em https://aistudio.google.com)
 echo.
@@ -25,6 +26,16 @@ echo ========================================================================
 echo   Verificando ambiente e iniciando automaticamente...
 echo ========================================================================
 echo.
+
+set "INSTALL_STAMP=%~dp0.venv\.ultron-install-complete"
+set "CLEAN_INSTALL="
+if not exist "%INSTALL_STAMP%" set "CLEAN_INSTALL=1"
+if /i "%~1"=="--reinstalar" set "CLEAN_INSTALL=1"
+if defined CLEAN_INSTALL (
+    echo [INFO] Removendo a instalacao anterior e os arquivos gerados do projeto...
+    powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\Preparar-Instalacao-ULTRON.ps1"
+    if errorlevel 1 exit /b 5
+)
 
 REM ------------------------------------------------------------
 REM 0. Cria/atualiza atalho na Area de Trabalho com o icone do projeto
@@ -111,6 +122,19 @@ echo [OK] .venv criado.
 
 :VENV_OK
 set "VENV_PY=%~dp0.venv\Scripts\python.exe"
+set "INSTALL_DEPS="
+set "PENDING_STAMP=%~dp0.venv\.ultron-install-pending"
+"!VENV_PY!" -c "import hashlib,pathlib; files=('requirements.txt','requirements-lock-windows.txt','frontend/package-lock.json','frontend/package.json','tools/browser-agent/package-lock.json','tools/browser-agent/package.json','INICIAR-ULTRON.cmd'); print(hashlib.sha256(b''.join(pathlib.Path(p).read_bytes() for p in files)).hexdigest())" >"!PENDING_STAMP!"
+if errorlevel 1 exit /b 2
+set "INSTALL_HASH="
+set "PREVIOUS_HASH="
+set /p "INSTALL_HASH="<"!PENDING_STAMP!"
+if not defined INSTALL_HASH exit /b 2
+if exist "!INSTALL_STAMP!" set /p "PREVIOUS_HASH="<"!INSTALL_STAMP!"
+if not "!PREVIOUS_HASH!"=="!INSTALL_HASH!" set "INSTALL_DEPS=1"
+if not exist "%~dp0frontend\node_modules\.bin\vite.cmd" set "INSTALL_DEPS=1"
+if not exist "%~dp0tools\browser-agent\node_modules\ws\package.json" set "INSTALL_DEPS=1"
+if not defined INSTALL_DEPS goto :PY_DEPS_OK
 
 REM ------------------------------------------------------------
 REM 3. Instala dependencias Python (requirements.txt)
@@ -119,26 +143,26 @@ echo.
 echo ========================================================================
 echo   Instalando dependencias Python...
 echo ========================================================================
-"!VENV_PY!" -m pip install --upgrade pip >nul 2>&1
-if errorlevel 1 (
-    echo.
-    echo [ERRO] Falha ao atualizar o pip do ambiente virtual.
-    exit /b 2
-)
-if exist "%~dp0requirements.txt" (
-    "!VENV_PY!" -m pip install -r "%~dp0requirements.txt"
-    if !errorlevel! neq 0 (
-        echo.
-        echo [ERRO] Falha ao instalar dependencias Python de requirements.txt.
-        exit /b 2
-    )
+"!VENV_PY!" -c "import sys; raise SystemExit(sys.version_info[:2] != (3, 12))"
+if not errorlevel 1 (
+    "!VENV_PY!" -m pip install -r "%~dp0requirements.txt" -c "%~dp0requirements-lock-windows.txt"
 ) else (
-    echo.
-    echo [ERRO] requirements.txt nao encontrado.
-    exit /b 2
+    "!VENV_PY!" -m pip install -r "%~dp0requirements.txt"
 )
+if errorlevel 1 exit /b 2
+
+REM dlib-bin fornece o modulo dlib com wheel para Windows.
+"!VENV_PY!" -m pip install --only-binary=dlib-bin dlib-bin
+if errorlevel 1 exit /b 2
+"!VENV_PY!" -m pip install face-recognition-models Click numpy
+if errorlevel 1 exit /b 2
+"!VENV_PY!" -m pip install --no-deps face-recognition
+if errorlevel 1 exit /b 2
+"!VENV_PY!" -c "from elo_face_db import detect_faces; import numpy; detect_faces(numpy.zeros((32,32,3), dtype=numpy.uint8))"
+if errorlevel 1 exit /b 2
 echo [OK] Dependencias Python instaladas.
 
+:PY_DEPS_OK
 REM ------------------------------------------------------------
 REM 4. Detecta Node.js e compila o frontend
 REM ------------------------------------------------------------
@@ -147,7 +171,7 @@ echo ========================================================================
 echo   Verificando Node.js para compilar a interface...
 echo ========================================================================
 REM Um shim quebrado pode aparecer no PATH; valide os dois executaveis.
-call node --version >nul 2>&1
+node -e "process.exit(Number(process.versions.node.split('.')[0]) < 22 ? 1 : 0)" >nul 2>&1
 set "NODE_OK=!errorlevel!"
 if !NODE_OK! equ 0 (
     call npm --version >nul 2>&1
@@ -159,9 +183,9 @@ if !NODE_OK! neq 0 (
     echo [INFO] Isso pode demorar alguns minutos. Aguarde a instalacao terminar.
     winget install --exact --id OpenJS.NodeJS.LTS --source winget --accept-package-agreements --accept-source-agreements
     REM O winget pode nao atualizar o PATH deste processo; priorize instalacoes padrao.
-    if exist "%ProgramFiles%\nodejs\node.exe" set "PATH=%ProgramFiles%\nodejs;%PATH%"
-    if exist "%LocalAppData%\Programs\nodejs\node.exe" set "PATH=%LocalAppData%\Programs\nodejs;%PATH%"
-    call node --version >nul 2>&1
+    if exist "%ProgramFiles%\nodejs\node.exe" set "PATH=%ProgramFiles%\nodejs;!PATH!"
+    if exist "%LocalAppData%\Programs\nodejs\node.exe" set "PATH=%LocalAppData%\Programs\nodejs;!PATH!"
+    node -e "process.exit(Number(process.versions.node.split('.')[0]) < 22 ? 1 : 0)" >nul 2>&1
     set "NODE_OK=!errorlevel!"
     if !NODE_OK! equ 0 (
         call npm --version >nul 2>&1
@@ -181,14 +205,20 @@ echo.
 echo ========================================================================
 echo   Instalando dependencias da interface (frontend)...
 echo ========================================================================
+if not defined INSTALL_DEPS goto :BUILD_FRONTEND
+call npm --prefix "%~dp0tools\browser-agent" ci --no-audit --no-fund
+if errorlevel 1 exit /b 4
 cd /d "%~dp0frontend"
-call npm install --no-audit --no-fund
+call npm ci --no-audit --no-fund
 if errorlevel 1 (
     echo.
     echo [ERRO] Falha ao instalar/verificar dependencias Node.js.
     exit /b 4
 )
 echo [OK] Dependencias do frontend instaladas.
+
+:BUILD_FRONTEND
+cd /d "%~dp0frontend"
 
 echo.
 echo ========================================================================
@@ -207,8 +237,8 @@ echo [OK] Interface compilada.
 :FRONTEND_OK
 if not exist "%~dp0frontend\dist\index.html" (
     echo.
-    echo [AVISO] frontend/dist/index.html nao encontrado apos build.
-    echo   O ULTRON ainda tentara iniciar, mas a interface pode nao carregar.
+    echo [ERRO] frontend/dist/index.html nao encontrado apos build.
+    exit /b 4
 )
 
 REM ------------------------------------------------------------
@@ -227,7 +257,7 @@ if not defined BROWSER_FOUND (
     echo.
     echo [INFO] Nenhum navegador Chromium encontrado. Tentando instalar Microsoft Edge automaticamente via winget...
     echo [INFO] Isso pode demorar alguns minutos. Aguarde a instalacao terminar.
-    winget install --id Microsoft.Edge --source winget --accept-package-agreements --accept-source-agreements
+    winget install --exact --id Microsoft.Edge --source winget --accept-package-agreements --accept-source-agreements
     if not errorlevel 1 (
         if exist "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" (
             set "BROWSER_FOUND=Microsoft Edge"
@@ -237,10 +267,24 @@ if not defined BROWSER_FOUND (
 
 if not defined BROWSER_FOUND (
     echo.
-    echo [AVISO] Nenhum navegador Chromium encontrado/instalado.
-    echo   O ULTRON podera iniciar, mas a interface grafica pode nao carregar.
-    echo   Instale o Chrome, Edge ou Brave manualmente.
+    echo [ERRO] Nenhum navegador Chromium encontrado apos a tentativa de instalacao.
+    exit /b 3
 )
+
+if exist "%LocalAppData%\Microsoft\WinGet\Links" set "PATH=%LocalAppData%\Microsoft\WinGet\Links;!PATH!"
+REM Cloudflare Quick Tunnel para acesso remoto. O modo local funciona sem tunel.
+if defined INSTALL_DEPS (
+    "!VENV_PY!" -c "import remote_access; raise SystemExit(not remote_access.find_cloudflared())"
+    if errorlevel 1 (
+        winget install --exact --id Cloudflare.cloudflared --source winget --accept-package-agreements --accept-source-agreements
+        if errorlevel 1 echo [AVISO] Cloudflared indisponivel. O acesso remoto por este tunel requer instalacao separada.
+    )
+    move /y "!PENDING_STAMP!" "!INSTALL_STAMP!" >nul
+    if errorlevel 1 exit /b 2
+) else (
+    del /q "!PENDING_STAMP!" >nul 2>&1
+)
+if exist "%LocalAppData%\Microsoft\WinGet\Links" set "PATH=%LocalAppData%\Microsoft\WinGet\Links;!PATH!"
 
 REM ------------------------------------------------------------
 REM 6. Inicia o ULTRON com elo_desktop_app.py
@@ -257,5 +301,9 @@ echo   Pressione Ctrl+C para encerrar o servidor.
 echo ========================================================================
 echo.
 
-"%VENV_PY%" "%~dp0elo_desktop_app.py" %*
+if /i "%~1"=="--reinstalar" (
+    "%VENV_PY%" "%~dp0elo_desktop_app.py"
+) else (
+    "%VENV_PY%" "%~dp0elo_desktop_app.py" %*
+)
 exit /b !errorlevel!
