@@ -98,3 +98,9 @@ build/
 *.key
 *.pem
 !.env.example
+
+# Contexto local dos agentes (nao versionar)
+CLAUDE.local.md
+AGENTS.override.md
+.claude/settings.local.json
+/.agent-backup/

@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/handoff-check.ps1 -Lembrete"
+          }
+        ]
+      }
+    ]
+  }
+}

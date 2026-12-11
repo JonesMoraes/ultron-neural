@@ -44,13 +44,43 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 - Rodar testes/lint localmente e reportar apenas falhas relevantes; preservar o checklist obrigatório para mudanças de código-fonte.
 - Sugerir `/compact` em sessões longas e `/new` ao trocar de tarefa.
 
-## Continuidade e Handoff (Troca de Agente)
+## Comandos de build, teste e execução
 
-- Se existir um arquivo `HANDOFF.md` na raiz do projeto, leia-o antes de qualquer outra ação e continue a partir do próximo passo indicado.
-- Ao concluir qualquer etapa, atingir cerca de 80% da cota ou quando o usuário solicitar pausa, atualize o `HANDOFF.md` na raiz com:
-  1. Objetivo atual (o que está sendo implementado ou corrigido).
-  2. Arquivos alterados (lista exata e motivo de cada mudança).
-  3. Build e testes (comandos executados como `npm run build`, `unittest` e `node --test`, e se passaram ou falharam).
-  4. Riscos, dependências e abordagens descartadas (para o próximo agente não repetir erros ou quebrar módulos existentes).
-  5. Próximo passo exato que o próximo agente deve executar primeiro.
-- Regra de escopo mínimo (projeto legado): altere apenas o estritamente necessário para a tarefa atual; é proibido refatorar código antigo fora do escopo ou atualizar dependências sem autorização explícita.
+- Dependências Python: `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` (Windows) ou `./.venv/bin/pip install -r requirements.txt` (Linux/macOS).
+- Build do frontend (`frontend/dist`): `cd frontend && npm run build && cd ..`
+- Iniciar o ULTRON: `.\.venv\Scripts\python.exe elo_desktop_app.py` (ou `INICIAR-ULTRON.cmd`).
+- Testes Python: `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"` (usar `ELO_DATA_DIR` temporário).
+- Testes Node: `node --test --test-concurrency=1 tests/*.test.mjs` (não rodar junto do build Android).
+- Android: `cd android && gradlew.bat assembleDebug` (JDK 17).
+- Executável: `.\.venv\Scripts\pyinstaller.exe --noconfirm --clean ultron.spec` (só quando o usuário pedir).
+- Lint: não há configurado neste projeto.
+
+## Não mexer sem pedido explícito
+
+`.venv/`, `frontend/node_modules/`, `frontend/dist/` (só via build), `*.dpapi`, cofres de credenciais, `musicas/`, `tools/browser-agent/native-host/com.openai.codexextension.json` (específico desta máquina).
+
+## Colaboração entre agentes (Claude Code ↔ Codex)
+
+Este arquivo é a **fonte única das regras**. `CLAUDE.md` apenas o importa. Contexto compartilhado em `docs/`:
+`HANDOFF.md` (estado atual), `CHANGELOG_AGENTES.md` (diário append-only), `DECISOES.md` (decisões), `CAPACIDADES.md` (plugins/skills/MCPs). O histórico antigo está em `docs/HANDOFF_ARQUIVO.md`; o `HANDOFF.md` da raiz só aponta para `docs/HANDOFF.md`.
+
+### Antes de começar qualquer tarefa
+1. Ler `docs/HANDOFF.md`, as últimas entradas de `docs/CHANGELOG_AGENTES.md` e `docs/DECISOES.md`.
+2. Rodar `git status` e `git log -n 10`.
+3. Resumir em 5 linhas o que entendeu e só então agir (skill `retomar`).
+
+### Durante
+- Registrar decisões importantes em `docs/DECISOES.md` e tentativas que falharam no HANDOFF, para o outro agente não repetir.
+- Um único agente "dono" por tarefa: antes de editar, marcar o dono no HANDOFF. Trabalho paralelo exige branches ou `git worktree` separados.
+
+### Ao terminar (ou antes de pausa/limite de contexto/cota)
+- Atualizar `docs/HANDOFF.md` e acrescentar uma entrada em `docs/CHANGELOG_AGENTES.md` (skill `handoff`).
+- Validar com `scripts/handoff-check.ps1`.
+
+### Regras de ouro do contexto
+- Nunca apagar entradas antigas do CHANGELOG. Nunca reescrever decisões: adicionar uma nova que substitua a antiga.
+- Nenhum segredo, token ou senha nesses arquivos.
+- Sem commits, instalações globais ou exclusões sem aprovação do usuário.
+- Escopo mínimo (projeto legado): alterar só o necessário; sem refatorar fora do escopo nem atualizar dependências sem autorização.
+- Formato do HANDOFF e do CHANGELOG: ver os modelos dentro dos próprios arquivos em `docs/`.
+- Skills `handoff` e `retomar` existem em `.claude/skills/` e `.agents/skills/` (cópias idênticas; sincronizar com `scripts/sync-agents.ps1`).
