@@ -5,7 +5,7 @@ description: Retoma o trabalho no projeto lendo o contexto compartilhado e devol
 
 # Skill: retomar
 
-Responda em português do Brasil. Esta skill só LÊ; não altere arquivos.
+Responda em português do Brasil. Esta skill só LÊ; encerre após o resumo, sem alterar arquivos.
 
 ## Passos
 1. Leia `AGENTS.md`, `docs/HANDOFF.md`, as últimas entradas de `docs/CHANGELOG_AGENTES.md` e `docs/DECISOES.md`.
@@ -13,4 +13,4 @@ Responda em português do Brasil. Esta skill só LÊ; não altere arquivos.
 3. Compare o hash/branch registrados no HANDOFF com o atual. Se houver commits ou mudanças que o HANDOFF não menciona, avise.
 4. Devolva em 5 linhas: objetivo, estado, decisões e tentativas que falharam, riscos, e a PRÓXIMA AÇÃO.
 5. Se o HANDOFF indicar outro agente como dono da tarefa, pergunte ao usuário antes de assumir.
-6. Só então continue o trabalho, marcando-se como dono no HANDOFF antes de editar.
+6. Para executar uma tarefa autorizada após a retomada, o agente deve marcar-se como dono no HANDOFF antes de editar. A leitura isolada desta skill não transfere a tarefa nem altera o contexto.

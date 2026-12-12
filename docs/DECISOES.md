@@ -26,3 +26,18 @@ Formato: `## D-NNN – AAAA-MM-DD – título` com **Decisão**, **Alternativas 
 - **Alternativas descartadas:** symlink (Windows); mover as skills do produto em `skills/` (são do ULTRON, não dos agentes).
 - **Motivo:** funcionar no Windows sem privilégios.
 - **Status:** ativa.
+
+
+## D-004 – 2026-12-11 – Validar conteúdo e data declarada do HANDOFF
+
+- **Decisão:** exigir metadados e seções com conteúdo; interpretar `Data/hora` no formato local `AAAA-MM-DD HH:MM` e compará-la ao commit com precisão de minuto. O hook Stop também informa erros estruturais e avisos em JSON, sem bloquear a saída.
+- **Alternativas descartadas:** procurar somente títulos (aceitava campos vazios); usar apenas a data de modificação do arquivo (uma cópia/checkout mascarava contexto antigo).
+- **Motivo:** o estado declarado deve ser verificável mesmo depois de alternar agente ou checkout. Os casos inválidos foram reproduzidos antes da correção e cobertos nos validadores PowerShell e Python.
+- **Status:** ativa.
+
+## D-005 – 2026-12-11 – Reutilizar infraestrutura e distinguir cache de capacidades ativas
+
+- **Decisão:** preservar a estrutura existente; manter inventário por pacote/versão/origem e distinguir TOML ativo, cache e capacidades da sessão. Não acrescentar MCP ou instalar plugins para o fluxo de handoff, pois shell e Git já o atendem.
+- **Alternativas descartadas:** recriar regras/documentos já versionados; tratar todo pacote em cache como conectado; instalar integrações sem necessidade concreta.
+- **Motivo:** cumprir a colaboração com mudanças mínimas e sem depender de contas externas. Hook Git pre-commit continua opcional e depende de aprovação específica.
+- **Status:** ativa.

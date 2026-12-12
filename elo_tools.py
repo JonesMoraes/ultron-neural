@@ -1638,7 +1638,7 @@ def _tool_hook(func: Callable[..., Any]) -> Callable[..., Any]:
             _checkpoint_before_mutation(tool_name, func, args, kwargs)
             result = func(*args, **kwargs)
             result_str = str(result)
-            if result_str.lower().startswith(('erro', 'error')):
+            if _is_failed_tool_output(result):
                 outcome = 'failed'
                 error_hint = _sanitize_action_error(result)
                 guidance = _infer_panel_guidance_from_failure(tool_name, result_str)
@@ -3486,6 +3486,8 @@ def _run_python_inprocess(clean_code: str, timeout_seconds: int) -> str:
                     else:
                         rc_holder["code"] = 1
                         print(sysex.code, file=sys.stderr)
+                except KeyboardInterrupt:
+                    rc_holder["code"] = 1
                 except Exception:
                     import traceback
                     rc_holder["code"] = 1
@@ -3502,7 +3504,16 @@ def _run_python_inprocess(clean_code: str, timeout_seconds: int) -> str:
     worker.start()
     worker.join(timeout=max(1, int(timeout_seconds)))
     if worker.is_alive():
-        return f"Erro: O script Python atingiu o tempo limite de {timeout_seconds}s e foi interrompido."
+        # Interrompe código Python puro; chamadas nativas bloqueantes só recebem a exceção ao retornar.
+        for _ in range(3):
+            if worker.ident:
+                ctypes.pythonapi.PyThreadState_SetAsyncExc(
+                    ctypes.c_ulong(worker.ident), ctypes.py_object(KeyboardInterrupt))
+            worker.join(timeout=0.5)
+            if not worker.is_alive():
+                return f"Erro: O script Python atingiu o tempo limite de {timeout_seconds}s e foi interrompido."
+        return (f"Erro: O script Python excedeu {timeout_seconds}s e AINDA está em execução "
+                "(operação bloqueante). Reinicie o ULTRON para encerrá-lo.")
 
     elapsed = round(time.perf_counter() - t_start, 3)
     stdout = out_buf.getvalue().strip()

@@ -10,7 +10,7 @@ if [ ! -x "$DIR/.venv/bin/python" ]; then
 fi
 
 "$DIR/.venv/bin/pip" install --upgrade pip
-"$DIR/.venv/bin/pip" install -r "$DIR/requirements_gemini_text.txt" pyinstaller
+"$DIR/.venv/bin/pip" install -r "$DIR/requirements.txt" pyinstaller
 
 if command -v npm >/dev/null 2>&1 && [ -f "$DIR/frontend/package.json" ]; then
   (cd "$DIR/frontend" && npm run build)

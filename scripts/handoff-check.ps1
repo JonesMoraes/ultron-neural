@@ -20,15 +20,27 @@ foreach ($f in $arquivos) { if (-not (Test-Path $f)) { $erros.Add("Arquivo obrig
 
 if (Test-Path 'docs/HANDOFF.md') {
   $h = Get-Content 'docs/HANDOFF.md' -Raw -Encoding UTF8
-  $campos = 'Data/hora','Agente','Branch','Objetivo da tarefa','Estado atual','Arquivos alterados','Comandos rodados','Decisões e hipóteses','NÃO funcionou','Riscos','PRÓXIMA AÇÃO','Perguntas em aberto'
-  foreach ($c in $campos) { if ($h -notmatch [regex]::Escape($c)) { $erros.Add("HANDOFF sem o campo: $c") } }
-  if ($h -match '__NOW__|__DATA__|\bTODO\b|PREENCHER') { $erros.Add('HANDOFF tem marcador não preenchido (__NOW__, TODO ou PREENCHER).') }
+  $valores = @{}
+  foreach ($c in 'Data/hora','Agente','Dono da tarefa agora','Branch / commit') {
+    $m = [regex]::Match($h, '(?m)^- \*\*' + [regex]::Escape($c) + ':\*\*[ \t]*([^\r\n]*)\r?$')
+    $valores[$c] = $m.Groups[1].Value.Trim()
+    if (-not $valores[$c]) { $erros.Add("HANDOFF sem valor no campo: $c") }
+  }
+  $campos = 'Objetivo da tarefa','Estado atual','Arquivos alterados','Comandos rodados','Decisões e hipóteses','NÃO funcionou','Riscos','PRÓXIMA AÇÃO','Perguntas em aberto'
+  foreach ($c in $campos) {
+    $m = [regex]::Match($h, '(?m)^## [^\r\n]*' + [regex]::Escape($c) + '[^\r\n]*\r?\n([\s\S]*?)(?=^## |\z)')
+    if (-not $m.Success -or -not $m.Groups[1].Value.Trim([char[]]" `t`r`n-*_``")) { $erros.Add("HANDOFF sem conteúdo no campo: $c") }
+  }
+  $data = [datetime]::MinValue
+  $dataValida = [datetime]::TryParseExact($valores['Data/hora'], 'yyyy-MM-dd HH:mm', [cultureinfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$data)
+  if (-not $dataValida) { $erros.Add('HANDOFF Data/hora inválida; use AAAA-MM-DD HH:MM (hora local).') }
+  if ($h -cmatch '__NOW__|__DATA__|\bTODO\b|PREENCHER') { $erros.Add('HANDOFF tem marcador não preenchido (__NOW__, TODO ou PREENCHER).') }
 
   $ultimoCommit = (git log -1 --format=%ct 2>$null)
   if ($ultimoCommit) {
     $tCommit = [DateTimeOffset]::FromUnixTimeSeconds([int64]$ultimoCommit).LocalDateTime
-    $tHandoff = (Get-Item 'docs/HANDOFF.md').LastWriteTime
-    if ($tHandoff -lt $tCommit) { $avisos.Add("HANDOFF ($tHandoff) é mais antigo que o último commit ($tCommit).") }
+    $tCommit = $tCommit.AddSeconds(-$tCommit.Second).AddTicks(-($tCommit.Ticks % [TimeSpan]::TicksPerSecond))
+    if ($dataValida -and $data -lt $tCommit) { $avisos.Add("HANDOFF ($data) é mais antigo que o último commit ($tCommit).") }
   }
 }
 
@@ -60,6 +72,10 @@ foreach ($s in 'handoff','retomar') {
 if ((Test-Path 'AGENTS.md') -and ((Get-Item 'AGENTS.md').Length -gt 30000)) { $erros.Add('AGENTS.md próximo/acima de 32 KiB.') }
 
 if ($Lembrete) {
+  if ($erros.Count -gt 0 -or $avisos.Count -gt 0) {
+    @{ systemMessage = (@($erros) + @($avisos) -join '; ') } | ConvertTo-Json -Compress
+    exit 0
+  }
   $mudancas = git status --porcelain 2>$null | Where-Object { $_ -notmatch 'docs/(HANDOFF|CHANGELOG_AGENTES|DECISOES)' -and $_ -notmatch '\.agent-backup' }
   if ($mudancas -and (Test-Path 'docs/HANDOFF.md')) {
     $recente = $mudancas | ForEach-Object { $p = ($_ -replace '^...','').Trim('"'); if (Test-Path $p -PathType Leaf) { (Get-Item $p).LastWriteTime } } | Sort-Object -Descending | Select-Object -First 1

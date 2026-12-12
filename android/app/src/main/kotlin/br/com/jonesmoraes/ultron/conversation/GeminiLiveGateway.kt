@@ -16,6 +16,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 sealed interface LiveUiEvent {
     data object Connecting : LiveUiEvent
@@ -35,6 +36,7 @@ class GeminiLiveGateway(
 ) : AutoCloseable {
     @Volatile private var sessionInstruction = GeminiLiveProtocol.SYSTEM_INSTRUCTION
     private val active = AtomicBoolean(false)
+    private val generation = AtomicLong(0)
     private val client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
     private val startupExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val audioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -54,6 +56,8 @@ class GeminiLiveGateway(
             return
         }
         if (!active.compareAndSet(false, true)) return
+        val session = generation.incrementAndGet()
+        clearTranscripts()
         eventListener(LiveUiEvent.Connecting)
         startupExecutor.execute {
             try {
@@ -61,13 +65,15 @@ class GeminiLiveGateway(
                     ?: throw GeminiTextException("Configure sua chave Gemini neste aparelho para usar voz.")
                 sessionInstruction = instructionProvider()
                 val token = tokenProvider.create(apiKey, sessionInstruction)
-                if (!active.get()) return@execute
+                if (!isCurrent(session)) return@execute
                 val request = Request.Builder()
                     .url(GeminiLiveProtocol.WEBSOCKET_URL)
                     .header("Authorization", "Token $token")
                     .build()
-                socket = client.newWebSocket(request, listener)
+                val opened = client.newWebSocket(request, listenerFor(session))
+                if (isCurrent(session)) socket = opened else opened.cancel()
             } catch (error: Exception) {
+                if (!isCurrent(session)) return@execute
                 active.set(false)
                 eventListener(LiveUiEvent.Error(error.message ?: "Não foi possível iniciar a conversa por voz."))
             }
@@ -76,6 +82,8 @@ class GeminiLiveGateway(
 
     fun stop() {
         if (!active.getAndSet(false)) return
+        generation.incrementAndGet()
+        clearTranscripts()
         val usageWarning = recordActiveVoiceSession()
         socket?.close(1000, "Usuário encerrou a conversa")
         socket = null
@@ -93,16 +101,27 @@ class GeminiLiveGateway(
         client.connectionPool.evictAll()
     }
 
-    private val listener = object : WebSocketListener() {
+    private fun isCurrent(session: Long) = active.get() && generation.get() == session
+
+    private fun clearTranscripts() {
+        synchronized(transcriptLock) {
+            inputTranscript = StringBuilder()
+            outputTranscript = StringBuilder()
+        }
+    }
+
+    private fun listenerFor(session: Long) = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
+            if (!isCurrent(session)) { webSocket.cancel(); return }
             webSocket.send(GeminiLiveProtocol.setupFrame(sessionInstruction))
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
+            if (!isCurrent(session)) return
             try {
                 for (event in GeminiLiveProtocol.parseServerMessage(text)) when (event) {
-                    GeminiLiveEvent.SetupComplete -> if (active.get()) startAudio()
-                    is GeminiLiveEvent.AudioChunk -> play(event.base64)
+                    GeminiLiveEvent.SetupComplete -> if (isCurrent(session)) startAudio(session)
+                    is GeminiLiveEvent.AudioChunk -> play(event.base64, session)
                     is GeminiLiveEvent.Transcript -> appendTranscript(event.role, event.text)
                     GeminiLiveEvent.TurnComplete -> completeTurn()
                     is GeminiLiveEvent.Failure -> fail(event.message)
@@ -113,11 +132,11 @@ class GeminiLiveGateway(
         }
 
         override fun onFailure(webSocket: WebSocket, error: Throwable, response: Response?) {
-            if (active.get()) fail("A conexão de voz foi interrompida. Confira a internet e tente novamente.")
+            if (isCurrent(session)) fail("A conexão de voz foi interrompida. Confira a internet e tente novamente.")
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            if (active.getAndSet(false)) {
+            if (generation.get() == session && active.getAndSet(false)) {
                 val usageWarning = recordActiveVoiceSession()
                 releaseAudio()
                 eventListener(LiveUiEvent.Stopped)
@@ -126,7 +145,7 @@ class GeminiLiveGateway(
         }
     }
 
-    private fun startAudio() {
+    private fun startAudio(session: Long) {
         try {
             val minInputBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE_IN, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             check(minInputBuffer > 0) { "O microfone deste aparelho não está disponível." }
@@ -149,15 +168,15 @@ class GeminiLiveGateway(
             eventListener(LiveUiEvent.Listening)
             voiceStartedAt = SystemClock.elapsedRealtime()
             voiceAccountedSeconds = 0
-            audioExecutor.execute { streamMicrophone(audioRecord) }
+            audioExecutor.execute { streamMicrophone(audioRecord, session) }
         } catch (_: Exception) {
             fail("Não foi possível iniciar o áudio. Confira a permissão de microfone e tente novamente.")
         }
     }
 
-    private fun streamMicrophone(audioRecord: AudioRecord) {
+    private fun streamMicrophone(audioRecord: AudioRecord, session: Long) {
         val buffer = ByteArray(AUDIO_FRAME_BYTES)
-        while (active.get() && recorder === audioRecord) {
+        while (isCurrent(session) && recorder === audioRecord) {
             val elapsed = ((SystemClock.elapsedRealtime() - voiceStartedAt) / 1000).coerceAtLeast(0)
             val unaccounted = (elapsed - voiceAccountedSeconds).coerceAtLeast(0)
             if (!usagePolicy.canContinueVoice(unaccounted)) {
@@ -173,12 +192,12 @@ class GeminiLiveGateway(
                 voiceAccountedSeconds = elapsed
             }
             var position = 0
-            while (position < buffer.size && active.get()) {
+            while (position < buffer.size && isCurrent(session)) {
                 val count = audioRecord.read(buffer, position, buffer.size - position, AudioRecord.READ_BLOCKING)
                 if (count <= 0) return
                 position += count
             }
-            if (position == buffer.size) {
+            if (position == buffer.size && isCurrent(session)) {
                 val encoded = Base64.encodeToString(buffer, Base64.NO_WRAP)
                 if (socket?.send(GeminiLiveProtocol.audioFrame(encoded)) != true) {
                     fail("A conexão de voz foi encerrada. Toque no microfone para iniciar outra sessão.")
@@ -188,10 +207,10 @@ class GeminiLiveGateway(
         }
     }
 
-    private fun play(encoded: String) {
+    private fun play(encoded: String, session: Long) {
         playbackExecutor.execute {
             val bytes = runCatching { GeminiLiveProtocol.decodePcm16(encoded) }.getOrNull() ?: return@execute
-            if (active.get()) player?.write(bytes, 0, bytes.size, AudioTrack.WRITE_BLOCKING)
+            if (isCurrent(session)) player?.write(bytes, 0, bytes.size, AudioTrack.WRITE_BLOCKING)
         }
     }
 

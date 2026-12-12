@@ -3309,6 +3309,7 @@ def _handle_api_second_brain_status(handler: http.server.BaseHTTPRequestHandler)
 
 def _handle_api_second_brain_connect(handler: http.server.BaseHTTPRequestHandler) -> None:
     try:
+        import elo_config
         import elo_notion_brain
         if elo_config.get_config().get("permissions", {}).get("internet") is False:
             raise ValueError("Habilite Pesquisa e acesso à internet em Sistema para conectar o Notion.")
@@ -3335,6 +3336,7 @@ def _handle_api_second_brain_oauth_callback(handler: http.server.BaseHTTPRequest
 
 def _handle_api_second_brain_pull(handler: http.server.BaseHTTPRequestHandler) -> None:
     try:
+        import elo_config
         import elo_notion_brain
         if elo_config.get_config().get("permissions", {}).get("internet") is False:
             raise ValueError("Habilite Pesquisa e acesso à internet em Sistema para usar o Notion.")
@@ -3348,6 +3350,7 @@ def _handle_api_second_brain_pull(handler: http.server.BaseHTTPRequestHandler) -
 
 def _handle_api_second_brain_sync(handler: http.server.BaseHTTPRequestHandler) -> None:
     try:
+        import elo_config
         import elo_notion_brain
         if elo_config.get_config().get("permissions", {}).get("internet") is False:
             raise ValueError("Habilite Pesquisa e acesso à internet em Sistema para usar o Notion.")

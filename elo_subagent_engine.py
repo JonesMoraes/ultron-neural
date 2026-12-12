@@ -264,15 +264,15 @@ def _default_codex_worker(task_id: str, plan: Dict[str, Any]) -> None:
             run_tool,
             {"task_prompt": goal, "chat_target": "new", "working_dir": project_dir},
         )
-        payload = result if isinstance(result, dict) else {}
+        payload = _decode_codex_result(result)
         if not payload.get("ok"):
             _finalize_task(
                 task_id, False,
-                str(payload.get("error") or "O Codex recusou ou não concluiu a tarefa."),
+                str(payload.get("error") or payload.get("output") or "O Codex recusou ou não concluiu a tarefa."),
             )
             return
 
-        status = str(payload.get("status") or "completed")
+        status = str(payload.get("status") or "")
         output = str(payload.get("output") or "")
         codex_task_id = payload.get("task_id")
 
@@ -286,7 +286,7 @@ def _default_codex_worker(task_id: str, plan: Dict[str, Any]) -> None:
             time.sleep(_CODEX_POLL_INTERVAL)
             attempts += 1
             poll = runtime.call_tool(check_tool, {"task_id": codex_task_id})
-            poll = poll if isinstance(poll, dict) else {}
+            poll = _decode_codex_result(poll)
             status = str(poll.get("status") or status)
             if poll.get("output"):
                 output = str(poll.get("output"))
@@ -314,6 +314,22 @@ def _default_codex_worker(task_id: str, plan: Dict[str, Any]) -> None:
                 pass
 
     _finalize_task(task_id, ok, output)
+
+
+def _decode_codex_result(result: Any) -> Dict[str, Any]:
+    """Extrai o JSON da ponte Codex de dentro do envelope MCP (content[].text)."""
+    if not isinstance(result, dict):
+        return {}
+    if not result.get("ok") or "status" in result:
+        return result
+    for item in result.get("content") or []:
+        try:
+            parsed = json.loads(item.get("text") or "")
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if isinstance(parsed, dict) and ("status" in parsed or "ok" in parsed):
+            return parsed
+    return {"ok": False, "error": "Resposta do Codex sem status reconhecível."}
 
 
 def advance_task_progress(task_id: str, step_index: int) -> None:

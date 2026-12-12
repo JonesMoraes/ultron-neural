@@ -82,3 +82,19 @@ O APK reaplica o convite original somente na página de pareamento do mesmo comp
 Atualize o APK, reinicie o ULTRON atualizado no computador e gere um novo convite. No APK, use **Conectar ao PC → Colar link de acesso**, conclua a verificação do Cloudflare e toque em **Vincular este navegador**. No navegador, se o código não vier preenchido, cole o link completo nesse formulário.
 
 `assembleDebug` e 23 testes unitários Android passaram. Os testes locais do gateway cobrem o formulário sem JavaScript, recuperação de convite, repetição após falha de rede, rejeição de convites de outro host e redirecionamento de sessão já vinculada. Foi acrescentado um teste instrumentado da WebView; sua execução ficou bloqueada pela ausência de dependências AndroidX de teste no cache offline e do driver de aceleração do emulador. O comportamento no aparelho e a autenticação real ainda precisam ser conferidos; não foram marcados como aprovados.
+
+## Validação local — 10/12/2026
+
+A pasta local foi atualizada para `codex/android-independent`, commit `23036c1`. Após `npm run build`, `gradlew.bat --no-daemon assembleDebug testDebugUnitTest` passou: 23 testes, zero falhas, erros ou testes pulados. APK 2.8.5 gerado em `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+O Java 25.0.4 do Android Studio falhou ao carregar o Kotlin do Gradle. O build passou com Temurin 17, baixado da API oficial do Adoptium e conferido por SHA-256. Para repetir neste computador, use as variáveis apenas na sessão do PowerShell:
+
+```powershell
+$env:JAVA_HOME = "$env:LOCALAPPDATA\UltronBuildTools\jdk17\jdk-17.0.21.1+2"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+cd android
+.\gradlew.bat --no-daemon assembleDebug testDebugUnitTest
+```
+
+Não havia aparelho ou emulador conectado ao ADB; testes instrumentados, instalação no celular e conversa com credenciais reais não foram executados nesta validação.

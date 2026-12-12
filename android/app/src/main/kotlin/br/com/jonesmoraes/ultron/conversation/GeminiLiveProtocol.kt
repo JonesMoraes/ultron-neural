@@ -58,9 +58,9 @@ object GeminiLiveProtocol {
         }
         val serverContent = root.optJSONObject("serverContent") ?: return emptyList()
         val events = mutableListOf<GeminiLiveEvent>()
-        serverContent.optJSONObject("inputTranscription")?.optString("text")?.trim()
+        serverContent.optJSONObject("inputTranscription")?.optString("text")
             ?.takeIf(String::isNotEmpty)?.let { events += GeminiLiveEvent.Transcript("user", it) }
-        serverContent.optJSONObject("outputTranscription")?.optString("text")?.trim()
+        serverContent.optJSONObject("outputTranscription")?.optString("text")
             ?.takeIf(String::isNotEmpty)?.let { events += GeminiLiveEvent.Transcript("assistant", it) }
         val parts = serverContent.optJSONObject("modelTurn")?.optJSONArray("parts")
         if (parts != null) for (index in 0 until parts.length()) {
