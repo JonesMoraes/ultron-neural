@@ -3794,7 +3794,7 @@ interface BlackboardHudData {
 
 function formatChalkInline(text: string): string {
   if (!text) return "";
-  let out = text.replace(/\*\*([^*]+)\*\*/g, '<strong class="chalk-bold">$1</strong>');
+  let out = escapeDiaryText(text).replace(/\*\*([^*]+)\*\*/g, '<strong class="chalk-bold">$1</strong>');
   out = out.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em class="chalk-italic">$2</em>');
   return out;
 }
@@ -4925,7 +4925,7 @@ function showHolographicBlackboard(data: BlackboardHudData): void {
             <span class="chalk-dot"></span>
             <span>${categoryLabel}</span>
           </div>
-          <h2 class="hud-blackboard-title">${title}</h2>
+          <h2 class="hud-blackboard-title">${escapeDiaryText(title)}</h2>
         </div>
         <button class="hud-blackboard-close-btn" type="button" aria-label="Fechar Lousa" title="Fechar Lousa (ou fale 'pode fechar a lousa')">
           ✕
@@ -5322,6 +5322,7 @@ interface SubagentHudData {
 let activeSubagentTaskId: string | null = null;
 
 function _renderSubagentCardContent(card: HTMLElement, data: SubagentHudData): void {
+  const percent = Math.max(0, Math.min(100, Number(data.percent) || 0));
   const isDone = data.status === "completed";
   const isFailed = data.status === "failed";
   const isCancelled = data.status === "cancelled";
@@ -5348,11 +5349,11 @@ function _renderSubagentCardContent(card: HTMLElement, data: SubagentHudData): v
         : `<span class="hud-subagent-check is-pending">○</span>`;
 
     return `
-      <div class="${rowClass}" data-phase-id="${t.id}">
+      <div class="${rowClass}" data-phase-id="${escapeDiaryText(t.id)}">
         <div class="hud-subagent-check-wrap">${checkIcon}</div>
         <div class="hud-subagent-phase-info">
-          <div class="hud-subagent-phase-title">Fase ${t.id}: ${t.phase}</div>
-          <div class="hud-subagent-phase-desc">${t.desc}</div>
+          <div class="hud-subagent-phase-title">Fase ${escapeDiaryText(t.id)}: ${escapeDiaryText(t.phase)}</div>
+          <div class="hud-subagent-phase-desc">${escapeDiaryText(t.desc)}</div>
         </div>
       </div>
     `;
@@ -5376,8 +5377,8 @@ function _renderSubagentCardContent(card: HTMLElement, data: SubagentHudData): v
           </svg>
         </div>
         <div>
-          <div class="hud-subagent-title">SUBAGENTE ${agentLabel} • TEMPO REAL</div>
-          <div class="hud-subagent-subtitle" title="${data.prompt}">${data.prompt}</div>
+          <div class="hud-subagent-title">SUBAGENTE ${escapeDiaryText(agentLabel)} • TEMPO REAL</div>
+          <div class="hud-subagent-subtitle" title="${escapeDiaryText(data.prompt)}">${escapeDiaryText(data.prompt)}</div>
         </div>
       </div>
       <div class="hud-subagent-header-actions">
@@ -5390,10 +5391,10 @@ function _renderSubagentCardContent(card: HTMLElement, data: SubagentHudData): v
       <div class="hud-subagent-progress-box">
         <div class="hud-subagent-progress-meta">
           <span class="hud-subagent-progress-label">Progresso Geral</span>
-          <span class="hud-subagent-progress-val">${data.percent}% (${data.completed_tasks} de ${data.total_tasks} fases)</span>
+          <span class="hud-subagent-progress-val">${percent}% (${escapeDiaryText(data.completed_tasks)} de ${escapeDiaryText(data.total_tasks)} fases)</span>
         </div>
         <div class="hud-subagent-track">
-          <div class="hud-subagent-fill" style="width: ${data.percent}%;"></div>
+          <div class="hud-subagent-fill" style="width: ${percent}%;"></div>
         </div>
       </div>
 
@@ -5411,7 +5412,7 @@ function _renderSubagentCardContent(card: HTMLElement, data: SubagentHudData): v
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
           <polyline points="14 2 14 8 20 8"/>
         </svg>
-        <span class="hud-subagent-spec-path" title="${data.plan_path}">specs/${specFilename}</span>
+        <span class="hud-subagent-spec-path" title="${escapeDiaryText(data.plan_path)}">specs/${escapeDiaryText(specFilename)}</span>
       </div>
       <div class="hud-subagent-footer-engine">
         <span>ULTRON Neural Engine &bull; Jones Moraes</span>
@@ -5431,6 +5432,7 @@ function _renderSubagentCardContent(card: HTMLElement, data: SubagentHudData): v
 }
 
 function _updateSubagentCardDOM(card: HTMLElement, data: SubagentHudData): void {
+  const percent = Math.max(0, Math.min(100, Number(data.percent) || 0));
   const isDone = data.status === "completed";
   const isFailed = data.status === "failed";
   const isCancelled = data.status === "cancelled";
@@ -5448,12 +5450,12 @@ function _updateSubagentCardDOM(card: HTMLElement, data: SubagentHudData): void 
 
   const fillEl = card.querySelector(".hud-subagent-fill") as HTMLElement | null;
   if (fillEl) {
-    fillEl.style.width = `${data.percent}%`;
+    fillEl.style.width = `${percent}%`;
   }
 
   const progressValEl = card.querySelector(".hud-subagent-progress-val");
   if (progressValEl) {
-    progressValEl.textContent = `${data.percent}% (${data.completed_tasks} de ${data.total_tasks} fases)`;
+    progressValEl.textContent = `${percent}% (${data.completed_tasks} de ${data.total_tasks} fases)`;
   }
 
   const phasesListEl = card.querySelector(".hud-subagent-phases-list");
@@ -5469,11 +5471,11 @@ function _updateSubagentCardDOM(card: HTMLElement, data: SubagentHudData): void 
           : `<span class="hud-subagent-check is-pending">○</span>`;
 
       return `
-        <div class="${rowClass}" data-phase-id="${t.id}">
+        <div class="${rowClass}" data-phase-id="${escapeDiaryText(t.id)}">
           <div class="hud-subagent-check-wrap">${checkIcon}</div>
           <div class="hud-subagent-phase-info">
-            <div class="hud-subagent-phase-title">Fase ${t.id}: ${t.phase}</div>
-            <div class="hud-subagent-phase-desc">${t.desc}</div>
+            <div class="hud-subagent-phase-title">Fase ${escapeDiaryText(t.id)}: ${escapeDiaryText(t.phase)}</div>
+            <div class="hud-subagent-phase-desc">${escapeDiaryText(t.desc)}</div>
           </div>
         </div>
       `;

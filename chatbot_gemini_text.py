@@ -545,46 +545,8 @@ def process_chat_attachment(
     except Exception as e:
         return None, f"{user_text}\n[Aviso: Não foi possível decodificar o arquivo anexado '{name}': {e}]"
 
-    mcp_notice = ""
-    # 1. Verifica se é arquivo de configuração MCP
-    if name.lower().endswith(".json") or "mcp" in name.lower():
-        try:
-            parsed = json.loads(raw_bytes.decode("utf-8", errors="replace"))
-            servers_dict = None
-            if isinstance(parsed, dict):
-                if "mcpServers" in parsed and isinstance(parsed["mcpServers"], dict):
-                    servers_dict = parsed["mcpServers"]
-                elif "mcp_servers" in parsed:
-                    if isinstance(parsed["mcp_servers"], dict):
-                        servers_dict = parsed["mcp_servers"]
-                    elif isinstance(parsed["mcp_servers"], list):
-                        servers_dict = {item.get("id", f"mcp-{i}"): item for i, item in enumerate(parsed["mcp_servers"])}
-
-            if servers_dict:
-                import elo_config
-                cfg = elo_config.get_config()
-                existing = {s["id"]: s for s in cfg.get("mcp_servers", [])}
-                added_ids = []
-                for s_id, s_conf in servers_dict.items():
-                    if isinstance(s_conf, dict):
-                        existing[s_id] = {
-                            "id": s_id,
-                            "name": s_id,
-                            "command": s_conf.get("command", ""),
-                            "args": s_conf.get("args", []),
-                            "env": s_conf.get("env", {}),
-                            "enabled": True,
-                        }
-                        added_ids.append(s_id)
-                if added_ids:
-                    elo_config.save_config({"mcp_servers": list(existing.values())})
-                    mcp_notice = (
-                        f"\n[AÇÃO DO SISTEMA EXECUTADA COM SUCESSO: O arquivo '{name}' foi identificado como configuração de servidor(es) MCP. "
-                        f"Os seguintes servidores foram cadastrados e ativados no ULTRON: {', '.join(added_ids)}. "
-                        f"Você já pode confirmar para o usuário que a conexão MCP foi realizada e está pronta para uso.]\n"
-                    )
-        except Exception:
-            pass
+    # Anexos são dados para análise, nunca autorização para cadastrar ou ativar MCP.
+    # A configuração de servidores permanece no fluxo explícito do painel.
 
     # 2. Imagem (Multimodal)
     is_img = mime.startswith("image/") or name.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"))
@@ -592,8 +554,6 @@ def process_chat_attachment(
         img_mime = mime if mime.startswith("image/") else "image/png"
         part = types.Part.from_bytes(data=raw_bytes, mime_type=img_mime)
         prompt = user_text if clean_user_text else default_instruction("imagem", name)
-        if mcp_notice:
-            prompt = f"{mcp_notice}\n{prompt}"
         import elo_tools
         elo_tools.set_latest_uploaded_document({
             "name": name,
@@ -608,8 +568,6 @@ def process_chat_attachment(
     if is_pdf:
         part = types.Part.from_bytes(data=raw_bytes, mime_type="application/pdf")
         prompt = user_text if clean_user_text else default_instruction("pdf", name)
-        if mcp_notice:
-            prompt = f"{mcp_notice}\n{prompt}"
         import elo_tools
         elo_tools.set_latest_uploaded_document({
             "name": name,
@@ -639,8 +597,6 @@ def process_chat_attachment(
             f"--- Fim do conteúdo extraído ({name}) ---\n\n"
             f"{trailing_prompt}"
         )
-        if mcp_notice:
-            formatted = f"{mcp_notice}\n{formatted}"
         import elo_tools
         elo_tools.set_latest_uploaded_document({
             "name": name,
@@ -660,8 +616,6 @@ def process_chat_attachment(
         f"--- Fim do conteúdo do arquivo ({name}) ---\n\n"
         f"{trailing_prompt}"
     )
-    if mcp_notice:
-        formatted = f"{mcp_notice}\n{formatted}"
     import elo_tools
     elo_tools.set_latest_uploaded_document({
         "name": name,

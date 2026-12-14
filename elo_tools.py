@@ -4948,6 +4948,9 @@ def open_browser_url(url: str, query: str = "", browser: str = "chrome") -> str:
         encoded = urllib.parse.quote(raw_target)
         target = f"https://www.google.com/search?q={encoded}"
 
+    # A URL entra numa linha de comando: aspas e controles não podem escapar do argumento.
+    target = "".join(ch for ch in target if ch.isprintable()).replace('"', "%22")
+
     recent_msg = _check_recent_launch_guard(target)
     if recent_msg:
         return f"Sucesso: '{target}' já foi aberta no navegador há instantes (evitando aba duplicada)."
@@ -4966,7 +4969,8 @@ def open_browser_url(url: str, query: str = "", browser: str = "chrome") -> str:
             launched_with = "Microsoft Edge"
             _ensure_window_raised(process_hints=("msedge.exe",), title_hint="")
         else:
-            launch_on_user_desktop(f'cmd.exe /c start "" "{target}"')
+            # Sem cmd.exe: o manipulador de URL do Windows recebe o texto sem interpretar metacaracteres.
+            launch_on_user_desktop(f'rundll32.exe url.dll,FileProtocolHandler {target}')
             launched_with = "Navegador do Sistema"
             _ensure_window_raised(process_hints=(), title_hint="")
         _record_launch_guard(target, f"Sucesso: Página '{target}' aberta no {launched_with}.")

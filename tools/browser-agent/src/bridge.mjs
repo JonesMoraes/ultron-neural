@@ -150,7 +150,19 @@ const ELEMENT_DISCOVERY_HELPER_JS = `
     return best;
   }
 
+  // Senhas, códigos de uso único e dados de cartão nunca saem da página.
+  function __sol_isProtected(el) {
+    const type = String((el && el.type) || '').toLowerCase();
+    const ac = String((el && el.getAttribute && el.getAttribute('autocomplete')) || '').toLowerCase();
+    return type === 'password' ||
+      ['current-password', 'new-password', 'one-time-code', 'cc-number', 'cc-csc'].some(t => ac.split(/\\s+/).includes(t));
+  }
+
   function __sol_labelOf(el) {
+    if (__sol_isProtected(el)) {
+      // Retorna antes de qualquer acesso a el.value.
+      return String(el.getAttribute('aria-label') || el.getAttribute('placeholder') || '[campo protegido]').slice(0, 120);
+    }
     const imgAlt = el.querySelector && el.querySelector('img[alt]') ? el.querySelector('img[alt]').getAttribute('alt') : '';
     return String(
       el.innerText ||
@@ -1135,7 +1147,7 @@ export class BrowserBridge {
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
 
-        return { success: true, value: el.value, submitted: ${Boolean(submit)}, coords: [x, y], hasForm: Boolean(el.form) };
+        return { success: true, value: __sol_isProtected(el) ? '[campo protegido]' : el.value, submitted: ${Boolean(submit)}, coords: [x, y], hasForm: Boolean(el.form) };
       })()
     `;
 

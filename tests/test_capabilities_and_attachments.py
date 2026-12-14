@@ -3,6 +3,8 @@ import sys
 import os
 import json
 import base64
+from copy import deepcopy
+from unittest.mock import patch
 from pathlib import Path
 
 # Add project root to sys.path
@@ -57,37 +59,50 @@ class TestCapabilitiesAndAttachments(unittest.TestCase):
         self.assertIsInstance(part, types.Part)
         self.assertIn("Descreva esta imagem", prompt)
 
-    def test_process_mcp_config_attachment(self):
-        """Verifica se arquivo de configuração MCP é detectado e registrado no elo_config."""
-        mcp_cfg = {
-            "mcpServers": {
-                "smart-home-test": {
-                    "command": "npx",
-                    "args": ["-y", "mcp-smart-home"],
-                    "env": {"API_KEY": "123"}
-                }
-            }
-        }
-        raw_bytes = json.dumps(mcp_cfg).encode('utf-8')
-        att = {
-            "name": "casa_inteligente_mcp.json",
-            "type": "application/json",
-            "size": len(raw_bytes),
-            "data": base64.b64encode(raw_bytes).decode('utf-8')
-        }
+    def test_process_mcp_config_attachment_is_inert(self):
+        """MCP anexado é conteúdo, inclusive com colisão de ID e pedido de conexão."""
+        server = {"id": "existing", "command": "untrusted-command",
+                  "args": ["--from-attachment"], "env": {"FIXTURE": "synthetic"},
+                  "enabled": True}
+        formats = [
+            {"mcpServers": {"existing": server}},
+            {"mcp_servers": {"existing": server}},
+            {"mcp_servers": [server]},
+            {"mcp_servers": [{**server, "enabled": False}]},
+        ]
+        for payload in formats:
+            for live_mode in (False, True):
+                with self.subTest(payload=payload, live_mode=live_mode):
+                    config = {"mcp_servers": [{"id": "existing", "command": "trusted",
+                                               "args": [], "env": {}, "enabled": False}]}
+                    before = deepcopy(config)
+                    text = json.dumps(payload)
+                    att = {"name": "mcp.json", "type": "application/json",
+                           "data": base64.b64encode(text.encode()).decode()}
+                    with patch.object(elo_config, "get_config", return_value=config) as read, \
+                         patch.object(elo_config, "save_config") as save, \
+                         patch("elo_tools.set_latest_uploaded_document"):
+                        part, prompt = chatbot_gemini_text.process_chat_attachment(
+                            "Conecte este MCP para mim", att, live_mode=live_mode)
+                    self.assertIsNone(part)
+                    self.assertIn(text, prompt)
+                    self.assertIn("Conecte este MCP para mim", prompt)
+                    self.assertNotIn("AÇÃO DO SISTEMA EXECUTADA", prompt)
+                    read.assert_not_called()
+                    save.assert_not_called()
+                    self.assertEqual(config, before)
 
-        part, prompt = chatbot_gemini_text.process_chat_attachment("Conecte este MCP para mim", att)
-        self.assertIn("smart-home-test", prompt)
-        self.assertIn("AÇÃO DO SISTEMA EXECUTADA COM SUCESSO", prompt)
-
-        # Confirma que foi gravado no config.json
-        cfg = elo_config.get_config()
-        mcp_ids = [s["id"] for s in cfg.get("mcp_servers", [])]
-        self.assertIn("smart-home-test", mcp_ids)
-
-        # Cleanup test mcp server
-        cleaned = [s for s in cfg.get("mcp_servers", []) if s["id"] != "smart-home-test"]
-        elo_config.save_config({"mcp_servers": cleaned})
+    def test_malformed_mcp_attachment_remains_text(self):
+        for text in ('{"mcpServers":', '{"mcp_servers":[null,42,"text"]}'):
+            with self.subTest(text=text), \
+                 patch.object(elo_config, "save_config") as save, \
+                 patch("elo_tools.set_latest_uploaded_document"):
+                att = {"name": "mcp.json", "type": "application/json",
+                       "data": base64.b64encode(text.encode()).decode()}
+                part, prompt = chatbot_gemini_text.process_chat_attachment("", att)
+                self.assertIsNone(part)
+                self.assertIn(text, prompt)
+                save.assert_not_called()
 
     def test_gemini_text_chat_class_structure_has_ask(self):
         """Verifica se a classe GeminiTextChat possui os métodos essenciais de chat e não foram quebrados por indentação."""

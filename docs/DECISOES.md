@@ -41,3 +41,10 @@ Formato: `## D-NNN – AAAA-MM-DD – título` com **Decisão**, **Alternativas 
 - **Alternativas descartadas:** recriar regras/documentos já versionados; tratar todo pacote em cache como conectado; instalar integrações sem necessidade concreta.
 - **Motivo:** cumprir a colaboração com mudanças mínimas e sem depender de contas externas. Hook Git pre-commit continua opcional e depende de aprovação específica.
 - **Status:** ativa.
+
+## D-006 – 2026-12-14 – Anexos não autorizam configuração MCP
+
+- **Decisão:** process_chat_attachment trata arquivos como dados, inclusive JSON com mcpServers/mcp_servers. Não cadastra, substitui nem habilita servidores; configuração continua no fluxo explícito do painel.
+- **Alternativas descartadas:** habilitar automaticamente ou importar silenciosamente como disabled, pois ambas alteram configuração durante análise de conteúdo.
+- **Motivo:** correção S4-R07 autorizada pelo usuário. Um documento pode conter comandos de terceiro e IDs já existentes; anexar/analisar não deve conceder execução ou sobrescrita.
+- **Status:** ativa.

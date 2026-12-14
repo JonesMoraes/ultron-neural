@@ -42,3 +42,38 @@ Formato:
 - **Motivo:** eliminar falso positivo em texto português e concluir a validação após o último ajuste.
 - **Como validar:** oito cenários de regressão passaram. Suítes completas repetidas, em ordem: Python com ELO_DATA_DIR temporário — 749 testes, OK, um ignorado; Node — 231 passaram, zero falhas. Logs locais em `.agent-backup/collab-python-final.log` e `collab-node-final.log`. Validadores e sincronização conferidos novamente após o HANDOFF final.
 - **Commit relacionado:** base `338c6d8`; sem commit nesta sessão. Pendentes apenas disparo automático no Claude Code real e decisões opcionais registradas no HANDOFF.
+
+
+## 2026-12-14 18:40 – [Claude] – Lote 1 dos reparos da auditoria (S4-P01, S4-R08)
+
+- **Resumo:** browser-agent deixa de ler/retornar valores de campos protegidos; fallback de abertura de URL não passa mais por `cmd.exe` e neutraliza aspas/controles.
+- **Arquivos tocados:** `tools/browser-agent/src/bridge.mjs`, `elo_tools.py`, dois testes novos, `docs/HANDOFF.md` e este diário.
+- **Motivo:** usuário pediu para iniciar os reparos por etapas.
+- **Como validar:** Python 754 testes OK (um ignorado); Node 233 passaram.
+- **Commit relacionado:** base `259e4b1`; sem commit.
+
+## 2026-12-14 19:15 – [Codex] – Autocomplete protegido e regressões de snapshot/digitação
+
+- **Resumo:** corrigida a separação de tokens autocomplete por whitespace, preservando a proteção anterior do Claude. As expressões geradas de snap/type são executadas em JSDOM, com getter que denuncia leitura sensível e validação do preenchimento real pelo setter.
+- **Arquivos tocados:** tools/browser-agent/src/bridge.mjs, tests/test_snapshot_protected_fields.test.mjs, docs/HANDOFF.md e esta entrada append-only.
+- **Motivo:** usuário autorizou corrigir a pendência da revisão e executar testes, sem commit.
+- **Como validar:** 55 regressões específicas passaram após reproduzir a falha no código antigo; Python completo com ELO_DATA_DIR temporário: 754 testes, OK, um ignorado; Node completo com concorrência 1: 286 passaram, zero falhas. git diff --check sem erros. Builds não aplicáveis; validadores de contexto executados ao encerrar.
+- **Limites:** sem navegador real; sem reiniciar browser-agent; alterações anteriores preservadas. Backup do HANDOFF anterior em .agent-backup/codex-autocomplete-handoff-20261214-1915.md.
+- **Commit relacionado:** main / 259e4b1; nenhum commit realizado ou autorizado nesta sessão.
+
+## 2026-12-14 20:25 – [Codex] – Anexos MCP inertes e HTML seguro nos HUDs
+
+- **Resumo:** removidos cadastro/habilitação MCP por anexos e avisos de ativação. Lousa escapa texto antes do Markdown; subagentes escapam textos/atributos nas fases iniciais/atualizadas e limitam percentual. D-006 acrescentada.
+- **Arquivos tocados:** chatbot_gemini_text.py, frontend/src/main.ts, tests/test_capabilities_and_attachments.py, tests/frontend-blackboard-subagent-security.test.mjs, docs/HANDOFF.md, docs/CHANGELOG_AGENTES.md e docs/DECISOES.md. frontend/dist atualizado somente via build.
+- **Motivo:** usuário autorizou corrigir S4-R07/S4-F01 e rodar testes, sem commit.
+- **Como validar:** oito testes específicos Python e quatro Node aprovados; build frontend OK; suíte Python com ELO_DATA_DIR temporário: 755 testes, OK, um ignorado; suíte Node concorrência 1: 290 passaram. Diff e validadores de contexto conferidos ao encerrar.
+- **Limites:** sem navegador real ou reinício do backend; nenhuma alteração nas permissões ou servidores existentes. Lotes anteriores preservados. Próxima prioridade proposta: S4-R02.
+- **Commit relacionado:** main / 259e4b1; nenhum commit nesta sessão.
+
+## 2026-12-14 20:34 – [Codex] – Publicação autorizada dos lotes de segurança
+
+- **Resumo:** usuário autorizou commit e push dos lotes concluídos de browser-agent/navegação, autocomplete, anexos MCP e HTML dos HUDs.
+- **Arquivos tocados:** contexto de publicação no HANDOFF e esta entrada; fontes/testes permanecem na versão já validada.
+- **Como validar:** build frontend OK; Python 755 testes, um ignorado; Node 290 aprovados. Fetch confirmou HEAD e origin/main alinhados antes do commit; diff e validadores de contexto conferidos. Resultado de commit/push conferido no Git ao finalizar, sem antecipar sucesso remoto.
+- **Commit relacionado:** base 259e4b1; consultar o commit desta entrega em git log. Não incluir backups ou arquivos gerados ignorados.
+- **Pendência preservada:** próxima prioridade proposta S4-R02, que depende de nova autorização para implementação.
