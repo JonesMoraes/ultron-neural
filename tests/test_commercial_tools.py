@@ -7,18 +7,16 @@ import unittest
 import json
 from unittest.mock import patch
 
+from isolated_env import isolated_env
+
 APP = Path(os.environ.get('ELO_TEST_ROOT', str(Path(__file__).resolve().parents[1])))
 sys.path.insert(0, str(APP))
 
 class ToolTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        # Windows process creation requires SYSTEMROOT. Keep only this OS
-        # prerequisite, not personal API environment or profiles.
         test_env = {'ELO_DATA_DIR': self.temp.name}
-        if os.name == 'nt' and os.environ.get('SYSTEMROOT'):
-            test_env['SYSTEMROOT'] = os.environ['SYSTEMROOT']
-        self.env = patch.dict(os.environ, test_env, clear=True)
+        self.env = isolated_env(test_env)
         self.env.start()
         self.assertTrue((APP / 'elo_tools.py').exists(), 'Ferramentas comerciais ainda não disponíveis')
         self._saved_modules = {

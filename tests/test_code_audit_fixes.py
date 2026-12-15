@@ -8,6 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from isolated_env import isolated_env
+
 APP = Path(os.environ.get("ELO_TEST_ROOT", str(Path(__file__).resolve().parents[1])))
 if str(APP) not in sys.path:
     sys.path.insert(0, str(APP))
@@ -17,9 +19,7 @@ class CodeAuditRegressionTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="elo-audit-")
         test_env = {"ELO_DATA_DIR": self.temp.name}
-        if os.name == "nt" and os.environ.get("SYSTEMROOT"):
-            test_env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
-        self.env = patch.dict(os.environ, test_env, clear=True)
+        self.env = isolated_env(test_env)
         self.env.start()
         self._saved = {
             name: sys.modules.pop(name, None)

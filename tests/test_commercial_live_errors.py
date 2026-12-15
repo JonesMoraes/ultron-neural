@@ -9,11 +9,13 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from isolated_env import isolated_env
+
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 
 class LiveErrorTests(unittest.TestCase):
     def test_live_initialization_and_connection_failures_are_reported_without_private_details(self):
-        with tempfile.TemporaryDirectory() as data, patch.dict(os.environ,{'ELO_DATA_DIR':data},clear=True):
+        with tempfile.TemporaryDirectory() as data, isolated_env({'ELO_DATA_DIR':data}):
             saved_ws = sys.modules.pop('ws_server', None)
             def _restore_ws_init():
                 if saved_ws is None:
@@ -61,7 +63,7 @@ class LiveErrorTests(unittest.TestCase):
                     self.assertEqual(ws._current_state,'idle')
 
     def test_live_rate_limit_reports_clear_message_without_private_details(self):
-        with tempfile.TemporaryDirectory() as data, patch.dict(os.environ,{'ELO_DATA_DIR':data},clear=True):
+        with tempfile.TemporaryDirectory() as data, isolated_env({'ELO_DATA_DIR':data}):
             saved_ws = sys.modules.pop('ws_server', None)
             def _restore_ws_init():
                 if saved_ws is None:

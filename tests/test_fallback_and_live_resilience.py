@@ -10,6 +10,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from isolated_env import isolated_env
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -35,7 +37,7 @@ class TestFallbackAndLiveResilience(unittest.TestCase):
             env_patch = {"ELO_DATA_DIR": str(data)}
             if os.name == "nt" and os.environ.get("SYSTEMROOT"):
                 env_patch["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
-            with patch.dict(os.environ, env_patch, clear=True):
+            with isolated_env(env_patch):
                 old_cfg = elo_config.CONFIG_PATH
                 old_env = elo_config.ENV_PATH
                 old_soul = elo_config.SOUL_PATH
@@ -85,7 +87,7 @@ class TestFallbackAndLiveResilience(unittest.TestCase):
             env_patch = {"ELO_DATA_DIR": str(data), "ELO_GOOGLE_API_KEY": "AIzaSyLiveFallbackKey1111"}
             if os.name == "nt" and os.environ.get("SYSTEMROOT"):
                 env_patch["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
-            with patch.dict(os.environ, env_patch, clear=True):
+            with isolated_env(env_patch):
                 tried_live_models = []
 
                 async def fake_run_once(ws, client, model, config, persona, voice, **kwargs):
@@ -159,7 +161,7 @@ class TestFallbackAndLiveResilience(unittest.TestCase):
             env_patch = {"ELO_DATA_DIR": str(data), "ELO_GOOGLE_API_KEY": "AIzaSyLiveReconnKey1111"}
             if os.name == "nt" and os.environ.get("SYSTEMROOT"):
                 env_patch["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
-            with patch.dict(os.environ, env_patch, clear=True):
+            with isolated_env(env_patch):
                 calls = []
 
                 async def fake_run_once(ws, client, model, config, persona, voice, **kwargs):

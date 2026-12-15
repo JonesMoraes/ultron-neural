@@ -6,12 +6,14 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from isolated_env import isolated_env
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 class CreatorLoyaltyTests(unittest.TestCase):
     def test_inviolable_loyalty_and_creator_directives_are_injected(self):
-        with tempfile.TemporaryDirectory() as data, patch.dict(os.environ, {'ELO_DATA_DIR': data}, clear=True):
+        with tempfile.TemporaryDirectory() as data, isolated_env({'ELO_DATA_DIR': data}):
             saved = {
                 name: sys.modules.pop(name, None)
                 for name in ('elo_config', 'chatbot_gemini_text')

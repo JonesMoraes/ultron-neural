@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from isolated_env import isolated_env
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -13,7 +15,7 @@ class PersonaTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        env = patch.dict(os.environ, {'ELO_DATA_DIR':self.temp.name}, clear=True)
+        env = isolated_env({'ELO_DATA_DIR':self.temp.name})
         env.start()
         self.addCleanup(env.stop)
         saved = {

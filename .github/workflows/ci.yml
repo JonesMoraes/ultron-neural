@@ -91,6 +91,12 @@ jobs:
           export ELO_DATA_DIR="$(mktemp -d)"
           openssl rand -hex 32 | gnome-keyring-daemon --unlock
           gnome-keyring-daemon --start --components=secrets
+          python - <<'PY'
+          import keyring
+          keyring.set_password("ultron-ci", "probe", "temporary")
+          assert keyring.get_password("ultron-ci", "probe") == "temporary"
+          keyring.delete_password("ultron-ci", "probe")
+          PY
           python -m unittest discover -s tests -p "test_*.py"
           BASH
 

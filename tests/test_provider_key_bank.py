@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from isolated_env import isolated_env
+
 
 APP = Path(__file__).resolve().parents[1]
 if str(APP) not in sys.path:
@@ -16,7 +18,7 @@ class ProviderKeyBankTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='elo-provider-keys-')
         self.data = Path(self.temp.name)
-        self.env = patch.dict(os.environ, {'ELO_DATA_DIR': str(self.data)}, clear=True)
+        self.env = isolated_env({'ELO_DATA_DIR': str(self.data)})
         self.env.start()
         self._saved_modules = {
             name: sys.modules.pop(name, None)

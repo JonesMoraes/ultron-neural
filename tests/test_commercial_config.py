@@ -7,6 +7,8 @@ import unittest
 import sys
 from unittest.mock import patch
 
+from isolated_env import isolated_env
+
 APP = Path(os.environ.get('ELO_TEST_ROOT', str(Path(__file__).resolve().parents[1])))
 sys.path.insert(0, str(APP))
 
@@ -14,7 +16,7 @@ class ConfigTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='elo-config-')
         self.data = Path(self.temp.name)
-        self.env = patch.dict(os.environ, {'ELO_DATA_DIR': str(self.data)}, clear=True)
+        self.env = isolated_env({'ELO_DATA_DIR': str(self.data)})
         self.env.start()
         path = APP / 'elo_config.py'
         self.assertTrue(path.is_file(), 'Configuração comercial ainda não implementada')
