@@ -102,3 +102,11 @@ Formato:
 - **Como validar:** 18 testes específicos e 8 de handoff aprovados. Suíte Python com diretórios temporários externos, 795 testes, quatro ignorados e zero falhas. Node com concorrência 1, 290 aprovados. Sem mudanças de frontend.
 - **Limites:** não altera o cofre nem o isolamento de processos MCP. A primeira suíte detectou título duplicado no HANDOFF da etapa 0, corrigido antes da repetição.
 - **Commit relacionado:** entrega sobre b89d62d em main, com commit e push autorizados.
+
+## 2026-12-15 12:22 - Codex - Diário e memória
+
+- **Resumo:** sete ferramentas extraídas de elo_tools.py para elo_diary_tools.py. As funções públicas e os aliases de navegação foram preservados.
+- **Arquivos tocados:** elo_tools.py, elo_diary_tools.py, tests/test_tool_modules.py, docs/HANDOFF.md e docs/CHANGELOG_AGENTES.md.
+- **Motivo:** separar o comportamento do diário e da memória do registro central e dos callbacks do HUD.
+- **Como validar:** unittest discover com dados temporários e Node com concorrência 1. Python com 817 testes, quatro ignorados e zero falhas. Node serial com 290 aprovados.
+- **Commit relacionado:** base remota 256f1af.

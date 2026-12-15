@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 import elo_agenda_tools as agenda
 import elo_browser_tools as browser
+import elo_diary_tools as diary
 import elo_file_tools as files
 import elo_integration_tools as integrations
 import elo_map_tools as maps
@@ -54,6 +55,13 @@ class ToolModuleTests(unittest.TestCase):
             "start_telegram_gateway": [],
             "stop_telegram_gateway": [],
             "get_telegram_gateway_status": [],
+            "recall_memory": ["query"],
+            "get_memory_status": [],
+            "compact_memory_now": [],
+            "record_diary_entry": ["title", "content", "category", "tags"],
+            "search_diary_notes": ["query"],
+            "toggle_diary_drawer": ["open_drawer", "category", "search_query"],
+            "delete_diary_entry": ["filename", "title"],
         }
         for name, params in cases.items():
             with self.subTest(name=name):
@@ -62,6 +70,30 @@ class ToolModuleTests(unittest.TestCase):
                 self.assertIs(catalog[name], tool)
                 self.assertEqual(list(inspect.signature(tool).parameters), params)
                 self.assertTrue(inspect.getdoc(tool))
+
+    def test_diary_aliases_share_the_public_drawer_hook(self):
+        for alias in ("navigate_diary", "open_diary_drawer"):
+            self.assertIs(elo_tools.TOOL_REGISTRY[alias], elo_tools.toggle_diary_drawer)
+
+    def test_diary_deletion_only_notifies_for_deleted_entries(self):
+        notify = Mock()
+        with patch("elo_diary.delete_diary_note") as delete:
+            delete.return_value = {"status": "not_found"}
+            diary.delete_diary_entry(title="Teste", on_hud=notify)
+            notify.assert_not_called()
+            deleted = {"status": "deleted", "filename": "teste.md"}
+            delete.return_value = deleted
+            diary.delete_diary_entry(filename="teste.md", on_hud=notify)
+            delete.assert_called_with(filename="teste.md", title="")
+            notify.assert_called_once_with({"type": "diary_hud", "action": "deleted", "entry": deleted})
+
+    def test_compaction_keeps_recent_turns_without_cloud_credentials(self):
+        import elo_memory
+
+        with patch.object(elo_memory, "_resolve_active_gemini_key", return_value=""), \
+                patch.object(elo_memory, "compact_session", return_value={"reason": "sem turnos"}) as compact:
+            self.assertIn("sem turnos", diary.compact_memory_now())
+            compact.assert_called_once_with(keep_recent=elo_memory.KEEP_RECENT_TURNS, client=None)
 
     def test_document_heading_escapes_plain_text(self):
         result = elo_tools._markdown_to_document_html("# A & B")
