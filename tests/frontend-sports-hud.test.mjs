@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {setupHud} from './hud-test-utils.mjs';
-const setup = t => setupHud(t,'function showHolographicScoreboard(',
-  '// ── Holographic Multimodal Media HUD', 'hudSportsContainer',
-  'let hudSportsTimer=null, hudSportsExitTimer=null;');
+import {setupCard} from './hud-test-utils.mjs';
+const setup = t => setupCard(t, 'sports');
 test('sports logos have validated sources and no inline handlers', t => {
   const {w,hud}=setup(t);
   for(const logo of ['javascript:alert(1)','data:text/html,x','https://u:p@example.org/a.png']) {

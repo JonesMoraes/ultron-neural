@@ -1,18 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {setupHud} from './hud-test-utils.mjs';
+import {setupCard} from './hud-test-utils.mjs';
 
 const VALID_DATA_URI =
   'data:image/jpeg;base64,' + Buffer.from('fake-jpeg-bytes').toString('base64');
 
 test('image HUD prefers validated image_data_url over flaky external image_url', t => {
-  const {w, hud} = setupHud(
-    t,
-    'function showHolographicImage(',
-    'function showHolographicNews(',
-    'hudMediaContainer',
-    'interface ImageHudData{query?:string;image_url?:string;image_data_url?:string;thumbnail?:string;title?:string;source?:string;caption?:string;url?:string;}',
-  );
+  const {w, hud} = setupCard(t, 'media');
 
   w.showHolographicImage({
     query: 'planeta Terra',

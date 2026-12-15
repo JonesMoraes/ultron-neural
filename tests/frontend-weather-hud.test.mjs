@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {setupHud} from './hud-test-utils.mjs';
-const setup = t => setupHud(t,'function renderWeatherCelestialIcon(',
-  '(window as unknown as {', 'hudMediaContainer');
+import {setupCard} from './hud-test-utils.mjs';
+const setup = t => setupCard(t, 'weather');
 const base={location:'Cidade, Estado',temp_c:25,feels_like_c:26,temp_min:20,temp_max:30,
   condition_text:'Céu limpo',icon_type:'sun',is_day:true,humidity:50,wind_kmh:10,rain_prob:0,rain_mm:0};
 test('weather metadata cannot create executable elements', t => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {setupHud} from './hud-test-utils.mjs';
-const setup = t => setupHud(t, 'function showHolographicLocalMedia(', 'interface SmartHomeDeviceItem', 'hudMediaContainer');
+import {setupCard} from './hud-test-utils.mjs';
+const setup = t => setupCard(t, 'media');
 const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=';
 for (const file_type of ['image','pdf']) test(`local ${file_type} preview names paths details and alt text remain inert`, t => {
   const {w,hud} = setup(t);

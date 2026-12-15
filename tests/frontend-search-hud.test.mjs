@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {setupHud} from './hud-test-utils.mjs';
-const setup = t => setupHud(t, 'function showHolographicWebSearch(', '// ── Holographic Clock', 'hudSearchContainer');
+import {setupCard} from './hud-test-utils.mjs';
+const setup = t => setupCard(t, 'search');
 test('search query and result metadata remain literal without extra DOM elements', t => {
   const {w,hud} = setup(t);
   const bad = '<img src=x onerror="bad()"><script>bad()</script>';

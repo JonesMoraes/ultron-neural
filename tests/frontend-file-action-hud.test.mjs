@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {setupHud} from './hud-test-utils.mjs';
-const setup = t => setupHud(t, 'function showHolographicFileAction(', '// ── Holographic Sports', 'hudFileActionContainer');
+import {setupCard} from './hud-test-utils.mjs';
+const setup = t => setupCard(t, 'file-action');
 const bad = 'Nome" onmouseover="bad()"><img src=x onerror="bad()">';
 for (const [action,data] of [
   ['create_document',{filename:bad}], ['delete_item',{item_name:bad,extension:bad}],

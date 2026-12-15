@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {setupHud} from './hud-test-utils.mjs';
-const setup = t => setupHud(t, 'function showHolographicImage(', 'function showHolographicNews(', 'hudMediaContainer');
+import {setupCard} from './hud-test-utils.mjs';
+const setup = t => setupCard(t, 'media');
 const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=';
 test('image projection metadata cannot create markup or inline handlers', t => {
   const {w,hud} = setup(t);

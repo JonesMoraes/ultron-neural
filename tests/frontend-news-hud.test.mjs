@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {setupHud} from './hud-test-utils.mjs';
-const setup = t => setupHud(t, 'function showHolographicNews(', 'function showHolographicLocalMedia(', 'hudMediaContainer');
+import {setupCard} from './hud-test-utils.mjs';
+const setup = t => setupCard(t, 'media');
 test('news metadata and thumbnail attributes do not create executable markup', t => {
   const {w,hud} = setup(t);
   const bad = '<img src=x onerror="bad()"><script>bad()</script>';

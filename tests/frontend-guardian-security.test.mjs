@@ -1,22 +1,11 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
 import test from 'node:test';
-const require=createRequire(new URL('../frontend/package.json',import.meta.url));
-const {JSDOM}=require('jsdom');
-const ts=require('typescript');
-const source=readFileSync(new URL('../frontend/src/main.ts',import.meta.url),'utf8');
-const begin=source.indexOf('function showHolographicGuardianSecurity(');
-const finish=source.indexOf('// ── Holographic Weather',begin);
-const escape=source.slice(source.indexOf('function escapeDiaryText('),source.indexOf('interface DiaryHudData'));
-const code=ts.transpileModule(source.slice(begin,finish)+escape,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-function setup(t,data){
-  const dom=new JSDOM('<div id="hud"></div>',{runScripts:'outside-only'});
-  t.after(()=>dom.window.close());
-  const w=dom.window;
-  Object.assign(w,{hudMediaContainer:w.document.getElementById('hud'),hudMediaTimer:null,hudMediaExitTimer:null,
-    clearAllHuds(){w.hudMediaContainer.textContent='';},playSound(){},applyState(){},setTimeout(){return 1;},clearTimeout(){}});
-  w.eval(code);w.showHolographicGuardianSecurity(data);return w.hudMediaContainer;
+import {setupHud} from './hud-test-utils.mjs';
+
+function setup(t, data) {
+  const {w, hud} = setupHud(t, 'function showHolographicGuardianSecurity(', '(window as unknown as {', 'hudMediaContainer');
+  w.showHolographicGuardianSecurity(data);
+  return hud;
 }
 test('Guardian missing telemetry never fabricates clean metrics or thirteen services',t=>{
   const hud=setup(t,{});
