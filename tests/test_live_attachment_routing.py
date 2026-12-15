@@ -413,7 +413,10 @@ class LiveAttachmentRoutingTests(unittest.TestCase):
                 "finishReason": "STOP",
             }]})
 
-        options = dict(chatbot_gemini_text._chat_http_options(), client_args={"transport": httpx.MockTransport(gemini)})
+        # O SDK cria os dois clientes, mesmo quando o chat usa apenas o síncrono.
+        options = dict(chatbot_gemini_text._chat_http_options(),
+                       client_args={"transport": httpx.MockTransport(gemini)},
+                       async_client_args={"transport": httpx.MockTransport(gemini)})
         chatbot_gemini_text.reset_model_cooldowns()
         self.addCleanup(chatbot_gemini_text.reset_model_cooldowns)
         with patch.object(chatbot_gemini_text, "_chat_http_options", return_value=options), \

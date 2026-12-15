@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 import threading
 import uuid
-from urllib.parse import urlsplit
+from mcp_runtime import NOTION_MCP_URL, validate_mcp_endpoint
 from commercial_paths import get_data_dir
 from secret_store import read_secrets, write_secrets
 from elo_reasoning import public_settings, update_settings
@@ -733,7 +733,7 @@ def get_config(mask_secrets=True):
                 'action_effects':cfg.get('action_effects', copy.deepcopy(DEFAULTS['action_effects'])),
                 'performance':cfg.get('performance', copy.deepcopy(DEFAULTS['performance']))}
 
-def save_config(updates):
+def save_config(updates, *, _verified_launcher=None):
     if not isinstance(updates, dict):
         raise ValueError('Configuração precisa ser um objeto.')
     with LOCK:
@@ -814,6 +814,8 @@ def save_config(updates):
             if not isinstance(servers, list):
                 raise ValueError('MCPs devem ser uma lista.')
             cleaned, envs, ids = [], {}, set()
+            previous = {s['id']: s for s in _hydrate_remote_mcp_servers(
+                copy.deepcopy(cfg.get('mcp_servers', [])))}
             for i, item in enumerate(servers):
                 if not isinstance(item, dict):
                     raise ValueError('Cada servidor MCP precisa ser um objeto.')
@@ -824,31 +826,34 @@ def save_config(updates):
                 args, env = item.get('args', []), item.get('env', {})
                 if not isinstance(args,list) or any(not isinstance(a,str) for a in args) or not isinstance(env,dict):
                     raise ValueError('Argumentos/ambiente MCP inválidos.')
+                remote_url = str(item.get('url','')).strip()
+                old = previous.get(ident, {})
+                old_url = str(old.get('url') or '').strip()
+                command = str(item.get('command', ''))
+                launcher_changed = not remote_url and (
+                    command != old.get('command', '') or args != old.get('args', []))
+                # Apenas o reparo interno pode preservar o cofre após testar o novo launcher.
+                require_new_env = (old_url != remote_url or not old or
+                                   (launcher_changed and _verified_launcher != (ident, command, args)))
                 values = {}
                 for name, value in env.items():
                     if not isinstance(value,str) or not isinstance(name,str):
                         raise ValueError('Variáveis MCP precisam ser texto.')
                     if value == MASK:
                         value = secret.get('mcp_env', {}).get(ident, {}).get(name, '')
+                        if value and require_new_env:
+                            raise ValueError('O destino MCP mudou. Informe as credenciais novamente ou remova-as.')
                     values[name] = value
-                remote_url = str(item.get('url','')).strip()
-                if remote_url:
-                    parsed_remote = urlsplit(remote_url)
-                    if (parsed_remote.scheme != 'https' or not parsed_remote.hostname
-                            or parsed_remote.username or parsed_remote.password or parsed_remote.fragment
-                            or len(remote_url) > 512):
-                        raise ValueError('URL MCP remoto inválida; use um endereço HTTPS válido.')
                 auth_header_env = str(item.get('auth_header_env','')).strip()
                 if auth_header_env and not re.fullmatch(r'[A-Z_][A-Z0-9_]{0,79}', auth_header_env):
                     raise ValueError('Nome de variável de autenticação MCP inválido.')
                 auth_mode = str(item.get('auth_mode') or
-                                ('oauth' if ident == 'second-brain' and remote_url == 'https://mcp.notion.com/mcp' else '')).strip().lower()
-                if auth_mode not in ('', 'oauth') or (auth_mode == 'oauth' and ident != 'second-brain'):
-                    raise ValueError('Modo de autenticação MCP inválido.')
+                                ('oauth' if ident == 'second-brain' and remote_url == NOTION_MCP_URL else '')).strip().lower()
+                validate_mcp_endpoint(ident, remote_url, auth_mode, auth_header_env)
                 envs[ident] = values
                 cleaned.append({'id':ident, 'name':str(item.get('name',ident)),
                                 'enabled':item.get('enabled') is True,
-                                'command':str(item.get('command','')), 'args':args,
+                                'command':command, 'args':args,
                                 'url':remote_url,
                                 'auth_header_env':auth_header_env,
                                 'auth_mode':auth_mode})

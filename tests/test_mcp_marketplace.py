@@ -324,6 +324,34 @@ class McpMarketplaceApiTests(unittest.TestCase):
         filesystem = next(p for p in payload["presets"] if p["id"] == "filesystem-mcp")
         self.assertTrue(filesystem["installed"])
 
+    def test_masked_credentials_stay_bound_to_the_saved_destination(self):
+        cfg = self.elo_config
+        for endpoint, change in [
+            ({"url": "https://one.test/mcp"}, {"url": "https://two.test/mcp"}),
+            ({"url": "https://one.test/mcp"}, {"url": "", "command": "local"}),
+            ({"command": "local"}, {"url": "https://one.test/mcp"}),
+            ({"command": "local"}, {"command": "other"}),
+            ({"command": "local"}, {"args": ["other"]}),
+        ]:
+            with self.subTest(endpoint=endpoint, change=change):
+                server = {"id": "sample", "env": {"CUSTOM": "fixture-only"}, **endpoint}
+                public = cfg.save_config({"mcp_servers": [server]})["mcp_servers"][0]
+                self.assertEqual(public["env"]["CUSTOM"], cfg.MASK)
+                cfg.save_config({"mcp_servers": [dict(public, enabled=True)]})
+                original = cfg.get_runtime_mcp_servers()
+                with self.assertRaisesRegex(ValueError, "destino MCP mudou"):
+                    cfg.save_config({"mcp_servers": [{**public, **change}]})
+                self.assertEqual(cfg.get_runtime_mcp_servers(), original)
+                cfg.save_config({"mcp_servers": [{**public, **change, "env": {"CUSTOM": "new-value"}}]})
+                self.assertEqual(cfg.get_runtime_mcp_servers()[0]["env"]["CUSTOM"], "new-value")
+
+    def test_notion_oauth_requires_official_endpoint_and_no_extra_bearer(self):
+        server = {"id": "second-brain", "auth_mode": "oauth", "url": "https://mcp.notion.com/mcp"}
+        for change in ({"url": "https://other.test/mcp"}, {"auth_header_env": "CUSTOM"}):
+            with self.assertRaises(ValueError):
+                self.elo_config.save_config({"mcp_servers": [{**server, **change}]})
+        self.assertEqual(self.elo_config.save_config({"mcp_servers": [server]})["mcp_servers"][0]["auth_mode"], "oauth")
+
     def test_install_remote_preset_persists_endpoint_and_masks_bearer_token(self):
         secret = "ghp_remote_preset_secret_123456"
         status, payload = self._post("/api/mcp/presets/install", {

@@ -7,6 +7,29 @@ import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlsplit
+
+
+NOTION_MCP_URL = 'https://mcp.notion.com/mcp'
+
+
+def validate_mcp_endpoint(ident, url, auth_mode, auth_header_env):
+    """Valida o destino ao salvar e antes de iniciar qualquer transporte."""
+    if auth_mode not in ('', 'oauth') or (auth_mode == 'oauth' and (
+            ident != 'second-brain' or url != NOTION_MCP_URL or auth_header_env)):
+        raise ValueError('Modo de autenticação MCP inválido.')
+    if not url:
+        return
+    try:
+        parsed = urlsplit(url)
+        invalid = (parsed.scheme != 'https' or not parsed.hostname
+                   or parsed.username is not None or parsed.password is not None
+                   or parsed.fragment or parsed.port == 0 or len(url) > 512
+                   or '\\' in url or any(c.isspace() or not c.isprintable() for c in url))
+    except ValueError:
+        invalid = True
+    if invalid:
+        raise ValueError('URL MCP remoto inválida. Use um endereço HTTPS válido.')
 
 
 class MCPRuntime:
@@ -117,7 +140,13 @@ class MCPRuntime:
                                         for c in result.content]}
 
     def _run(self, server, tool=None, arguments=None, servers=None):
-        is_stdio = not str(server.get('url') or '').strip()
+        url = str(server.get('url') or '').strip()
+        try:
+            validate_mcp_endpoint(server.get('id'), url, server.get('auth_mode') or '',
+                                  server.get('auth_header_env'))
+        except ValueError as exc:
+            return {'ok': False, 'code': 'invalid_endpoint', 'error': str(exc)}
+        is_stdio = not url
         stderr = tempfile.TemporaryFile(mode='w+t', encoding='utf-8') if is_stdio else None
         try:
             # Worker also supports callers already running an asyncio loop (Live).
@@ -299,9 +328,7 @@ def repair_mcp_connection(ident: str) -> dict:
                 local = shutil.which(basename)
                 if local:
                     replacement = local, args
-    except RuntimeError as exc:
-        return {**result, "repair_error": str(exc)}
-    except (OSError, ValueError):
+    except (RuntimeError, OSError, ValueError):
         return {**result, "repair_error": "Não foi possível restaurar o executável gerenciado."}
     if replacement is None:
         return result
@@ -322,5 +349,5 @@ def repair_mcp_connection(ident: str) -> dict:
             if item.get("id") == ident:
                 item.update(command=command, args=args)
                 break
-        saved = elo_config.save_config({"mcp_servers": public})
+        saved = elo_config.save_config({"mcp_servers": public}, _verified_launcher=(ident, command, args))
     return {**tested, "repaired": True, "config": saved}

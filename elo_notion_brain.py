@@ -13,7 +13,7 @@ from typing import Any
 from mcp.client.auth import OAuthClientProvider, TokenStorage, OAuthFlowError
 from mcp.shared.auth import AuthorizationCodeResult, OAuthClientMetadata, OAuthToken
 
-NOTION_MCP_URL = "https://mcp.notion.com/mcp"
+from mcp_runtime import NOTION_MCP_URL
 CALLBACK_PATH = "/api/second-brain/oauth-callback"
 PAGE_TITLE = "ULTRON Neural — Memórias"
 MANAGED_FACTS_START = "<!-- ultron:managed-facts:start -->"
