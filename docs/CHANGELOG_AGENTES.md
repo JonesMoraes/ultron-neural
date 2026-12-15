@@ -110,3 +110,11 @@ Formato:
 - **Motivo:** separar o comportamento do diário e da memória do registro central e dos callbacks do HUD.
 - **Como validar:** unittest discover com dados temporários e Node com concorrência 1. Python com 817 testes, quatro ignorados e zero falhas. Node serial com 290 aprovados.
 - **Commit relacionado:** base remota 256f1af.
+
+## 2026-12-15 13:15 - Codex - Roteamento HTTP e contratos do servidor
+
+- **Resumo:** ws_http_routes.py centraliza as regras GET e POST duplicadas em ws_server.py. As rotas exclusivas de cada modo continuam nos respectivos handlers.
+- **Arquivos tocados:** ws_server.py, ws_http_routes.py, tests/test_ws_contracts.py, docs/HANDOFF.md e docs/CHANGELOG_AGENTES.md.
+- **Motivo:** reduzir duplicação mantendo as interfaces de HTTP, Live e HUD.
+- **Como validar:** unittest discover com dados temporários e Node com concorrência 1. Python com 821 testes, quatro ignorados e zero falhas. Node serial com 290 aprovados.
+- **Commit relacionado:** base remota c180632.

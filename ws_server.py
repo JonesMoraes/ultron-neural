@@ -23,6 +23,8 @@ import logging
 import os
 import re
 import sys
+
+import ws_http_routes
 import threading
 import time
 import unicodedata
@@ -5129,70 +5131,7 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path.split("?", 1)[0] == "/api/second-brain/status":
-            _handle_api_second_brain_status(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/second-brain/oauth-callback":
-            _handle_api_second_brain_oauth_callback(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/update/check":
-            _handle_api_update_check(self)
-            return
-        if self.path.split('?', 1)[0] in ('/api/holographic/telemetry', '/api/holographic/family', '/api/holographic/catalog'):
-            _handle_holographic(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/status":
-            _handle_api_status(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/ui/state":
-            _handle_api_ui_state(self, is_post=False)
-            return
-        if self.path.split("?", 1)[0] == "/api/config":
-            _handle_api_config(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/tasks":
-            _handle_api_task_queue(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/memory/facts":
-            _handle_api_memory_facts(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/memory/recent":
-            _handle_api_memory_recent(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/conatus":
-            _handle_api_conatus(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/mcp/presets":
-            _handle_api_mcp_presets(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/mcp/registry/search":
-            _handle_api_mcp_registry_search(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/mcp/image":
-            _handle_api_mcp_image(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/google/status":
-            _handle_api_google_status(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/diary":
-            _handle_api_diary_list(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/diary/note":
-            _handle_api_diary_note(self)
-            return
-        if _dispatch_agenda_get(self, self.path.split("?", 1)[0]):
-            return
-        if self.path.split("?", 1)[0] == "/api/music/list":
-            _handle_api_music_list(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/music/state":
-            _handle_api_music_state(self, is_post=False)
-            return
-        if self.path.split("?", 1)[0] == "/api/music/stream":
-            _handle_api_music_stream(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/doctor/report":
-            _handle_api_doctor_report(self)
+        if ws_http_routes.dispatch_get(self, sys.modules[__name__]):
             return
         if self.path.split("?", 1)[0] in ("/", "/index.html"):
             html = (
@@ -5225,146 +5164,7 @@ class _APIOnlyHandler(_LocalSecurityMixin, http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
-        if self.path.split("?", 1)[0] == "/api/second-brain/connect":
-            _handle_api_second_brain_connect(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/second-brain/pull":
-            _handle_api_second_brain_pull(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/second-brain/sync":
-            _handle_api_second_brain_sync(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/second-brain/disconnect":
-            _handle_api_second_brain_disconnect(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/update/apply":
-            _handle_api_update_apply(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/config/provider-keys/import":
-            _handle_api_provider_key_import(self)
-            return
-        for action in ("activate", "remove", "test"):
-            if self.path.split("?", 1)[0] == f"/api/config/provider-keys/{action}":
-                _handle_api_provider_key_action(self, action)
-                return
-        if self.path.split("?", 1)[0] == "/api/config":
-            _handle_api_config_save(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/config/reasoning/test-key":
-            _handle_api_reasoning_test_key(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/mcp/test":
-            _handle_api_mcp_test(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/mcp/presets/install":
-            _handle_api_mcp_preset_install(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/mcp/registry/install":
-            _handle_api_mcp_registry_install(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/config/sync-bionic":
-            _handle_api_config_sync_bionic(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/config/test-key":
-            _handle_api_config_test_key(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/config/keys/add":
-            _handle_api_config_keys_add(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/config/keys/activate":
-            _handle_api_config_keys_activate(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/config/keys/remove":
-            _handle_api_config_keys_remove(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/config/keys/test":
-            _handle_api_config_test_key(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/config/geocode":
-            _handle_api_config_geocode(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/config/weather/test":
-            _handle_api_config_weather_test(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/mute":
-            _handle_api_mute(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/chat":
-            _handle_api_chat(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/voice-preview":
-            _handle_api_voice_preview(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/tts":
-            _handle_api_tts(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/diary/open-folder":
-            _handle_api_diary_open_folder(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/diary/delete":
-            _handle_api_diary_delete(self)
-            return
-        if _dispatch_agenda_post(self, self.path.split("?", 1)[0]):
-            return
-        if self.path.split("?", 1)[0] == "/api/music/open-folder":
-            _handle_api_music_open_folder(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/music/pick-folder":
-            _handle_api_music_pick_folder(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/music/load-folder":
-            _handle_api_music_load_folder(self)
-            return
-        if self.path.split("?", 1)[0] in ("/api/music/action", "/api/media/action"):
-            _handle_api_music_action(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/music/next":
-            _handle_api_music_next(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/music/prev":
-            _handle_api_music_prev(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/music/state":
-            _handle_api_music_state(self, is_post=True)
-            return
-        if self.path.split("?", 1)[0] == "/api/vision/toggle":
-            _handle_api_vision_toggle(self)
-            return
-        if self.path.split("?", 1)[0] in ("/api/camera/toggle", "/api/vision/camera"):
-            _handle_api_camera_toggle(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/open-external-url":
-            _handle_api_open_external_url(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/tasks":
-            _handle_api_task_queue(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/memory/facts":
-            _handle_api_memory_facts(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/memory/import":
-            _handle_api_memory_import(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/app/remote-start":
-            _handle_api_app_remote_start(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/app/dependencies":
-            _handle_api_app_dependencies(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/app/installer":
-            _handle_api_app_installer(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/app/desktop-shortcut":
-            _handle_api_desktop_shortcut(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/app/client-closed":
-            _handle_api_client_closed(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/doctor/run":
-            _handle_api_doctor_run(self)
-            return
-        if self.path.split("?", 1)[0] == "/api/ui/state":
-            _handle_api_ui_state(self, is_post=True)
+        if ws_http_routes.dispatch_post(self, sys.modules[__name__]):
             return
         self.send_error(404)
 
@@ -5417,76 +5217,13 @@ def _serve_http() -> None:
             return super().send_head()
 
         def do_GET(self):
-            if self.path.split("?", 1)[0] == "/api/second-brain/status":
-                _handle_api_second_brain_status(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/second-brain/oauth-callback":
-                _handle_api_second_brain_oauth_callback(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/update/check":
-                _handle_api_update_check(self)
-                return
-            if self.path.split('?', 1)[0] in ('/api/holographic/telemetry', '/api/holographic/family', '/api/holographic/catalog'):
-                _handle_holographic(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/status":
-                _handle_api_status(self)
+            if ws_http_routes.dispatch_get(self, sys.modules[__name__]):
                 return
             if self.path.split("?", 1)[0] == "/api/tool-policy/catalog":
                 _handle_api_tool_policy_catalog(self)
                 return
             if self.path.split("?", 1)[0] == "/api/file-actions/status":
                 _handle_api_file_actions(self, 'status')
-                return
-            if self.path.split("?", 1)[0] == "/api/ui/state":
-                _handle_api_ui_state(self, is_post=False)
-                return
-            if self.path.split("?", 1)[0] == "/api/config":
-                _handle_api_config(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/tasks":
-                _handle_api_task_queue(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/memory/facts":
-                _handle_api_memory_facts(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/memory/recent":
-                _handle_api_memory_recent(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/conatus":
-                _handle_api_conatus(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/mcp/presets":
-                _handle_api_mcp_presets(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/mcp/registry/search":
-                _handle_api_mcp_registry_search(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/mcp/image":
-                _handle_api_mcp_image(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/google/status":
-                _handle_api_google_status(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/diary":
-                _handle_api_diary_list(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/diary/note":
-                _handle_api_diary_note(self)
-                return
-            if _dispatch_agenda_get(self, self.path.split("?", 1)[0]):
-                return
-            if self.path.split("?", 1)[0] == "/api/music/list":
-                _handle_api_music_list(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/music/state":
-                _handle_api_music_state(self, is_post=False)
-                return
-            if self.path.split("?", 1)[0] == "/api/music/stream":
-                _handle_api_music_stream(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/doctor/report":
-                _handle_api_doctor_report(self)
                 return
             if self.path.split("?", 1)[0] == "/api/telemetry/quota":
                 import elo_quota_sentinel
@@ -5501,155 +5238,16 @@ def _serve_http() -> None:
             super().do_HEAD()
 
         def do_POST(self):
-            if self.path.split("?", 1)[0] == "/api/second-brain/connect":
-                _handle_api_second_brain_connect(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/second-brain/pull":
-                _handle_api_second_brain_pull(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/second-brain/sync":
-                _handle_api_second_brain_sync(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/second-brain/disconnect":
-                _handle_api_second_brain_disconnect(self)
+            if ws_http_routes.dispatch_post(self, sys.modules[__name__]):
                 return
             for action in ('approve', 'cancel', 'undo'):
                 if self.path.split("?", 1)[0] == f"/api/file-actions/{action}":
                     _handle_api_file_actions(self, action)
                     return
-            if self.path.split("?", 1)[0] == "/api/update/apply":
-                _handle_api_update_apply(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/config/provider-keys/import":
-                _handle_api_provider_key_import(self)
-                return
-            for action in ("activate", "remove", "test"):
-                if self.path.split("?", 1)[0] == f"/api/config/provider-keys/{action}":
-                    _handle_api_provider_key_action(self, action)
-                    return
-            if self.path.split("?", 1)[0] == "/api/config":
-                _handle_api_config_save(self)
-                return
             if self.path.split("?", 1)[0] == "/api/telemetry/quota/project":
                 import elo_tools
                 res = elo_tools.get_api_quota_telemetry()
                 _json_response(self, 200, {"ok": True, "result": res})
-                return
-            if self.path.split("?", 1)[0] == "/api/config/reasoning/test-key":
-                _handle_api_reasoning_test_key(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/mcp/test":
-                _handle_api_mcp_test(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/mcp/presets/install":
-                _handle_api_mcp_preset_install(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/mcp/registry/install":
-                _handle_api_mcp_registry_install(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/config/sync-bionic":
-                _handle_api_config_sync_bionic(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/config/test-key":
-                _handle_api_config_test_key(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/config/keys/add":
-                _handle_api_config_keys_add(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/config/keys/activate":
-                _handle_api_config_keys_activate(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/config/keys/remove":
-                _handle_api_config_keys_remove(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/config/keys/test":
-                _handle_api_config_test_key(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/config/geocode":
-                _handle_api_config_geocode(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/config/weather/test":
-                _handle_api_config_weather_test(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/mute":
-                _handle_api_mute(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/chat":
-                _handle_api_chat(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/voice-preview":
-                _handle_api_voice_preview(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/tts":
-                _handle_api_tts(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/diary/open-folder":
-                _handle_api_diary_open_folder(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/diary/delete":
-                _handle_api_diary_delete(self)
-                return
-            if _dispatch_agenda_post(self, self.path.split("?", 1)[0]):
-                return
-            if self.path.split("?", 1)[0] == "/api/music/open-folder":
-                _handle_api_music_open_folder(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/music/pick-folder":
-                _handle_api_music_pick_folder(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/music/load-folder":
-                _handle_api_music_load_folder(self)
-                return
-            if self.path.split("?", 1)[0] in ("/api/music/action", "/api/media/action"):
-                _handle_api_music_action(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/music/next":
-                _handle_api_music_next(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/music/prev":
-                _handle_api_music_prev(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/music/state":
-                _handle_api_music_state(self, is_post=True)
-                return
-            if self.path.split("?", 1)[0] == "/api/vision/toggle":
-                _handle_api_vision_toggle(self)
-                return
-            if self.path.split("?", 1)[0] in ("/api/camera/toggle", "/api/vision/camera"):
-                _handle_api_camera_toggle(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/open-external-url":
-                _handle_api_open_external_url(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/tasks":
-                _handle_api_task_queue(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/memory/facts":
-                _handle_api_memory_facts(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/memory/import":
-                _handle_api_memory_import(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/app/remote-start":
-                _handle_api_app_remote_start(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/app/dependencies":
-                _handle_api_app_dependencies(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/app/installer":
-                _handle_api_app_installer(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/app/desktop-shortcut":
-                _handle_api_desktop_shortcut(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/app/client-closed":
-                _handle_api_client_closed(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/doctor/run":
-                _handle_api_doctor_run(self)
-                return
-            if self.path.split("?", 1)[0] == "/api/ui/state":
-                _handle_api_ui_state(self, is_post=True)
                 return
             if self.path.split("?", 1)[0] == "/api/holographic/project":
                 try:
