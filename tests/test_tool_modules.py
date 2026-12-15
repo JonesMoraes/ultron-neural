@@ -6,6 +6,7 @@ from unittest.mock import Mock
 
 import elo_browser_tools as browser
 import elo_file_tools as files
+import elo_media_tools as media
 import elo_tools
 import elo_window_tools as windows
 
@@ -26,6 +27,15 @@ class ToolModuleTests(unittest.TestCase):
             "minimize_application": ["app_name"],
             "maximize_application": ["app_name"],
             "restore_application": ["app_name"],
+            "run_command": ["command", "timeout_seconds"],
+            "run_powershell": ["command", "timeout_seconds"],
+            "run_python_code": ["code", "timeout_seconds"],
+            "search_web": ["query", "max_results", "deep_search"],
+            "get_weather_and_project": ["location", "state", "day"],
+            "get_current_song_info": [],
+            "list_available_songs": ["folder_hint"],
+            "load_music_folder": ["folder_name_or_path", "copy_to_library"],
+            "control_media_playback": ["action", "target", "volume_percent"],
         }
         for name, params in cases.items():
             with self.subTest(name=name):
@@ -34,6 +44,15 @@ class ToolModuleTests(unittest.TestCase):
                 self.assertIs(catalog[name], tool)
                 self.assertEqual(list(inspect.signature(tool).parameters), params)
                 self.assertTrue(inspect.getdoc(tool))
+
+    def test_media_aliases_share_cooldown_only_for_the_same_sender(self):
+        first, second = Mock(return_value=True), Mock(return_value=True)
+        media._reset_media_transport_cooldown()
+        self.addCleanup(media._reset_media_transport_cooldown)
+        for action, sender in (("next", first), ("pular", first), ("next", second)):
+            media.control_media_playback(action, send_key=sender, on_hud=None, get_volume=Mock())
+        first.assert_called_once()
+        second.assert_called_once()
 
     def test_file_denial_precedes_search_and_preview(self):
         denied = Mock(side_effect=PermissionError("bloqueado"))

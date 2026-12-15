@@ -384,7 +384,7 @@ def read_file(
     start = max(1, start_line)
     end = min(total_lines, max(start, end_line))
 
-    output: List[str] = [f"=== {path.name} (linhas {start} a {end} de {total_lines}, formato: {used_enc}) ==="]
+    output: list[str] = [f"=== {path.name} (linhas {start} a {end} de {total_lines}, formato: {used_enc}) ==="]
     for idx in range(start - 1, end):
         line_content = lines[idx]
         if hasattr(line_content, "rstrip"):
@@ -446,7 +446,7 @@ def list_directory(
     if not root.is_dir():
         return f"Erro: '{directory_path}' não é um diretório."
 
-    entries: List[str] = [f"=== Conteúdo de: {root} ==="]
+    entries: list[str] = [f"=== Conteúdo de: {root} ==="]
 
     def _walk(current: Path, depth: int, prefix: str = "") -> None:
         if depth > max_depth:

@@ -10,8 +10,8 @@ import unittest
 
 
 class ToolLogTests(unittest.TestCase):
-    def check_records(self, operations, expected_count):
-        source = Path(__file__).resolve().parents[1] / 'elo_tools.py'
+    def check_records(self, operations, expected_count, source_name='elo_tools.py'):
+        source = Path(__file__).resolve().parents[1] / source_name
         tree = ast.parse(source.read_text(encoding='utf-8'))
         statements = []
         for node in ast.walk(tree):
@@ -51,7 +51,9 @@ class ToolLogTests(unittest.TestCase):
         self.check_records(['create_document', 'computer_screenshot', 'computer_crop'], 4)
 
     def test_search_and_news_do_not_log_private_queries_or_errors(self):
-        self.check_records(['image_search', 'news_engine'], 3)
+        operations = ['image_search', 'news_engine']
+        self.check_records(operations, 2)
+        self.check_records(operations, 1, 'elo_search_tools.py')
 
     def test_image_generation_does_not_log_provider_payload_or_model_input(self):
         self.check_records(['generate_image'], 3)

@@ -6,7 +6,6 @@ executar comandos PowerShell, rodar código Python e injetar texto diretamente n
 
 import base64
 import concurrent.futures
-import contextlib
 import ctypes
 from ctypes import wintypes
 import datetime
@@ -29,11 +28,23 @@ import unicodedata
 import urllib.parse
 import urllib.request
 import uuid
-import xml.etree.ElementTree as ET
-from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+import elo_command_tools as _commands
+import elo_media_tools as _media
+from elo_command_tools import _run_powershell_impl, _subprocess_no_window_kwargs
+from elo_media_tools import (
+    _detect_external_playing_music, _send_windows_media_key,
+    _reset_media_transport_cooldown as _reset_media_transport_cooldown,
+    get_active_music_context_hint as get_active_music_context_hint,
+)
+from elo_search_tools import (
+    _OFFICIAL_TECH_DOMAINS, _build_english_companion_query, _create_ddgs_client,
+    _ddgs_news_safe, _ddgs_text_safe, _fetch_bing_news_rss, _fetch_google_news_rss,
+    _google_search_grounding, _has_recency_intent, _parse_search_timestamp,
+    _reset_grounding_cooldown as _reset_grounding_cooldown, _sanitize_search_query,
+)
 import elo_browser_tools as _browser
 import elo_file_tools as _files
 import elo_window_tools as _windows
@@ -47,29 +58,6 @@ from tool_policy import authorize_path
 logger = logging.getLogger("elo_tools")
 
 _INPROCESS_PYTHON_LOCK = threading.Lock()
-
-
-def _subprocess_no_window_kwargs() -> dict[str, Any]:
-    """Suprime janela preta do console ao iniciar subprocessos auxiliares no Windows GUI."""
-    if os.name == "nt":
-        return {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
-    return {}
-
-
-def _create_ddgs_client():
-    """Retorna cliente DDGS suportando tanto pacote 'ddgs' quanto 'duckduckgo_search'."""
-    import warnings
-    try:
-        from ddgs import DDGS
-        return DDGS()
-    except Exception:
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", RuntimeWarning)
-                from duckduckgo_search import DDGS
-                return DDGS()
-        except Exception:
-            return None
 
 
 # ── Caminhos Canônicos do Sistema ────────────────────────────────────────────
@@ -2900,136 +2888,6 @@ def list_directory(directory_path: str = ".", max_depth: int = 2) -> str:
 
 # ── Execução de Código e Terminal (Motor de Execução) ────────────────────────
 
-def _resolve_windows_system_exe(relative_under_system32: str, fallback_name: str) -> str:
-    """Localiza utilitários nativos do Windows mesmo sem PATH completo."""
-    if os.name == "nt":
-        sys_root = Path(os.environ.get("SYSTEMROOT") or os.environ.get("WINDIR") or r"C:\Windows")
-        cand = sys_root / "System32" / relative_under_system32
-        if cand.is_file():
-            return str(cand)
-    return shutil.which(fallback_name) or fallback_name
-
-
-def _kill_process_tree(pid: int) -> None:
-    """Encerra o processo e todos os filhos herdeiros para não travar pipes no Windows."""
-    if not pid:
-        return
-    if os.name == "nt":
-        try:
-            taskkill_exe = _resolve_windows_system_exe("taskkill.exe", "taskkill.exe")
-            subprocess.run(
-                [taskkill_exe, "/F", "/T", "/PID", str(pid)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=5,
-                **_subprocess_no_window_kwargs(),
-            )
-            return
-        except Exception:
-            pass
-    try:
-        os.kill(pid, 9)
-    except Exception:
-        pass
-
-
-def _run_powershell_impl(command: str, timeout_seconds: int = 60) -> str:
-    if not command or not command.strip():
-        return "Erro: Comando vazio fornecido."
-    import elo_file_guard
-    blocked = elo_file_guard.inspect_shell_command(command)
-    if blocked:
-        return f"Erro de segurança: {blocked}"
-
-    try:
-        bounded_timeout = max(1, min(int(timeout_seconds or 60), 90))
-    except (TypeError, ValueError):
-        bounded_timeout = 60
-
-    out_fp = None
-    err_fp = None
-    proc = None
-    try:
-        ps_exe = _resolve_windows_system_exe(r"WindowsPowerShell\v1.0\powershell.exe", "powershell.exe")
-        out_fp = tempfile.TemporaryFile(mode="w+b")
-        err_fp = tempfile.TemporaryFile(mode="w+b")
-        proc = subprocess.Popen(
-            [ps_exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
-            stdin=subprocess.DEVNULL,
-            stdout=out_fp,
-            stderr=err_fp,
-            **_subprocess_no_window_kwargs(),
-        )
-        watchdog_tid = None
-        try:
-            import elo_process_watchdog
-            watchdog_tid = elo_process_watchdog.register_task(
-                name=command[:40],
-                command=command,
-                pid=proc.pid,
-                stall_timeout_seconds=bounded_timeout,
-            )
-        except Exception:
-            pass
-        try:
-            returncode = proc.wait(timeout=bounded_timeout)
-        except subprocess.TimeoutExpired:
-            if watchdog_tid:
-                try:
-                    import elo_process_watchdog
-                    elo_process_watchdog.mark_task_completed(
-                        watchdog_tid,
-                        exit_code=-1,
-                        final_output=f"Timeout {bounded_timeout}s atingido",
-                    )
-                except Exception:
-                    pass
-            _kill_process_tree(proc.pid)
-            try:
-                proc.kill()
-            except Exception:
-                pass
-            try:
-                proc.wait(timeout=2)
-            except Exception:
-                pass
-            return (
-                f"Erro: O comando atingiu o tempo limite de {bounded_timeout}s e foi interrompido. "
-                "Evite usar Start-Process -Wait ou aplicativos gráficos bloqueantes no terminal."
-            )
-
-        out_fp.seek(0)
-        err_fp.seek(0)
-        stdout = out_fp.read().decode("utf-8", errors="replace").strip()
-        stderr = err_fp.read().decode("utf-8", errors="replace").strip()
-        parts: List[str] = []
-        if stdout:
-            parts.append(stdout)
-        if stderr:
-            parts.append(f"[stderr]:\n{stderr}")
-        if not parts:
-            parts.append("Comando executado com sucesso (sem saída de texto).")
-        parts.append(f"[Código de retorno: {returncode}]")
-        if watchdog_tid:
-            try:
-                import elo_process_watchdog
-                elo_process_watchdog.mark_task_completed(
-                    watchdog_tid,
-                    exit_code=returncode,
-                    final_output=stdout or stderr,
-                )
-            except Exception:
-                pass
-        return "\n".join(parts)
-    except Exception as exc:
-        return f"Erro ao executar comando no sistema: {exc}"
-    finally:
-        for fp in (out_fp, err_fp):
-            if fp is not None:
-                try:
-                    fp.close()
-                except Exception:
-                    pass
 
 
 @_tool_hook
@@ -3053,101 +2911,8 @@ def run_powershell(command: str, timeout_seconds: int = 60) -> str:
     return _run_powershell_impl(command, timeout_seconds)
 
 
-def _find_external_python_executable() -> Optional[str]:
-    """Localiza um interpretador Python externo no sistema sem jamais apontar para o executável congelado ULTRON.exe."""
-    try:
-        current_exe = Path(sys.executable).resolve()
-    except Exception:
-        current_exe = None
-
-    for name in ("python", "python3", "py"):
-        candidate = shutil.which(name)
-        if not candidate:
-            continue
-        if "WindowsApps" in candidate and os.name == "nt":
-            try:
-                if Path(candidate).stat().st_size == 0:
-                    continue
-            except Exception:
-                continue
-        try:
-            resolved = Path(candidate).resolve()
-        except Exception:
-            continue
-        if current_exe is not None and resolved == current_exe:
-            continue
-        if resolved.is_file():
-            return str(resolved)
-    return None
-
-
 def _run_python_inprocess(clean_code: str, timeout_seconds: int) -> str:
-    """Fallback seguro para executável autônomo quando não há Python externo instalado no PC."""
-    out_buf = io.StringIO()
-    err_buf = io.StringIO()
-    rc_holder = {"code": 0}
-    exc_holder: dict[str, str] = {}
-
-    def _exec_worker() -> None:
-        acquired = _INPROCESS_PYTHON_LOCK.acquire(timeout=2.0)
-        if not acquired:
-            rc_holder["code"] = 1
-            exc_holder["tb"] = "Outro script Python já está em execução no momento."
-            return
-        try:
-            with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
-                try:
-                    compiled = compile(clean_code, "<elo_python>", "exec")
-                    exec(compiled, {"__name__": "__main__", "__builtins__": __builtins__})
-                except SystemExit as sysex:
-                    if isinstance(sysex.code, int):
-                        rc_holder["code"] = sysex.code
-                    elif sysex.code is None:
-                        rc_holder["code"] = 0
-                    else:
-                        rc_holder["code"] = 1
-                        print(sysex.code, file=sys.stderr)
-                except KeyboardInterrupt:
-                    rc_holder["code"] = 1
-                except Exception:
-                    import traceback
-                    rc_holder["code"] = 1
-                    exc_holder["tb"] = traceback.format_exc()
-        finally:
-            if acquired:
-                try:
-                    _INPROCESS_PYTHON_LOCK.release()
-                except RuntimeError:
-                    pass
-
-    t_start = time.perf_counter()
-    worker = threading.Thread(target=_exec_worker, daemon=True, name="elo-python-runner")
-    worker.start()
-    worker.join(timeout=max(1, int(timeout_seconds)))
-    if worker.is_alive():
-        # Interrompe código Python puro; chamadas nativas bloqueantes só recebem a exceção ao retornar.
-        for _ in range(3):
-            if worker.ident:
-                ctypes.pythonapi.PyThreadState_SetAsyncExc(
-                    ctypes.c_ulong(worker.ident), ctypes.py_object(KeyboardInterrupt))
-            worker.join(timeout=0.5)
-            if not worker.is_alive():
-                return f"Erro: O script Python atingiu o tempo limite de {timeout_seconds}s e foi interrompido."
-        return (f"Erro: O script Python excedeu {timeout_seconds}s e AINDA está em execução "
-                "(operação bloqueante). Reinicie o ULTRON para encerrá-lo.")
-
-    elapsed = round(time.perf_counter() - t_start, 3)
-    stdout = out_buf.getvalue().strip()
-    stderr = (err_buf.getvalue() + ("\n" + exc_holder.get("tb", ""))).strip()
-    parts: List[str] = []
-    if stdout:
-        parts.append(f"=== SAÍDA (STDOUT) ===\n{stdout}")
-    if stderr:
-        parts.append(f"=== ERRO (STDERR) ===\n{stderr}")
-    if not parts:
-        parts.append("Código Python executado com sucesso (sem saída de texto).")
-    parts.append(f"[Status: Código {rc_holder['code']} em {elapsed}s (runtime embarcado)]")
-    return "\n\n".join(parts)
+    return _commands.run_embedded_python(clean_code, timeout_seconds, _INPROCESS_PYTHON_LOCK)
 
 
 @_tool_hook
@@ -3166,63 +2931,11 @@ def run_python_code(code: str, timeout_seconds: int = 60) -> str:
     Returns:
         Saída padrão (stdout), mensagens de erro (stderr), tempo de execução e código de retorno.
     """
-    if not code or not code.strip():
-        return "Erro: Nenhum código Python fornecido."
-
-    clean_code = code.strip()
-    import elo_file_guard
-    blocked = elo_file_guard.inspect_python_code(clean_code)
-    if blocked:
-        return f"Erro de segurança: {blocked}"
-    if getattr(sys, "frozen", False):
-        py_exe = _find_external_python_executable()
-        if not py_exe:
-            return _run_python_inprocess(clean_code, timeout_seconds)
-    else:
-        py_exe = sys.executable
-
-    script_id = uuid.uuid4().hex[:8]
-    temp_dir = Path(tempfile.gettempdir())
-    script_path = temp_dir / f"elo_runner_{script_id}.py"
-
-    try:
-        script_path.write_text(clean_code, encoding="utf-8")
-    except Exception as exc:
-        return f"Erro ao preparar script temporário: {exc}"
-
-    t_start = time.perf_counter()
-    try:
-        proc = subprocess.run(
-            [py_exe, str(script_path)],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout_seconds,
-            cwd=str(DESKTOP_PATH),
-            **_subprocess_no_window_kwargs(),
-        )
-        elapsed = round(time.perf_counter() - t_start, 3)
-        stdout = proc.stdout.strip()
-        stderr = proc.stderr.strip()
-        parts: List[str] = []
-        if stdout:
-            parts.append(f"=== SAÍDA (STDOUT) ===\n{stdout}")
-        if stderr:
-            parts.append(f"=== ERRO (STDERR) ===\n{stderr}")
-        if not parts:
-            parts.append("Código Python executado com sucesso (sem saída de texto).")
-        parts.append(f"[Status: Código {proc.returncode} em {elapsed}s]")
-        return "\n\n".join(parts)
-    except subprocess.TimeoutExpired:
-        return f"Erro: O script Python atingiu o tempo limite de {timeout_seconds}s e foi interrompido."
-    except Exception as exc:
-        return f"Erro ao executar código Python: {exc}"
-    finally:
-        try:
-            script_path.unlink(missing_ok=True)
-        except Exception:
-            pass
+    return _commands.run_python_code(
+        code, timeout_seconds,
+        desktop=DESKTOP_PATH,
+        run_embedded=_run_python_inprocess,
+    )
 
 
 # ── Ferramentas Auxiliares do Sistema e Memória ──────────────────────────────
@@ -5208,332 +4921,6 @@ def _fetch_weather_intel(query: str) -> Optional[dict[str, Any]]:
     return None
 
 
-_RECENCY_SEARCH_TERMS = (
-    "notícia", "notícias", "noticia", "noticias", "news",
-    "último", "última", "últimos", "últimas", "ultimo", "ultima", "ultimos", "ultimas",
-    "mais recente", "recente", "recentes", "novo", "nova", "novos", "novas",
-    "novidade", "novidades", "lançamento", "lançamentos", "lancamento", "lancamentos",
-    "lançou", "lancou", "atualizado", "atualização", "atualizacao", "versão", "versao",
-    "hoje", "agora", "release", "latest", "announced",
-)
-
-_TECH_GLOBAL_TERMS = (
-    "gemini", "openai", "chatgpt", "gpt", "claude", "anthropic", "llama", "meta",
-    "grok", "deepseek", "nvidia", "google", "microsoft", "apple", "android",
-    "python", "llm", "ia", "ai", "modelo", "modelos", "chip", "gpu", "api",
-    "software", "github", "argon", "carbon",
-)
-
-_OFFICIAL_TECH_DOMAINS = (
-    "blog.google", "deepmind.google", "ai.google.dev", "developers.googleblog.com",
-    "openai.com", "anthropic.com", "docs.python.org", "github.com",
-    "learn.microsoft.com", "developer.apple.com", "reuters.com", "apnews.com",
-    "bbc.com", "theverge.com", "techcrunch.com", "arstechnica.com",
-)
-
-
-def _sanitize_search_query(raw_query: str) -> str:
-    """Remove ruído conversacional e data por extenso que derrubam buscadores."""
-    q = (raw_query or "").strip()
-    if not q:
-        return ""
-    months = "janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro"
-    q = re.sub(rf"\b(?:hoje|nesta\s+data|dia)\s+\d{{1,2}}\s+de\s+(?:{months})(?:\s+de\s+\d{{4}})?\b", " ", q, flags=re.IGNORECASE)
-    q = re.sub(rf"\b\d{{1,2}}\s+de\s+(?:{months})(?:\s+de\s+\d{{4}})?\b", " ", q, flags=re.IGNORECASE)
-    q = re.sub(r"\b(?:hoje|agora|recentemente|atualmente|por favor|me diga|quais são os|quais sao os|quais são|quais sao|últimas novidades|ultimas novidades)\b", " ", q, flags=re.IGNORECASE)
-    q = re.sub(r"\s+", " ", q).strip(" ,.-?!")
-    return q or raw_query.strip()
-
-
-def _has_recency_intent(query: str) -> bool:
-    q_low = (query or "").lower()
-    return any(k in q_low for k in _RECENCY_SEARCH_TERMS) or q_low in (
-        "ia", "ai", "inteligencia artificial", "inteligência artificial"
-    )
-
-
-def _build_english_companion_query(clean_query: str) -> str:
-    """Gera consulta complementar curta em inglês para tópicos globais de IA/tech/lançamentos."""
-    q_low = (clean_query or "").lower()
-    if not any(t in q_low for t in _TECH_GLOBAL_TERMS):
-        return ""
-    if any(local_t in q_low for local_t in ("brasil", "prefeitura", "receita federal", "inss", "enem", "sus", "fipe")):
-        return ""
-
-    replacements = [
-        (r"\bintelig[eê]ncia artificial\b", "AI"),
-        (r"\bia\b", "AI"),
-        (r"\b(?:mais recente|mais recentes|[uú]ltimo|[uú]ltima|[uú]ltimos|[uú]ltimas|novo|nova|novos|novas)\b", "latest"),
-        (r"\b(?:lan[cç]amento|lan[cç]amentos|lan[cç]ou|novidade|novidades)\b", "release"),
-        (r"\bmodelos?\b", "model"),
-        (r"\bvers[aã]o\b", "version"),
-        (r"\bnot[ií]cias?\b", "news"),
-        (r"\bap[oó]s\b", ""),
-        (r"\b(?:do|da|dos|das|de|em|na|no|para|com|que|qual|quais)\b", " "),
-    ]
-    en = clean_query
-    for pattern, repl in replacements:
-        en = re.sub(pattern, repl, en, flags=re.IGNORECASE)
-    tokens: list[str] = []
-    seen_tok: set[str] = set()
-    for tok in en.split():
-        low = tok.lower()
-        if low in seen_tok:
-            continue
-        seen_tok.add(low)
-        tokens.append(tok)
-    en_clean = " ".join(tokens[:7]).strip()
-    if not en_clean or en_clean.lower() == clean_query.lower():
-        return ""
-    return en_clean
-
-
-def _parse_search_timestamp(raw_date: str) -> float:
-    val = (raw_date or "").strip()
-    if not val or val.lower() == "hoje":
-        return 0.0
-    try:
-        iso = val.replace("Z", "+00:00")
-        dt = datetime.datetime.fromisoformat(iso)
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=datetime.timezone.utc)
-        return dt.timestamp()
-    except Exception:
-        pass
-    for fmt in ("%d/%m/%Y às %H:%M", "%d/%m/%Y %H:%M", "%d/%m/%Y"):
-        try:
-            dt = datetime.datetime.strptime(val, fmt).replace(tzinfo=datetime.timezone.utc)
-            return dt.timestamp()
-        except Exception:
-            continue
-    return 0.0
-
-
-def _ddgs_text_safe(ddgs: Any, query: str, region: str = "br-pt", timelimit: Optional[str] = None, max_results: int = 5) -> list[dict[str, str]]:
-    if ddgs is None or not query:
-        return []
-    attempts: list[dict[str, Any]] = []
-    if timelimit:
-        attempts.append({"region": region, "timelimit": timelimit, "max_results": max_results})
-    attempts.append({"region": region, "max_results": max_results})
-    attempts.append({"max_results": max_results})
-
-    raw_rows: list[Any] = []
-    for kw in attempts:
-        try:
-            raw_rows = list(ddgs.text(query, **kw) or [])
-            if raw_rows:
-                break
-        except TypeError:
-            continue
-        except Exception:
-            continue
-
-    items: list[dict[str, Any]] = []
-    for r in raw_rows:
-        if not isinstance(r, dict):
-            continue
-        title = (r.get("title") or "").strip()
-        link = (r.get("href") or r.get("link") or "").strip()
-        snippet = (r.get("body") or r.get("snippet") or "").strip()
-        if title or snippet or link:
-            items.append({
-                "title": title or "Sem título",
-                "link": link,
-                "snippet": snippet,
-                "source_type": "ddgs_text",
-                "published_ts": 0.0,
-            })
-    return items
-
-
-def _ddgs_news_safe(ddgs: Any, query: str, region: str = "br-pt", timelimit: Optional[str] = "m", max_results: int = 5) -> list[dict[str, Any]]:
-    if ddgs is None or not query or not hasattr(ddgs, "news"):
-        return []
-    attempts: list[dict[str, Any]] = []
-    if timelimit:
-        attempts.append({"region": region, "timelimit": timelimit, "max_results": max_results})
-    attempts.append({"region": region, "max_results": max_results})
-    attempts.append({"max_results": max_results})
-
-    raw_rows: list[Any] = []
-    for kw in attempts:
-        try:
-            raw_rows = list(ddgs.news(query, **kw) or [])
-            if raw_rows:
-                break
-        except TypeError:
-            continue
-        except Exception:
-            continue
-
-    items: list[dict[str, Any]] = []
-    for r in raw_rows:
-        if not isinstance(r, dict):
-            continue
-        title = (r.get("title") or "").strip()
-        link = (r.get("url") or r.get("href") or "").strip()
-        snippet = (r.get("body") or r.get("snippet") or "").strip()
-        date_raw = (r.get("date") or "").strip()
-        ts = _parse_search_timestamp(date_raw)
-        date_label = ""
-        if ts > 0:
-            date_label = datetime.datetime.fromtimestamp(ts, tz=datetime.timezone.utc).strftime("%d/%m/%Y")
-        source_name = (r.get("source") or "").strip()
-        if title or snippet or link:
-            items.append({
-                "title": f"[{source_name}] {title}" if source_name and not title.startswith("[") else (title or "Notícia Web"),
-                "link": link,
-                "snippet": snippet,
-                "date": date_label,
-                "published_ts": ts,
-                "source_type": "ddgs_news",
-            })
-    return items
-
-
-_GROUNDING_COOLDOWN_SEC = 45.0
-_grounding_cooldown_lock = threading.Lock()
-_grounding_cooldown_until = 0.0
-
-
-def _reset_grounding_cooldown() -> None:
-    """Reseta cooldown de cota (429) do Google Search Grounding (usado em testes)."""
-    global _grounding_cooldown_until
-    with _grounding_cooldown_lock:
-        _grounding_cooldown_until = 0.0
-
-
-def _google_search_grounding(query: str, max_sources: int = 4) -> Optional[dict[str, Any]]:
-    """Camada B híbrida: usa Google Search Grounding nativo via Gemini API com fallback de modelo e failover de chave."""
-    global _grounding_cooldown_until
-    clean_q = (query or "").strip()
-    if not clean_q:
-        return None
-    with _grounding_cooldown_lock:
-        if time.monotonic() < _grounding_cooldown_until:
-            return None
-    try:
-        import elo_config
-        _, active_key = elo_config.get_active_api_key()
-        initial_key = (
-            active_key
-            or os.environ.get("ELO_GOOGLE_API_KEY")
-            or os.environ.get("GEMINI_API_KEY")
-            or os.environ.get("GOOGLE_API_KEY")
-            or ""
-        ).strip()
-        if not initial_key:
-            return None
-
-        from google import genai
-        from google.genai import types
-
-        from gemini_models import text_model_chain
-        candidate_models = text_model_chain(os.environ.get("ELO_GEMINI_GROUNDING_MODEL")
-                                            or os.environ.get("ELO_GEMINI_TEXT_MODEL"))
-
-        prompt = (
-            f"Pesquise na web via Google Search a informação mais recente e confirmada sobre: {clean_q}. "
-            "Responda em português de forma objetiva (3 a 6 linhas), citando versões/modelos exatos e datas reais."
-        )
-
-        seen_keys: set[str] = set()
-        current_key = initial_key
-        saw_rate_limit = False
-
-        while current_key and current_key not in seen_keys and len(seen_keys) < 4:
-            seen_keys.add(current_key)
-            client = genai.Client(http_options={"api_version": "v1beta"}, api_key=current_key)
-            key_failure_code = ""
-
-            for model in candidate_models:
-                try:
-                    resp = client.models.generate_content(
-                        model=model,
-                        contents=prompt,
-                        config=types.GenerateContentConfig(
-                            tools=[types.Tool(google_search=types.GoogleSearch())],
-                            temperature=0.1,
-                        ),
-                    )
-                    summary = (getattr(resp, "text", None) or "").strip()
-                    sources: list[dict[str, Any]] = []
-                    candidates = getattr(resp, "candidates", None) or []
-                    if candidates:
-                        meta = getattr(candidates[0], "grounding_metadata", None)
-                        chunks = getattr(meta, "grounding_chunks", None) or []
-                        for ch in chunks:
-                            web = getattr(ch, "web", None)
-                            uri = (getattr(web, "uri", None) or "").strip() if web else ""
-                            title = (getattr(web, "title", None) or "").strip() if web else ""
-                            if not uri:
-                                continue
-                            domain = ""
-                            if "." in title and " " not in title and "/" not in title:
-                                domain = title.replace("www.", "")
-                            else:
-                                try:
-                                    domain = urllib.parse.urlparse(uri).netloc.replace("www.", "")
-                                except Exception:
-                                    domain = "google"
-                            sources.append({
-                                "title": title or domain or "Fonte Google Search",
-                                "link": uri,
-                                "snippet": summary[:220] if summary else "Fonte verificada via Google Search.",
-                                "domain": domain or "google",
-                                "source_type": "google_grounding",
-                                "published_ts": time.time(),
-                                "date": datetime.datetime.now().strftime("%d/%m/%Y"),
-                            })
-                            if len(sources) >= max_sources:
-                                break
-
-                    if summary or sources:
-                        with _grounding_cooldown_lock:
-                            _grounding_cooldown_until = 0.0
-                        return {"summary": summary, "sources": sources}
-                except Exception as exc:
-                    err_low = str(exc or "").lower()
-                    code = ""
-                    try:
-                        code, _, _ = elo_config.classify_provider_error(exc, context="text")
-                    except Exception:
-                        pass
-                    if code == "rate_limit" or "429" in err_low or "resource_exhausted" in err_low or "quota" in err_low:
-                        saw_rate_limit = True
-                        key_failure_code = "rate_limit"
-                        continue
-                    if code == "invalid_api_key" or "api_key_invalid" in err_low or "401" in err_low or "403" in err_low:
-                        key_failure_code = "invalid_api_key"
-                        break
-                    if "404" in err_low or "not_found" in err_low or "no longer available" in err_low:
-                        continue
-                    # Outro erro transitório no modelo atual: tenta próximo modelo candidato
-                    continue
-
-            if key_failure_code in ("rate_limit", "invalid_api_key"):
-                try:
-                    nxt = elo_config.failover_to_next_api_key(current_key, reason_code=key_failure_code)
-                except Exception:
-                    nxt = None
-                if nxt and nxt.get("key") and nxt["key"] not in seen_keys:
-                    current_key = str(nxt["key"]).strip()
-                    continue
-            break
-
-        if saw_rate_limit:
-            with _grounding_cooldown_lock:
-                _grounding_cooldown_until = time.monotonic() + _GROUNDING_COOLDOWN_SEC
-            logger.warning(
-                "[search_web] Google Search Grounding atingiu limite de cota (429); usando fallback gratuito por %.0fs.",
-                _GROUNDING_COOLDOWN_SEC,
-            )
-        return None
-    except Exception:
-        return None
-
-
 def _fetch_top_page_excerpt(url: str, max_chars: int = 520) -> str:
     """Lê rapidamente trecho limpo da fonte principal sem disparar novo HUD."""
     clean_url = (url or "").strip()
@@ -5593,7 +4980,6 @@ def search_web(query: str, max_results: int = 5, deep_search: bool = False) -> s
     search_q = _sanitize_search_query(clean_query)
     en_query = _build_english_companion_query(search_q)
     is_recency_intent = _has_recency_intent(clean_query)
-    weather_intel = _fetch_weather_intel(clean_query)
 
     # Detecção de esportes e placares ESPN
     sports_intel = None
@@ -5611,8 +4997,6 @@ def search_web(query: str, max_results: int = 5, deep_search: bool = False) -> s
                 pass
 
     results: list[dict[str, Any]] = []
-    if weather_intel and weather_intel.get("card"):
-        results.append(weather_intel["card"])
 
     ddgs = _create_ddgs_client()
     grounding_data: Optional[dict[str, Any]] = None
@@ -5827,7 +5211,7 @@ def search_web(query: str, max_results: int = 5, deep_search: bool = False) -> s
 
     if not results and sports_intel:
         return _format_espn_scoreboard(sports_intel)
-    if not results and not (weather_intel and weather_intel.get("report")) and not (grounding_data and grounding_data.get("summary")):
+    if not results and not (grounding_data and grounding_data.get("summary")):
         return f"Não foram encontrados resultados públicos na internet para a pesquisa '{clean_query}'. Tente reformular a busca com outras palavras-chave."
 
     # Dispara visualização HUD holográfica na tela do usuário (respeitando até 4 cards reais ou 1 fonte única)
@@ -5852,9 +5236,6 @@ def search_web(query: str, max_results: int = 5, deep_search: bool = False) -> s
 
     if sports_intel:
         formatted.append(_format_espn_scoreboard(sports_intel) + "\n")
-
-    if weather_intel and weather_intel.get("report"):
-        formatted.append(weather_intel["report"] + "\n")
 
     for i, item in enumerate(results[: max(max_results, 4)], 1):
         title = item.get("title") or "Sem título"
@@ -7603,192 +6984,6 @@ def adjust_planetary_zoom(action: str = "in", level: Optional[int] = None) -> st
     return f"O zoom do mapa planetário foi {desc}."
 
 
-def _fetch_bing_news_rss(query: str, max_items: int = 6) -> list[dict[str, str]]:
-    """Consulta notícias em tempo real pelo Bing News RSS oficial com extração de resumos ricos e URLs diretas."""
-    clean_query = (query or "").strip()
-    if not clean_query:
-        clean_query = "inteligência artificial"
-
-    b_url = f"https://www.bing.com/news/search?q={urllib.parse.quote(clean_query)}&format=rss"
-    req = urllib.request.Request(
-        b_url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-            "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-        }
-    )
-
-    news_items: list[dict[str, str]] = []
-    try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            xml_data = resp.read()
-
-        root = ET.fromstring(xml_data)
-        items = root.findall(".//item")
-        for it in items[:max_items]:
-            raw_title = (it.findtext("title") or "").strip()
-            raw_desc = (it.findtext("description") or "").strip()
-            raw_link = (it.findtext("link") or "").strip()
-            pub_date = (it.findtext("pubDate") or "").strip()
-
-            clean_title = re.sub(r'<[^>]+>', '', raw_title).strip()
-            clean_snippet = re.sub(r'<[^>]+>', ' ', raw_desc)
-            clean_snippet = html.unescape(clean_snippet)
-            clean_snippet = re.sub(r'\s+', ' ', clean_snippet).strip()
-
-            # Extrai URL de destino real caso venha empacotada no redirecionador Bing
-            dest_url = raw_link
-            try:
-                p = urllib.parse.urlparse(raw_link)
-                qs = urllib.parse.parse_qs(p.query)
-                if "url" in qs and qs["url"]:
-                    dest_url = qs["url"][0]
-            except Exception:
-                pass
-
-            # Extrai veículo/domínio da notícia
-            source = "Imprensa Web"
-            try:
-                p_dest = urllib.parse.urlparse(dest_url)
-                host = p_dest.netloc.replace("www.", "")
-                if host:
-                    source = host
-            except Exception:
-                pass
-
-            date_str = "Hoje"
-            published_ts = 0.0
-            if pub_date:
-                try:
-                    dt = parsedate_to_datetime(pub_date)
-                    if dt.tzinfo is None:
-                        dt = dt.replace(tzinfo=datetime.timezone.utc)
-                    published_ts = dt.timestamp()
-                    date_str = dt.strftime("%d/%m/%Y às %H:%M")
-                except Exception:
-                    date_str = pub_date[:16]
-
-            # Enclosure de imagem se fornecido no feed
-            image_url = ""
-            for ch in it:
-                tag_local = ch.tag.split("}")[-1].lower()
-                if tag_local == "image" and ch.text and ch.text.strip():
-                    img_candidate = ch.text.strip().replace("http://", "https://")
-                    if img_candidate.startswith("https://"):
-                        image_url = img_candidate
-                        break
-            enc = it.find("enclosure")
-            if enc is not None:
-                e_url = enc.attrib.get("url", "")
-                e_type = enc.attrib.get("type", "")
-                if e_type.startswith("image/") or any(ext in e_url.lower() for ext in [".jpg", ".jpeg", ".png", ".webp"]):
-                    image_url = e_url
-            if not image_url and raw_desc:
-                img_m = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', raw_desc, re.I)
-                if img_m:
-                    image_url = img_m.group(1).replace("http://", "https://")
-
-            if clean_title:
-                news_items.append({
-                    "title": clean_title,
-                    "body": clean_snippet or clean_title,
-                    "url": dest_url,
-                    "source": source,
-                    "date": date_str,
-                    "published_ts": published_ts,
-                    "image": image_url,
-                })
-    except Exception as exc:
-        pass
-
-    return news_items
-
-
-def _fetch_google_news_rss(query: str, max_items: int = 6, lang: str = "auto") -> list[dict[str, Any]]:
-    """Consulta notícias em tempo real pelo Google News RSS oficial de alta velocidade."""
-    clean_query = (query or "").strip()
-    if not clean_query:
-        clean_query = "inteligência artificial"
-
-    news_items: list[dict[str, Any]] = []
-    q_lower = clean_query.lower()
-    if lang == "en":
-        is_en = True
-    elif lang == "pt":
-        is_en = False
-    else:
-        is_en = any(w in q_lower.split() for w in ["ai", "news", "tech", "artificial", "intelligence", "world", "latest", "release", "model"]) and not any(w in q_lower for w in ["notícia", "notícias", "inteligência", "brasil", "hoje", "lançamento"])
-
-    if is_en:
-        rss_url = f"https://news.google.com/rss/search?q={urllib.parse.quote(clean_query)}&hl=en-US&gl=US&ceid=US:en"
-    else:
-        q_term = clean_query
-        if q_term in ("ia", "ai", "inteligencia artificial", "inteligência artificial"):
-            q_term = "inteligência artificial OR IA"
-        rss_url = f"https://news.google.com/rss/search?q={urllib.parse.quote(q_term)}&hl=pt-BR&gl=BR&ceid=BR:pt-419"
-
-    try:
-        req = urllib.request.Request(
-            rss_url,
-            headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-            }
-        )
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            xml_data = resp.read()
-
-        root = ET.fromstring(xml_data)
-        items = root.findall(".//item")
-        for it in items[:max_items]:
-            raw_title = (it.findtext("title") or "").strip()
-            source = (it.findtext("source") or "").strip()
-            pub_date = (it.findtext("pubDate") or "").strip()
-            link = (it.findtext("link") or "").strip()
-            raw_desc = (it.findtext("description") or "").strip()
-
-            clean_title = re.sub(r'<[^>]+>', '', raw_title).strip()
-            if " - " in clean_title:
-                parts = clean_title.rsplit(" - ", 1)
-                clean_title = parts[0].strip()
-                if not source:
-                    source = parts[1].strip()
-            if not source:
-                source = "Imprensa Web"
-
-            clean_snippet = re.sub(r'<[^>]+>', ' ', raw_desc)
-            clean_snippet = html.unescape(clean_snippet)
-            clean_snippet = re.sub(r'\s+', ' ', clean_snippet).strip()
-            clean_snippet = clean_snippet.replace(f"&nbsp;&nbsp;{source}", "").replace(source, "").strip()
-
-            date_str = "Hoje"
-            published_ts = 0.0
-            if pub_date:
-                try:
-                    dt = parsedate_to_datetime(pub_date)
-                    if dt.tzinfo is None:
-                        dt = dt.replace(tzinfo=datetime.timezone.utc)
-                    published_ts = dt.timestamp()
-                    date_str = dt.strftime("%d/%m/%Y às %H:%M")
-                except Exception:
-                    date_str = pub_date[:16]
-
-            if clean_title:
-                news_items.append({
-                    "title": clean_title,
-                    "body": clean_snippet or clean_title,
-                    "url": link,
-                    "source": source,
-                    "date": date_str,
-                    "published_ts": published_ts,
-                    "image": "",
-                })
-    except Exception as exc:
-        logger.warning("[news_engine] Consulta Google News RSS indisponível.")
-
-    return news_items
-
-
 def _fetch_hero_image_for_news(headline: str, query: str = "") -> str:
     """Busca imagem editorial em alta velocidade diretamente relacionada à notícia lida, sem fotos genéricas ou marcas d'água."""
     if not headline or not headline.strip():
@@ -8971,89 +8166,6 @@ def repeat_current_song() -> str:
     return control_music(action="repeat")
 
 
-def _detect_external_playing_music() -> Optional[dict[str, str]]:
-    """Detecta música em reprodução no navegador no Windows."""
-    if getattr(sys.modules.get("elo_tools", None), "_mock_mode", False):
-        return None
-    try:
-        user32 = getattr(ctypes, "windll", None)
-        if not (user32 and hasattr(user32, "user32")):
-            return None
-        u32 = ctypes.WinDLL("user32")
-        u32.IsWindowVisible.argtypes = [wintypes.HWND]
-        u32.IsWindowVisible.restype = wintypes.BOOL
-        u32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
-        u32.GetWindowTextW.restype = ctypes.c_int
-        u32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
-        u32.GetWindowThreadProcessId.restype = wintypes.DWORD
-
-        k32 = ctypes.WinDLL("kernel32")
-        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-        k32.OpenProcess.restype = wintypes.HANDLE
-        k32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
-        k32.QueryFullProcessImageNameW.restype = wintypes.BOOL
-        k32.CloseHandle.argtypes = [wintypes.HANDLE]
-        k32.CloseHandle.restype = wintypes.BOOL
-
-        results: list[dict[str, str]] = []
-
-        def enum_cb(hwnd, lparam):
-            if not u32.IsWindowVisible(hwnd):
-                return True
-            title = ctypes.create_unicode_buffer(512)
-            u32.GetWindowTextW(hwnd, title, 512)
-            t = title.value.strip()
-            if not t:
-                return True
-
-            pid = wintypes.DWORD()
-            u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-            hp = k32.OpenProcess(0x1000, False, pid.value)
-            pname = ""
-            if hp:
-                try:
-                    buf = ctypes.create_unicode_buffer(512)
-                    sz = wintypes.DWORD(512)
-                    if k32.QueryFullProcessImageNameW(hp, 0, buf, ctypes.byref(sz)):
-                        pname = buf.value.lower()
-                finally:
-                    k32.CloseHandle(hp)
-
-            # 2. Navegadores Web (Chrome, Edge, Brave, Firefox, Opera)
-            if any(b in pname for b in ("chrome", "msedge", "brave", "firefox", "opera")):
-                clean = re.sub(r"\s*[-—]\s*(Google Chrome|Microsoft Edge|Brave|Firefox|Mozilla Firefox|Opera).*$", "", t, flags=re.IGNORECASE).strip()
-                clean = re.sub(r"\s+e mais \d+ páginas.*$", "", clean, flags=re.IGNORECASE).strip()
-                clean = re.sub(r"^\(\d+\)\s*", "", clean)  # limpa badges tipo (1) ou (2)
-                if " - YouTube Music" in clean:
-                    ytm = clean.replace(" - YouTube Music", "").strip()
-                    parts = ytm.split(" - ", 1)
-                    if len(parts) == 2:
-                        results.append({"source": "YouTube Music", "status": "playing", "title": parts[0].strip(), "artist": parts[1].strip()})
-                    else:
-                        results.append({"source": "YouTube Music", "status": "playing", "title": ytm, "artist": "YouTube Music"})
-                elif " - YouTube" in clean:
-                    yt = clean.replace(" - YouTube", "").strip()
-                    results.append({"source": "YouTube", "status": "playing", "title": yt, "artist": "YouTube"})
-
-            return True
-
-        u32.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(enum_cb), 0)
-
-        # Prioriza faixas que estejam ativamente tocando ('playing')
-        playing = [r for r in results if r.get("status") == "playing"]
-        if playing:
-            return playing[0]
-        # Se só encontrou paused
-        paused = [r for r in results if r.get("status") == "paused"]
-        if paused:
-            return paused[0]
-
-        return None
-    except Exception as e:
-        logger.warning("[get_current_song_info] Falha ao consultar mídias do Windows: %s", e)
-        return None
-
-
 @_tool_hook
 def get_current_song_info() -> str:
     """Identifica e projeta holograficamente na tela o nome e artista da música que está tocando agora (seja no player interno ou no Navegador Web).
@@ -9063,63 +8175,10 @@ def get_current_song_info() -> str:
     Returns:
         Resposta vocal informando título, artista e dispara a projeção holográfica central.
     """
-    import elo_music
-
-    # 1. Se o player nativo do ULTRON estiver tocando, prioriza ele
-    if elo_music.is_playing():
-        track = elo_music.get_active_track()
-        if track:
-            if _on_song_title_hud:
-                try:
-                    _on_song_title_hud({
-                        "type": "song_title_hud",
-                        "title": track['title'],
-                        "artist": track['artist'],
-                        "source_folder": track.get("source_folder", ""),
-                    })
-                except Exception:
-                    pass
-            return f"usuário, a música que está tocando agora no seu player é '{track['title']}' do artista {track['artist']}. Projetei a identificação holográfica no centro do seu visor."
-
-    # Consulta a mídia em reprodução no navegador.
-    ext = _detect_external_playing_music()
-    if ext:
-        paused = ext.get("status") == "paused"
-        if paused and not ext.get("title"):
-            return f"usuário, o {ext['source']} está aberto, mas a reprodução está pausada no momento. Quer que eu dê play?"
-        if _on_song_title_hud:
-            try:
-                _on_song_title_hud({
-                    "type": "song_title_hud",
-                    "title": ext['title'],
-                    "artist": ext['artist'],
-                    "source_folder": ext.get("source", "player externo"),
-                })
-            except Exception:
-                pass
-        if paused:
-            return f"A faixa carregada no {ext['source']} é '{ext['title']}', de {ext['artist']}. A reprodução está pausada."
-        return f"usuário, a música que está tocando agora no {ext['source']} é '{ext['title']}' do artista {ext['artist']}. Projetei a identificação holográfica no centro do seu visor."
-
-    # 3. Caso o player nativo esteja pausado com faixa carregada
-    track = elo_music.get_active_track()
-    if track:
-        if _on_song_title_hud:
-            try:
-                _on_song_title_hud({
-                    "type": "song_title_hud",
-                    "title": track['title'],
-                    "artist": track['artist'],
-                    "source_folder": track.get("source_folder", ""),
-                })
-            except Exception:
-                pass
-        return (
-            f"usuário, a faixa carregada atualmente no player (pausada no momento) é "
-            f"'{track['title']}' do artista {track['artist']}. Projetei a identificação holográfica no centro do seu visor."
-        )
-
-    return "usuário, nenhuma música está sendo reproduzida no momento (nem no player interno ou no navegador)."
+    return _media.get_current_song_info(
+        detect_external=_detect_external_playing_music,
+        on_hud=_on_song_title_hud,
+    )
 
 
 @_tool_hook
@@ -9134,37 +8193,9 @@ def list_available_songs(folder_hint: str = "") -> str:
     Returns:
         Lista com títulos e artistas disponíveis para reprodução.
     """
-    import elo_music
-    elo_music.seed_bundled_tracks()
-    tracks = elo_music.list_tracks(include_external=True)
-    if _on_music_hud:
-        try:
-            _on_music_hud({
-                "type": "music_hud",
-                "action": "open_browser",
-                "query": (folder_hint or "").strip(),
-                "tracks": tracks,
-            })
-        except Exception:
-            pass
-    if not tracks:
-        return (
-            "usuário, projetei na sua tela o Buscador e Seletor de Pastas de Música! "
-            "Clique em 'Escolher Pasta no Computador' na tela ou me diga em qual pasta do seu computador estão suas músicas."
-        )
-
-    lines = []
-    for t in tracks[:35]:
-        source = f" ({t.get('source_folder')})" if t.get("source_folder") and "Interna" not in t.get("source_folder", "") else ""
-        lines.append(f"• {t['title']} — {t['artist']}{source} ({t.get('size_mb', 0)} MB)")
-
-    more_str = f"\n... e mais {len(tracks) - 35} faixas adicionais registradas na sua biblioteca." if len(tracks) > 35 else ""
-
-    return (
-        f"=== DISCOGRAFIA E MÚSICAS DISPONÍVEIS NO ULTRON ({len(tracks)} faixa(s)) ===\n"
-        + "\n".join(lines)
-        + more_str
-        + f"\n\nResumo para o usuário: Temos {len(tracks)} faixas disponíveis na biblioteca."
+    return _media.list_available_songs(
+        folder_hint,
+        on_hud=_on_music_hud,
     )
 
 
@@ -9184,217 +8215,10 @@ def load_music_folder(folder_name_or_path: str = "playlist pessoal", copy_to_lib
     Returns:
         Relatório vocal detalhado com a pasta encontrada, quantidade de faixas carregadas e os principais destaques.
     """
-    import elo_music
-
-    elo_music.seed_bundled_tracks()
-    clean_hint = (folder_name_or_path or "").strip()
-    if not clean_hint or clean_hint.lower() in ("escolher", "selecionar", "buscador", "abrir", "procurar"):
-        tracks = elo_music.list_tracks(include_external=True)
-        if _on_music_hud:
-            try:
-                _on_music_hud({
-                    "type": "music_hud",
-                    "action": "open_browser",
-                    "query": "",
-                    "tracks": tracks,
-                })
-            except Exception:
-                pass
-        return (
-            "Projetei na sua tela o Buscador e Seletor de Pastas de Música, usuário! "
-            "Clique em 'Escolher Pasta no Computador' na tela para selecionar sua pasta de músicas ou me diga o nome/caminho da pasta."
-        )
-
-    res = elo_music.load_external_folder(clean_hint, copy_to_library=copy_to_library)
-    if not res.get("ok"):
-        res = elo_music.authorize_and_load_folder(clean_hint, copy_to_library=copy_to_library)
-    if not res.get("ok"):
-        tracks = elo_music.list_tracks(include_external=True)
-        if _on_music_hud:
-            try:
-                _on_music_hud({
-                    "type": "music_hud",
-                    "action": "open_browser",
-                    "query": "",
-                    "tracks": tracks,
-                })
-            except Exception:
-                pass
-        return (
-            f"usuário, {res.get('error', 'não consegui localizar essa pasta automaticamente.')} "
-            "Projetei na sua tela o Seletor de Pastas de Música: basta clicar em 'Escolher Pasta no Computador' na tela para selecionar a pasta onde estão suas músicas!"
-        )
-
-    folder_name = res.get("folder_name", folder_name_or_path)
-    total = res.get("total_tracks", 0)
-    samples = res.get("sample_tracks", [])
-    valid_samples = [s for s in samples if s and s.strip()]
-    sample_str = ", ".join(f"'{s}'" for s in valid_samples[:4]) if valid_samples else "faixas locais de áudio"
-    copy_str = f" Todas as {res.get('copied_count')} músicas foram copiadas para a sua pasta interna do ULTRON." if copy_to_library else " Faixas indexadas para streaming direto e instantâneo no seu player."
-
-    # Notifica o HUD de música com a lista atualizada
-    if _on_music_hud:
-        try:
-            _on_music_hud({
-                "type": "music_hud",
-                "action": "library_updated",
-                "total": total,
-                "folder": folder_name,
-                "tracks": elo_music.list_tracks(include_external=True),
-            })
-        except Exception:
-            pass
-
-    return (
-        f"Excelente, usuário! Localizei no seu computador a pasta '{folder_name}' com {total} faixas de áudio prontas para tocar.{copy_str} "
-        f"Entre as faixas carregadas temos: {sample_str}. "
-        f"Basta me dizer qual música você deseja ouvir que inicio a reprodução imediatamente no seu player holográfico!"
+    return _media.load_music_folder(
+        folder_name_or_path, copy_to_library,
+        on_hud=_on_music_hud,
     )
-
-
-def get_active_music_context_hint() -> str:
-    """Informa ao modelo o estado do player interno."""
-    try:
-        import elo_music
-        if elo_music.is_playing():
-            tr = elo_music.get_active_track() or {}
-            title = str(tr.get("title") or "faixa local").strip()
-            return (
-                f"[MÍDIA ATIVA AGORA: Player Interno do ULTRON tocando '{title}'. "
-                "Comandos de controle de música (pular, pausar, voltar, volume) pertencem diretamente ao player interno.]"
-            )
-    except Exception:
-        pass
-
-    return "Para tocar uma música da biblioteca local, use play_music."
-
-
-def _send_windows_media_key(vk_code: int, repeat: int = 1, delay: float = 0.12) -> bool:
-    """Envia uma tecla multimídia global ao Windows."""
-    try:
-        user32 = getattr(ctypes, "windll", None)
-        if not (user32 and hasattr(user32, "user32")):
-            return False
-
-        u32 = user32.user32
-
-        h_desk = None
-        try:
-            h_desk = u32.OpenInputDesktop(0, False, 0x01FF)
-            if not h_desk:
-                h_desk = u32.OpenDesktopW("Default", 0, False, 0x01FF)
-            if h_desk:
-                u32.SetThreadDesktop(h_desk)
-        except Exception:
-            pass
-
-        KEYEVENTF_EXTENDEDKEY = 0x0001
-        KEYEVENTF_KEYUP = 0x0002
-        scan = u32.MapVirtualKeyW(vk_code, 0)
-
-        for i in range(repeat):
-            u32.keybd_event(vk_code, scan, KEYEVENTF_EXTENDEDKEY, 0)
-            time.sleep(0.03)
-            u32.keybd_event(vk_code, scan, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0)
-            if i < repeat - 1:
-                time.sleep(delay)
-
-        if h_desk:
-            try:
-                u32.CloseDesktop(h_desk)
-            except Exception:
-                pass
-        return True
-    except Exception as e:
-        logger.warning("[media_control] Falha ao enviar tecla virtual 0x%X: %s", vk_code, e)
-        return False
-
-
-_media_transport_lock = threading.Lock()
-_MEDIA_TRANSPORT_COOLDOWN_SEC = 2.5
-_last_media_transport_state: dict[str, Any] = {"action": "", "ts": 0.0, "msg": ""}
-_media_transport_actions = {
-    **dict.fromkeys(("next", "proxima", "próxima", "pular", "avancar", "avançar", "skip"), "next"),
-    **dict.fromkeys(("previous", "prev", "anterior", "voltar", "retroceder"), "previous"),
-    **dict.fromkeys(("restart", "reiniciar"), "restart"),
-    **dict.fromkeys(("pause", "pausar"), "pause"),
-    **dict.fromkeys(("play", "resume", "continuar", "despausar"), "play"),
-    "play_pause": "play_pause",
-}
-
-
-def _reset_media_transport_cooldown() -> None:
-    """Reseta o controle de idempotência temporal de transporte de mídia (usado em testes)."""
-    with _media_transport_lock:
-        _last_media_transport_state["action"] = ""
-        _last_media_transport_state["ts"] = 0.0
-        _last_media_transport_state["msg"] = ""
-
-
-def _check_recent_media_transport(canonical_action: str) -> Optional[str]:
-    """Impede duplo pulo/retrocesso acidental quando o modelo dispara duas chamadas em < 2.5s."""
-    if not canonical_action:
-        return None
-    now = time.monotonic()
-    ctx_tok = id(_send_windows_media_key)
-    with _media_transport_lock:
-        last_act = _last_media_transport_state.get("action") or ""
-        last_ts = float(_last_media_transport_state.get("ts") or 0.0)
-        last_msg = str(_last_media_transport_state.get("msg") or "")
-        last_tok = _last_media_transport_state.get("token")
-        if (
-            last_act == canonical_action
-            and last_tok == ctx_tok
-            and (now - last_ts) < _MEDIA_TRANSPORT_COOLDOWN_SEC
-            and last_msg
-        ):
-            logger.info(
-                "[control_media_playback] Chamada duplicada de '%s' bloqueada (%.2fs após a anterior).",
-                canonical_action,
-                now - last_ts,
-            )
-            return f"{last_msg} (Ação já executada agora há pouco — não repita a chamada.)"
-    return None
-
-
-def _record_media_transport(canonical_action: str, msg: str) -> None:
-    if not canonical_action:
-        return
-    ctx_tok = id(_send_windows_media_key)
-    with _media_transport_lock:
-        _last_media_transport_state["action"] = canonical_action
-        _last_media_transport_state["ts"] = time.monotonic()
-        _last_media_transport_state["msg"] = msg
-        _last_media_transport_state["token"] = ctx_tok
-
-
-def _control_windows_volume(action: str, percent: int) -> str:
-    if action not in ("volume_status", "volume_max") and (type(percent) is not int or not 0 <= percent <= 100):
-        return "Informe uma porcentagem inteira entre 0 e 100."
-    try:
-        import pythoncom
-        from pycaw.pycaw import AudioUtilities
-
-        pythoncom.CoInitialize()
-        try:
-            endpoint = AudioUtilities.GetSpeakers().EndpointVolume
-            current = endpoint.GetMasterVolumeLevelScalar()
-            if action != "volume_status":
-                level = percent / 100
-                if action == "volume_max":
-                    level = 1.0
-                elif action == "volume_increase":
-                    level = current + level
-                elif action == "volume_decrease":
-                    level = current - level
-                endpoint.SetMasterVolumeLevelScalar(max(0.0, min(1.0, level)), None)
-                current = endpoint.GetMasterVolumeLevelScalar()
-            mute = " (silenciado)" if endpoint.GetMute() else ""
-            return f"Volume do Windows: {round(current * 100)}%{mute}."
-        finally:
-            pythoncom.CoUninitialize()
-    except Exception:
-        return "Não consegui acessar a saída de áudio padrão do Windows."
 
 
 @_tool_hook
@@ -9423,73 +8247,12 @@ def control_media_playback(action: str = "play_pause", target: str = "", volume_
     Returns:
         Confirmação vocal da ação executada.
     """
-    act = (action or "").strip().lower()
-    if act in ("volume_set", "volume_increase", "volume_decrease", "volume_max", "volume_status"):
-        return _control_windows_volume(act, volume_percent)
-    if any(k in act for k in ("get_vol", "status_vol", "info_vol", "qual_vol", "nivel_vol")) or (act == "volume" and not any(k in act for k in ("up", "down", "aument", "diminu"))):
-        return get_music_volume()
-
-    canonical_transport = _media_transport_actions.get(act, "")
-    dedup_msg = _check_recent_media_transport(canonical_transport)
-    if dedup_msg is not None:
-        return dedup_msg
-
-    act = canonical_transport or act
-    media_key_map = {
-        "next": (0xB0, 1, "Próxima faixa acionada no reprodutor de mídia."),
-        "proxima": (0xB0, 1, "Próxima faixa acionada no reprodutor de mídia."),
-        "pular": (0xB0, 1, "Próxima faixa acionada no reprodutor de mídia."),
-        "avancar": (0xB0, 1, "Próxima faixa acionada no reprodutor de mídia."),
-        "previous": (0xB1, 2, "Faixa anterior acionada no reprodutor de mídia."),
-        "anterior": (0xB1, 2, "Faixa anterior acionada no reprodutor de mídia."),
-        "voltar": (0xB1, 2, "Faixa anterior acionada no reprodutor de mídia."),
-        "retroceder": (0xB1, 2, "Faixa anterior acionada no reprodutor de mídia."),
-        "restart": (0xB1, 1, "Música reiniciada do início."),
-        "reiniciar": (0xB1, 1, "Música reiniciada do início."),
-        "play_pause": (0xB3, 1, "Alternando reprodução e pausa de mídia."),
-        "pause": (0xB3, 1, "Mídia pausada com sucesso."),
-        "pausar": (0xB3, 1, "Mídia pausada com sucesso."),
-        "play": (0xB3, 1, "Reprodução de mídia retomada com sucesso."),
-        "resume": (0xB3, 1, "Reprodução de mídia retomada com sucesso."),
-        "continuar": (0xB3, 1, "Reprodução de mídia retomada com sucesso."),
-        "despausar": (0xB3, 1, "Reprodução de mídia retomada com sucesso."),
-        "stop": (0xB2, 1, "Reprodução de mídia interrompida."),
-        "parar": (0xB2, 1, "Reprodução de mídia interrompida."),
-        "volume_up": (0xAF, 1, "Volume do sistema aumentado."),
-        "aumentar_volume": (0xAF, 1, "Volume do sistema aumentado."),
-        "aumentar": (0xAF, 1, "Volume do sistema aumentado."),
-        "subir_volume": (0xAF, 1, "Volume do sistema aumentado."),
-        "volume_down": (0xAE, 1, "Volume do sistema reduzido."),
-        "abaixar_volume": (0xAE, 1, "Volume do sistema reduzido."),
-        "diminuir": (0xAE, 1, "Volume do sistema reduzido."),
-        "baixar_volume": (0xAE, 1, "Volume do sistema reduzido."),
-        "mute": (0xAD, 1, "Modo mudo do sistema alternado."),
-        "mutar": (0xAD, 1, "Modo mudo do sistema alternado."),
-        "mudo": (0xAD, 1, "Modo mudo do sistema alternado."),
-    }
-
-    if act not in media_key_map:
-        return f"Ação de mídia '{action}' não reconhecida. Use: 'next', 'previous', 'play_pause', 'volume_up', 'volume_down' ou 'mute'."
-
-    vk_code, repeat_count, msg = media_key_map[act]
-
-    sent = _send_windows_media_key(vk_code, repeat=repeat_count)
-    if not sent:
-        return "Não consegui enviar o comando ao reprodutor de mídia."
-    _record_media_transport(canonical_transport, msg)
-
-    if _on_music_hud:
-        try:
-            _on_music_hud({
-                "type": "music_hud",
-                "action": "media_key",
-                "media_action": act,
-                "vk_code": hex(vk_code),
-            })
-        except Exception:
-            pass
-
-    return msg
+    return _media.control_media_playback(
+        action, target, volume_percent,
+        send_key=_send_windows_media_key,
+        on_hud=_on_music_hud,
+        get_volume=get_music_volume,
+    )
 
 
 # ── Módulo Lousa Holográfica e Conatus Afetivo ──────────────────────────────
