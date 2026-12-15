@@ -34,6 +34,14 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+import elo_browser_tools as _browser
+import elo_file_tools as _files
+import elo_window_tools as _windows
+from elo_browser_tools import find_chrome_executable, find_edge_executable
+from elo_window_tools import (
+    _GENERIC_WINDOW_TERMS, _ensure_window_raised, _is_protected_elo_window,
+    launch_on_user_desktop,
+)
 from mcp_hud import _extract_mcp_hud_response, _format_mcp_hud_prompt, _normalize_mcp_hud_images
 from tool_policy import authorize_path
 logger = logging.getLogger("elo_tools")
@@ -2755,29 +2763,6 @@ def _is_protected_directory(target: Path) -> bool:
     return res in protected
 
 
-def _paths_refer_to_same_entry(a: Path, b: Path) -> bool:
-    """Verifica com segurança (inclusive em sistema de arquivos case-insensitive do Windows) se dois caminhos apontam para o mesmo item."""
-    try:
-        if a.exists() and b.exists():
-            return os.path.samefile(a, b)
-    except Exception:
-        pass
-    try:
-        return os.path.normcase(str(a.resolve())) == os.path.normcase(str(b.resolve()))
-    except Exception:
-        return False
-
-
-def _is_same_or_descendant(candidate: Path, ancestor: Path) -> bool:
-    """Retorna True se candidate for igual a ancestor ou estiver dentro de ancestor."""
-    try:
-        cand_norm = Path(os.path.normcase(str(candidate.resolve())))
-        anc_norm = Path(os.path.normcase(str(ancestor.resolve())))
-        return cand_norm == anc_norm or cand_norm.is_relative_to(anc_norm)
-    except Exception:
-        return False
-
-
 @_tool_hook
 def create_folder(folder_path: str) -> str:
     """Cria uma nova pasta ou diretório no sistema.
@@ -2788,34 +2773,12 @@ def create_folder(folder_path: str) -> str:
     Returns:
         Confirmação da criação da pasta.
     """
-    try:
-        path = resolve_system_path(folder_path)
-    except PermissionError as exc:
-        _emit_file_action_effect("action.failed", "create_folder", folder_path, is_folder=True)
-        return f"Erro: {exc}"
-    try:
-        if path.exists():
-            if path.is_dir():
-                return f"A pasta '{path}' já existe."
-            _emit_file_action_effect("action.failed", "create_folder", path.name, is_folder=True)
-            return f"Erro: '{path}' já existe como um arquivo, não como diretório."
-
-        path.mkdir(parents=True, exist_ok=True)
-        _emit_file_action_effect("action.succeeded", "create_folder", path.name, is_folder=True)
-
-        if _on_file_action_hud:
-            try:
-                _on_file_action_hud("create_folder", {
-                    "foldername": path.name,
-                    "path": str(path),
-                })
-            except Exception:
-                pass
-
-        return f"Sucesso: Pasta criada em '{path}'."
-    except Exception as exc:
-        _emit_file_action_effect("action.failed", "create_folder", folder_path, is_folder=True)
-        return f"Erro ao criar pasta '{folder_path}': {exc}"
+    return _files.create_folder(
+        folder_path,
+        resolve_path=resolve_system_path,
+        emit_effect=_emit_file_action_effect,
+        on_hud=_on_file_action_hud,
+    )
 
 
 @_tool_hook
@@ -2830,52 +2793,12 @@ def move_or_rename(source_path: str, destination_path: str, overwrite: bool = Tr
     Returns:
         Confirmação da movimentação ou renomeação.
     """
-    try:
-        src = resolve_system_path(source_path)
-        dst = resolve_system_path(destination_path)
-    except PermissionError as exc:
-        _emit_file_action_effect("action.failed", "move", source_path)
-        return f"Erro: {exc}"
-
-    if not src.exists():
-        _emit_file_action_effect("action.failed", "move", src.name)
-        return f"Erro: Origem não encontrada: '{src}'"
-
-    if _is_protected_directory(src):
-        _emit_file_action_effect("action.failed", "move", src.name, is_folder=True)
-        return f"Erro de segurança: não é permitido mover ou renomear a pasta base do sistema '{src}'."
-
-    if _paths_refer_to_same_entry(src, dst):
-        if src.name == dst.name:
-            return f"Aviso: Origem e destino apontam para o mesmo item '{src}'. Nenhuma alteração foi feita."
-        target = dst
-    else:
-        target = dst / src.name if dst.exists() and dst.is_dir() else dst
-    if src.is_dir() and _is_same_or_descendant(target, src):
-        _emit_file_action_effect("action.failed", "move", src.name, is_folder=True)
-        return f"Erro: Não é possível mover a pasta '{src.name}' para dentro dela mesma."
-    if target.exists() and _paths_refer_to_same_entry(src, target):
-        return f"Aviso: '{src.name}' já está no destino. Nenhuma alteração foi feita."
-    if target.exists() and _is_protected_directory(target):
-        _emit_file_action_effect("action.failed", "move", target.name, is_folder=target.is_dir())
-        return f"Erro de segurança: não é permitido substituir o item protegido '{target}'."
-    if target.exists() and not overwrite:
-        _emit_file_action_effect("action.failed", "move", target.name, is_folder=src.is_dir())
-        return f"Erro: O destino '{target}' já existe."
-    try:
-        import elo_file_guard
-        plan = elo_file_guard.queue_file_operations([{
-            'action': 'move', 'source': str(src), 'destination': str(target), 'overwrite': overwrite is True,
-        }], title='Mover ou renomear arquivo', summary=f'{src.name} → {target}')
-        if not plan.get('ok'):
-            return f"Erro ao preparar a movimentação: {plan.get('error', 'operação inválida')}"
-        effect_action = 'rename' if src.parent == target.parent else 'move'
-        _emit_file_action_effect('action.started', effect_action, target.name, is_folder=src.is_dir(),
-            old_name=src.name if effect_action == 'rename' else '')
-        return f"A movimentação de '{src.name}' está aguardando sua confirmação no cartão de arquivos."
-    except Exception as exc:
-        _emit_file_action_effect("action.failed", "move", target.name, is_folder=src.is_dir())
-        return f"Erro ao preparar a movimentação: {exc}"
+    return _files.move_or_rename(
+        source_path, destination_path, overwrite,
+        resolve_path=resolve_system_path,
+        emit_effect=_emit_file_action_effect,
+        is_protected=_is_protected_directory,
+    )
 
 
 @_tool_hook
@@ -2889,51 +2812,11 @@ def copy_file_or_folder(source_path: str, destination_path: str) -> str:
     Returns:
         Confirmação da cópia.
     """
-    try:
-        src = resolve_system_path(source_path)
-        dst = resolve_system_path(destination_path)
-    except PermissionError as exc:
-        _emit_file_action_effect("action.failed", "copy", source_path)
-        return f"Erro: {exc}"
-
-    if not src.exists():
-        _emit_file_action_effect("action.failed", "copy", src.name)
-        return f"Erro: Origem não encontrada: '{src}'"
-
-    try:
-        src_is_dir = src.is_dir()
-        if dst.exists() and _paths_refer_to_same_entry(src, dst):
-            _emit_file_action_effect("action.failed", "copy", src.name, is_folder=src_is_dir)
-            return f"Erro: Origem e destino apontam para o mesmo item '{src}'. Informe um nome ou pasta diferente para copiar."
-
-        if src_is_dir:
-            if _is_same_or_descendant(dst, src):
-                _emit_file_action_effect("action.failed", "copy", src.name, is_folder=True)
-                return f"Erro: Não é possível copiar a pasta '{src.name}' para dentro dela mesma."
-            if dst.exists():
-                dst = dst / src.name
-            if _is_same_or_descendant(dst, src):
-                _emit_file_action_effect("action.failed", "copy", src.name, is_folder=True)
-                return f"Erro: Não é possível copiar a pasta '{src.name}' para dentro dela mesma."
-            shutil.copytree(str(src), str(dst))
-            _emit_file_action_effect("action.succeeded", "copy", src.name, is_folder=True)
-            return f"Sucesso: Pasta '{src.name}' copiada para '{dst}'."
-        else:
-            if dst.exists() and dst.is_dir():
-                dst = dst / src.name
-            else:
-                dst.parent.mkdir(parents=True, exist_ok=True)
-            if dst.exists() and _paths_refer_to_same_entry(src, dst):
-                _emit_file_action_effect("action.failed", "copy", src.name, is_folder=False)
-                return f"Erro: Origem e destino apontam para o mesmo arquivo '{src}'."
-            if dst.exists():
-                return f"Erro: O destino '{dst}' já existe. Escolha outro nome para preservar o arquivo atual."
-            shutil.copy2(str(src), str(dst))
-            _emit_file_action_effect("action.succeeded", "copy", src.name, is_folder=False)
-            return f"Sucesso: Arquivo '{src.name}' copiado para '{dst}'."
-    except Exception as exc:
-        _emit_file_action_effect("action.failed", "copy", source_path)
-        return f"Erro ao copiar de '{source_path}' para '{destination_path}': {exc}"
+    return _files.copy_file_or_folder(
+        source_path, destination_path,
+        resolve_path=resolve_system_path,
+        emit_effect=_emit_file_action_effect,
+    )
 
 
 @_tool_hook
@@ -2946,80 +2829,18 @@ def delete_file_or_folder(path: str) -> str:
     Returns:
         Confirmação da exclusão.
     """
-    try:
-        target = resolve_system_path(path)
-    except PermissionError as exc:
-        _emit_file_action_effect("action.failed", "delete", path)
-        return f"Erro: {exc}"
-    if _is_protected_directory(target):
-        _emit_file_action_effect("action.failed", "delete", target.name, is_folder=True)
-        return f"Erro de segurança: não é permitido excluir a pasta base do sistema '{target}'."
-    if not target.exists():
-        return f"Aviso: O item '{target}' não existe."
-
-    try:
-        import elo_file_guard
-        plan = elo_file_guard.queue_file_operations([{'action': 'delete', 'source': str(target)}],
-            title='Excluir arquivo ou pasta', summary=f'Enviar {target.name} para a área de recuperação do ULTRON')
-        if not plan.get('ok'):
-            return f"Erro ao preparar a exclusão: {plan.get('error', 'operação inválida')}"
-        _emit_file_action_effect('action.started', 'delete', target.name, is_folder=target.is_dir())
-        return f"A exclusão de '{target.name}' está aguardando sua confirmação no cartão de arquivos. O item poderá ser restaurado depois."
-    except Exception as exc:
-        _emit_file_action_effect("action.failed", "delete", target.name, is_folder=target.is_dir())
-        return f"Erro ao preparar a exclusão: {exc}"
+    return _files.delete_file_or_folder(
+        path,
+        resolve_path=resolve_system_path,
+        emit_effect=_emit_file_action_effect,
+        is_protected=_is_protected_directory,
+    )
 
 
 @_tool_hook
 def delete_file(file_path: str) -> str:
     """Exclui um arquivo do sistema operacional."""
     return delete_file_or_folder(file_path)
-
-
-def _extract_pdf_lines(pdf_path: Path) -> tuple[list[str], int, str]:
-    """Extrai texto estruturado de PDF com PyMuPDF (fitz) ou pypdf."""
-    raw_pdf = pdf_path.read_bytes()
-    text_chunks: list[str] = []
-    total_pages = 0
-    engine_used = "pymupdf"
-
-    try:
-        try:
-            import pymupdf as _fitz
-        except ImportError:
-            import fitz as _fitz  # type: ignore
-
-        doc = _fitz.open(stream=raw_pdf, filetype="pdf")
-        try:
-            total_pages = len(doc)
-            for idx, page in enumerate(doc):
-                txt = (page.get_text("text") or "").strip()
-                if txt:
-                    text_chunks.append(f"--- [Página {idx + 1} de {total_pages}] ---")
-                    text_chunks.extend(txt.splitlines())
-                    text_chunks.append("")
-        finally:
-            doc.close()
-    except Exception:
-        text_chunks = []
-
-    if not text_chunks:
-        try:
-            import pypdf
-
-            reader = pypdf.PdfReader(io.BytesIO(raw_pdf))
-            total_pages = len(reader.pages)
-            engine_used = "pypdf"
-            for idx, page in enumerate(reader.pages):
-                txt = (page.extract_text() or "").strip()
-                if txt:
-                    text_chunks.append(f"--- [Página {idx + 1} de {total_pages}] ---")
-                    text_chunks.extend(txt.splitlines())
-                    text_chunks.append("")
-        except Exception:
-            pass
-
-    return text_chunks, total_pages, engine_used
 
 
 @_tool_hook
@@ -3034,150 +2855,12 @@ def read_file(file_path: str, start_line: int = 1, end_line: int = 250) -> str:
     Returns:
         O texto completo extraído do arquivo no intervalo solicitado, conteúdo da pasta ou mensagem clara de status.
     """
-    try:
-        path = resolve_system_path(file_path)
-    except PermissionError as exc:
-        return f"Erro: {exc}"
-    except Exception:
-        path = None
-
-    if path is None or not path.exists():
-        try:
-            found = find_file_in_user_dirs(file_path, include_dirs=True)
-        except PermissionError as exc:
-            return f"Erro: {exc}"
-        if found and found.exists():
-            path = found
-
-    if path is None or not path.exists():
-        return f"Erro: Arquivo ou pasta '{file_path}' não encontrado no sistema."
-
-    # 1. Tratamento para Pastas / Diretórios
-    if path.is_dir():
-        try:
-            entries = sorted(list(path.iterdir()), key=lambda p: (not p.is_dir(), p.name.lower()))
-        except PermissionError:
-            return f"Erro: Sem permissão para ler o diretório '{path}'."
-        except Exception as exc:
-            return f"Erro ao acessar diretório '{path}': {exc}"
-
-        total_items = len(entries)
-        folders = [e for e in entries if e.is_dir()]
-        files = [e for e in entries if e.is_file()]
-
-        lines_dir = [
-            f"=== Pasta: '{path.name}' ({total_items} itens: {len(folders)} subpastas, {len(files)} arquivos) ===",
-            f"Caminho: {path}\n",
-        ]
-        for f in folders[:40]:
-            lines_dir.append(f"📁 [PASTA] {f.name}")
-        for f in files[:80]:
-            try:
-                sz = f.stat().st_size
-                sz_str = f"{round(sz / 1024, 1)} KB" if sz >= 1024 else f"{sz} bytes"
-            except Exception:
-                sz_str = ""
-            lines_dir.append(f"📄 {f.name} ({sz_str})")
-        if total_items > 120:
-            lines_dir.append(f"... (+ {total_items - 120} itens adicionais)")
-        return "\n".join(lines_dir)
-
-    # 2. Tratamento para Imagens (.png, .jpg, .jpeg, .webp, .bmp, .gif, .ico, .tiff)
-    image_exts = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".ico", ".tiff"}
-    if path.suffix.lower() in image_exts:
-        try:
-            from PIL import Image
-            with Image.open(path) as img:
-                w, h = img.size
-                fmt = (img.format or path.suffix.lstrip(".")).upper()
-                file_size_kb = round(path.stat().st_size / 1024, 1)
-                try:
-                    preview_and_open_local_file(str(path), open_file=False)
-                    preview_note = "A miniatura visual foi projetada na tela (HUD holográfico)."
-                except Exception:
-                    preview_note = ""
-                return (
-                    f"=== Imagem: '{path.name}' ({fmt} • {w}x{h} px • {file_size_kb} KB) ===\n"
-                    f"Caminho: {path}\n"
-                    f"{preview_note}\n"
-                    f"Para abrir a imagem em tamanho real no visualizador do Windows, peça 'abra a imagem'."
-                )
-        except Exception as exc:
-            return f"Erro ao inspecionar imagem '{path.name}': {exc}"
-
-    # 3. Tratamento para Documentos PDF (.pdf)
-    if path.suffix.lower() == ".pdf":
-        try:
-            pdf_lines, total_pages, engine = _extract_pdf_lines(path)
-            file_size_kb = round(path.stat().st_size / 1024, 1)
-            if not pdf_lines:
-                try:
-                    preview_and_open_local_file(str(path), open_file=False)
-                except Exception:
-                    pass
-                return (
-                    f"=== Documento PDF: '{path.name}' ({total_pages} páginas • {file_size_kb} KB) ===\n"
-                    f"[Aviso: Este PDF não possui texto selecionável ou é composto por páginas escaneadas/imagens. "
-                    f"A miniatura da primeira página foi projetada na tela no HUD holográfico.]"
-                )
-            lines = pdf_lines
-            used_enc = f"pdf-text ({engine}, {total_pages} pág)"
-        except Exception as exc:
-            return f"Erro ao extrair texto do PDF '{path.name}': {exc}"
-
-    # 4. Tratamento para Documentos Office (.docx, .xlsx, .xlsm, .rtf, .doc, .xls)
-    elif path.suffix.lower() in {".docx", ".xlsx", ".xlsm", ".rtf", ".doc", ".xls"}:
-        try:
-            import office_extractor
-            if office_extractor.is_office_extension_supported(path.name):
-                raw_bytes = path.read_bytes()
-                _, extracted = office_extractor.extract_office_attachment(raw_bytes, filename=path.name)
-                lines = extracted.splitlines()
-                used_enc = "rtf-text" if path.suffix.lower() == ".rtf" else "office-openxml"
-            else:
-                lines = None
-                used_enc = "utf-8"
-        except PermissionError:
-            return f"Erro: Sem permissão de leitura no arquivo '{path.name}'."
-        except Exception as exc:
-            lines = None
-            used_enc = "utf-8"
-
-    # 5. Tratamento para Arquivos de Texto, Markdown e Código (.txt, .md, .py, .csv, .json, etc.)
-    else:
-        lines = None
-        used_enc = "utf-8"
-
-    # Fallback de decodificação de texto puro
-    if lines is None:
-        encodings = ["utf-8", "utf-8-sig", "latin-1", "cp1252"]
-        for enc in encodings:
-            try:
-                with open(path, "r", encoding=enc) as f:
-                    lines = f.readlines()
-                used_enc = enc
-                break
-            except (UnicodeDecodeError, PermissionError):
-                continue
-
-    if lines is None:
-        return f"Erro: Não foi possível decodificar o arquivo '{path.name}' com as codificações suportadas."
-
-    total_lines = len(lines)
-    if total_lines == 0:
-        return f"Arquivo '{path.name}' está vazio (0 linhas)."
-
-    start = max(1, start_line)
-    end = min(total_lines, max(start, end_line))
-
-    output: List[str] = [f"=== {path.name} (linhas {start} a {end} de {total_lines}, formato: {used_enc}) ==="]
-    for idx in range(start - 1, end):
-        line_content = lines[idx]
-        if hasattr(line_content, "rstrip"):
-            line_content = line_content.rstrip()
-        output.append(f"{idx + 1:4d} | {line_content}")
-
-    return "\n".join(output)
+    return _files.read_file(
+        file_path, start_line, end_line,
+        resolve_path=resolve_system_path,
+        find_file=find_file_in_user_dirs,
+        preview_file=preview_and_open_local_file,
+    )
 
 
 @_tool_hook
@@ -3192,39 +2875,10 @@ def replace_in_file(file_path: str, target_text: str, replacement_text: str) -> 
     Returns:
         Relatório da substituição com quantidade de ocorrências alteradas.
     """
-    try:
-        path = resolve_system_path(file_path)
-    except PermissionError as exc:
-        return f"Erro: {exc}"
-    if not path.exists() or not path.is_file():
-        return f"Erro: Arquivo '{file_path}' não encontrado para edição."
-
-    encodings = ["utf-8", "utf-8-sig", "latin-1", "cp1252"]
-    content = None
-    used_enc = "utf-8"
-    for enc in encodings:
-        try:
-            with open(path, "r", encoding=enc) as f:
-                content = f.read()
-            used_enc = enc
-            break
-        except (UnicodeDecodeError, PermissionError):
-            continue
-
-    if content is None:
-        return f"Erro: Não foi possível abrir '{file_path}' para leitura."
-
-    occurrences = content.count(target_text)
-    if occurrences == 0:
-        return f"Aviso: O trecho procurado não foi encontrado dentro de '{path.name}'."
-
-    new_content = content.replace(target_text, replacement_text, 1)
-    try:
-        with open(path, "w", encoding=used_enc, newline="\n") as f:
-            f.write(new_content)
-        return f"Sucesso: 1 ocorrência substituída com precisão em '{path.name}' (total prévio era {occurrences})."
-    except Exception as exc:
-        return f"Erro ao salvar alterações em '{file_path}': {exc}"
+    return _files.replace_in_file(
+        file_path, target_text, replacement_text,
+        resolve_path=resolve_system_path,
+    )
 
 
 @_tool_hook
@@ -3238,52 +2892,10 @@ def list_directory(directory_path: str = ".", max_depth: int = 2) -> str:
     Returns:
         Árvore formatada com diretórios e arquivos.
     """
-    try:
-        root = resolve_system_path(directory_path)
-    except PermissionError as exc:
-        return f"Erro: {exc}"
-    if not root.exists():
-        return f"Erro: Diretório '{directory_path}' não existe no caminho: {root}"
-    if not root.is_dir():
-        return f"Erro: '{directory_path}' não é um diretório."
-
-    entries: List[str] = [f"=== Conteúdo de: {root} ==="]
-    
-    def _walk(current: Path, depth: int, prefix: str = "") -> None:
-        if depth > max_depth:
-            return
-        try:
-            items = sorted(list(current.iterdir()), key=lambda x: (not x.is_dir(), x.name.lower()))
-        except PermissionError:
-            entries.append(f"{prefix}[Acesso negado]")
-            return
-
-        for idx, item in enumerate(items):
-            is_last = idx == len(items) - 1
-            connector = "└── " if is_last else "├── "
-            child_prefix = "    " if is_last else "│   "
-
-            if item.is_dir():
-                if item.name in {".git", "node_modules", "__pycache__", ".venv", ".venv-gemini"}:
-                    entries.append(f"{prefix}{connector}📁 {item.name}/ [conteúdo ocultado]")
-                else:
-                    entries.append(f"{prefix}{connector}📁 {item.name}/")
-                    _walk(item, depth + 1, prefix + child_prefix)
-            else:
-                try:
-                    size = item.stat().st_size
-                    if size < 1024:
-                        size_str = f"{size} B"
-                    elif size < 1024 * 1024:
-                        size_str = f"{size / 1024:.1f} KB"
-                    else:
-                        size_str = f"{size / (1024 * 1024):.1f} MB"
-                except Exception:
-                    size_str = "? B"
-                entries.append(f"{prefix}{connector}📄 {item.name} ({size_str})")
-
-    _walk(root, 1)
-    return "\n".join(entries)
+    return _files.list_directory(
+        directory_path, max_depth,
+        resolve_path=resolve_system_path,
+    )
 
 
 # ── Execução de Código e Terminal (Motor de Execução) ────────────────────────
@@ -3618,41 +3230,6 @@ def run_python_code(code: str, timeout_seconds: int = 60) -> str:
 _LAST_LOCAL_MEDIA_PATH: Optional[Path] = None
 
 
-def find_chrome_executable() -> str | None:
-    """Localiza o executável real do Google Chrome instalado no Windows."""
-    candidates = [
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-        os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
-        os.path.expandvars(r"%PROGRAMFILES%\Google\Chrome\Application\chrome.exe"),
-        os.path.expandvars(r"%PROGRAMFILES(X86)%\Google\Chrome\Application\chrome.exe"),
-    ]
-    for c in candidates:
-        if c and os.path.isfile(c):
-            return c
-    which_chrome = shutil.which("chrome.exe") or shutil.which("chrome")
-    if which_chrome and os.path.isfile(which_chrome):
-        return which_chrome
-    return None
-
-
-def find_edge_executable() -> str | None:
-    """Localiza o executável do Microsoft Edge no Windows."""
-    candidates = [
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-        os.path.expandvars(r"%PROGRAMFILES(X86)%\Microsoft\Edge\Application\msedge.exe"),
-        os.path.expandvars(r"%PROGRAMFILES%\Microsoft\Edge\Application\msedge.exe"),
-    ]
-    for c in candidates:
-        if c and os.path.isfile(c):
-            return c
-    which_edge = shutil.which("msedge.exe") or shutil.which("msedge")
-    if which_edge and os.path.isfile(which_edge):
-        return which_edge
-    return None
-
-
 def _resolve_lnk_details(lnk_path: Path | str) -> tuple[str, str, str]:
     """Extrai TargetPath, WorkingDirectory e Arguments de um atalho .lnk do Windows com segurança para apóstrofos e UTF-8."""
     p = Path(lnk_path).resolve()
@@ -3845,93 +3422,6 @@ def find_file_in_user_dirs(query: str, include_dirs: bool = False) -> Optional[P
     return authorize_path(found)
 
 
-class _STARTUPINFO(ctypes.Structure):
-    _fields_ = [
-        ("cb", wintypes.DWORD),
-        ("lpReserved", wintypes.LPWSTR),
-        ("lpDesktop", wintypes.LPWSTR),
-        ("lpTitle", wintypes.LPWSTR),
-        ("dwX", wintypes.DWORD),
-        ("dwY", wintypes.DWORD),
-        ("dwXSize", wintypes.DWORD),
-        ("dwYSize", wintypes.DWORD),
-        ("dwXCountChars", wintypes.DWORD),
-        ("dwYCountChars", wintypes.DWORD),
-        ("dwFillAttribute", wintypes.DWORD),
-        ("dwFlags", wintypes.DWORD),
-        ("wShowWindow", wintypes.WORD),
-        ("cbReserved2", wintypes.WORD),
-        ("lpReserved2", ctypes.c_char_p),
-        ("hStdInput", wintypes.HANDLE),
-        ("hStdOutput", wintypes.HANDLE),
-        ("hStdError", wintypes.HANDLE),
-    ]
-
-
-class _PROCESS_INFORMATION(ctypes.Structure):
-    _fields_ = [
-        ("hProcess", wintypes.HANDLE),
-        ("hThread", wintypes.HANDLE),
-        ("dwProcessId", wintypes.DWORD),
-        ("dwThreadId", wintypes.DWORD),
-    ]
-
-
-def launch_on_user_desktop(cmd: str, cwd: Optional[str] = None) -> tuple[bool, str]:
-    """Inicia um processo diretamente no desktop interativo visível do usuário (winsta0\\default),
-    garantindo que janelas gráficas apareçam fisicamente na tela do usuário mesmo quando chamadas pelo backend."""
-    try:
-        si = _STARTUPINFO()
-        si.cb = ctypes.sizeof(_STARTUPINFO)
-        si.lpDesktop = "winsta0\\default"
-        si.dwFlags = 0x00000001  # STARTF_USESHOWWINDOW
-        si.wShowWindow = 1  # SW_SHOWNORMAL
-
-        pi = _PROCESS_INFORMATION()
-        k32 = ctypes.windll.kernel32
-        k32.CreateProcessW.argtypes = [
-            wintypes.LPCWSTR,
-            wintypes.LPWSTR,
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-            wintypes.BOOL,
-            wintypes.DWORD,
-            ctypes.c_void_p,
-            wintypes.LPCWSTR,
-            ctypes.POINTER(_STARTUPINFO),
-            ctypes.POINTER(_PROCESS_INFORMATION),
-        ]
-        k32.CreateProcessW.restype = wintypes.BOOL
-        k32.CloseHandle.argtypes = [wintypes.HANDLE]
-        k32.CloseHandle.restype = wintypes.BOOL
-        k32.GetLastError.restype = wintypes.DWORD
-
-        cmd_buf = ctypes.create_unicode_buffer(cmd)
-        ok = k32.CreateProcessW(
-            None,
-            cmd_buf,
-            None,
-            None,
-            False,
-            0x00000010,  # CREATE_NEW_CONSOLE
-            None,
-            cwd,
-            ctypes.byref(si),
-            ctypes.byref(pi),
-        )
-
-        if ok:
-            pid = pi.dwProcessId
-            k32.CloseHandle(pi.hProcess)
-            k32.CloseHandle(pi.hThread)
-            return True, f"Processo iniciado com sucesso (PID {pid})."
-        else:
-            err = k32.GetLastError()
-            return False, f"Erro Win32 {err} ao chamar CreateProcessW."
-    except Exception as exc:
-        return False, f"Falha ao lançar processo no desktop do usuário: {exc}"
-
-
 def _normalize_launch_target_key(raw_target: Path | str) -> str:
     txt = str(raw_target or "").strip()
     if txt.lower().startswith("file://"):
@@ -3979,130 +3469,6 @@ def _record_launch_guard(raw_target: Path | str, message: str) -> None:
     key = _normalize_launch_target_key(raw_target)
     with _LAUNCH_DEDUP_LOCK:
         _RECENT_WINDOWS_LAUNCHES[key] = (time.monotonic(), message)
-
-
-def _ensure_window_raised(
-    process_hints: tuple[str, ...] = ("chrome.exe", "msedge.exe"),
-    title_hint: str = "",
-    delay_sec: float = 0.35,
-) -> None:
-    """Garante que a janela do navegador/aplicativo seja restaurada (desminimizada)
-    e trazida para o primeiro plano físico na tela do usuário, contornando a trava
-    do Windows (Foreground Lock) que apenas faz a barra de tarefas piscar."""
-    def _worker() -> None:
-        h_desk = None
-        user32 = None
-        try:
-            if delay_sec > 0:
-                time.sleep(delay_sec)
-
-            import psutil
-
-            user32 = ctypes.windll.user32
-            k32 = ctypes.windll.kernel32
-
-            user32.OpenDesktopW.restype = wintypes.HANDLE
-            user32.CloseDesktop.argtypes = [wintypes.HANDLE]
-
-            # Garante acesso ao desktop interativo Default
-            h_desk = user32.OpenDesktopW("Default", 0, False, 0x01FF)
-            if h_desk:
-                user32.SetThreadDesktop(h_desk)
-
-            # Autoriza qualquer processo a assumir o primeiro plano
-            user32.AllowSetForegroundWindow(0xFFFFFFFF)
-
-            user32.GetWindowThreadProcessId.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD)]
-            user32.GetWindowThreadProcessId.restype = wintypes.DWORD
-
-            candidates: list[tuple[int, int]] = []
-            lower_hints = [h.lower().strip() for h in process_hints if h]
-            clean_title_hint = title_hint.lower().strip() if title_hint else ""
-
-            WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
-
-            def enum_cb(hwnd: int, _: Any) -> bool:
-                if not (user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd)):
-                    return True
-
-                length = user32.GetWindowTextLengthW(hwnd)
-                if length <= 0:
-                    return True
-
-                buf = ctypes.create_unicode_buffer(length + 1)
-                user32.GetWindowTextW(hwnd, buf, length + 1)
-                wtitle = buf.value.strip()
-
-                if not wtitle or wtitle in ("Default IME", "MSCTFIME UI", "Program Manager"):
-                    return True
-
-                pid = wintypes.DWORD()
-                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-                pname = ""
-                try:
-                    pname = psutil.Process(pid.value).name().lower()
-                except Exception:
-                    pass
-
-                match_title = bool(clean_title_hint and clean_title_hint in wtitle.lower())
-                match_proc = any(h in pname for h in lower_hints) if lower_hints else False
-
-                if match_title:
-                    candidates.insert(0, (hwnd, 1))
-                elif match_proc:
-                    priority = 2 if user32.IsIconic(hwnd) else 3
-                    candidates.append((hwnd, priority))
-                return True
-
-            user32.EnumDesktopWindows(h_desk or 0, WNDENUMPROC(enum_cb), 0)
-
-            if not candidates:
-                user32.EnumWindows(WNDENUMPROC(enum_cb), 0)
-
-            if candidates:
-                candidates.sort(key=lambda x: x[1])
-                target_hwnd = candidates[0][0]
-
-                # 1. Se estiver minimizada, restaura para o tamanho normal
-                if user32.IsIconic(target_hwnd):
-                    user32.ShowWindow(target_hwnd, 9)  # SW_RESTORE
-                else:
-                    user32.ShowWindow(target_hwnd, 5)  # SW_SHOW
-
-                # 2. Alterna e traz para o topo
-                user32.SwitchToThisWindow(target_hwnd, True)
-                user32.BringWindowToTop(target_hwnd)
-
-                # 3. Supera a restrição de foco do Windows usando AttachThreadInput
-                fore = user32.GetForegroundWindow()
-                if fore and fore != target_hwnd:
-                    fore_tid = user32.GetWindowThreadProcessId(fore, None)
-                    target_tid = user32.GetWindowThreadProcessId(target_hwnd, None)
-                    cur_tid = k32.GetCurrentThreadId()
-                    try:
-                        if fore_tid and fore_tid != cur_tid:
-                            user32.AttachThreadInput(fore_tid, cur_tid, True)
-                        if target_tid and target_tid != cur_tid:
-                            user32.AttachThreadInput(target_tid, cur_tid, True)
-                        user32.SetForegroundWindow(target_hwnd)
-                    finally:
-                        if fore_tid and fore_tid != cur_tid:
-                            user32.AttachThreadInput(fore_tid, cur_tid, False)
-                        if target_tid and target_tid != cur_tid:
-                            user32.AttachThreadInput(target_tid, cur_tid, False)
-                else:
-                    user32.SetForegroundWindow(target_hwnd)
-        except Exception as exc:
-            logger.debug("[_ensure_window_raised] Exceção segura ao restaurar janela: %s", exc)
-        finally:
-            if h_desk and user32 is not None:
-                try:
-                    user32.CloseDesktop(h_desk)
-                except Exception:
-                    pass
-
-    t = threading.Thread(target=_worker, daemon=True)
-    t.start()
 
 
 def launch_file_on_windows(file_path: Path | str) -> tuple[bool, str]:
@@ -4980,68 +4346,24 @@ def open_browser_url(url: str, query: str = "", browser: str = "chrome") -> str:
     Returns:
         Confirmação de abertura no navegador.
     """
-    raw_target = (url or "").strip()
-    clean_lower = raw_target.lower()
-    
-    if clean_lower in ("maps", "google maps", "mapa", "mapas"):
-        loc = _last_projected_location or "Brasil"
-        target = f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(loc)}"
-    elif clean_lower in URL_SHORTCUTS:
-        target = URL_SHORTCUTS[clean_lower]
-    elif not raw_target and query:
-        encoded = urllib.parse.quote(query.strip())
-        target = f"https://www.google.com/search?q={encoded}"
-    elif not raw_target or clean_lower in ("chrome", "google chrome", "navegador", "browser", "abrir chrome", "abrir navegador", "novo", "nova aba"):
-        if _last_projected_location:
-            target = f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(_last_projected_location)}"
-        else:
-            target = "https://www.google.com"
-    elif clean_lower.startswith("file:"):
-        try:
-            parsed = urllib.parse.urlsplit(raw_target)
-            if parsed.netloc.lower() not in ("", "localhost") or not parsed.path.startswith("/"):
-                return "Erro: use uma URL de arquivo local absoluta."
-            local = urllib.request.url2pathname(parsed.path)
-            if local.startswith(("//", "\\\\")) or not Path(local).is_absolute():
-                return "Erro: use uma URL de arquivo local absoluta."
-            target = authorize_path(local).as_uri()
-        except PermissionError as exc:
-            return f"Erro: {exc}"
-        except (OSError, ValueError, RuntimeError):
-            return "Erro: URL de arquivo local inválida."
-    elif clean_lower.startswith(("http://", "https://")):
-        target = raw_target
-    elif "." in raw_target and " " not in raw_target:
-        target = f"https://{raw_target}"
-    else:
-        encoded = urllib.parse.quote(raw_target)
-        target = f"https://www.google.com/search?q={encoded}"
-
-    # A URL entra numa linha de comando: aspas e controles não podem escapar do argumento.
-    target = "".join(ch for ch in target if ch.isprintable()).replace('"', "%22")
+    try:
+        target = _browser.browser_target(
+            url, query, location=_last_projected_location,
+            shortcuts=URL_SHORTCUTS, authorize_path=authorize_path,
+        )
+    except (PermissionError, ValueError) as exc:
+        return f"Erro: {exc}"
 
     recent_msg = _check_recent_launch_guard(target)
     if recent_msg:
         return f"Sucesso: '{target}' já foi aberta no navegador há instantes (evitando aba duplicada)."
 
-    chrome_bin = find_chrome_executable()
-    edge_bin = find_edge_executable()
-    launched_with = "Navegador Padrão"
-    
     try:
-        if browser.lower() in ("chrome", "google chrome", "") and chrome_bin and os.path.isfile(chrome_bin):
-            launch_on_user_desktop(f'"{chrome_bin}" "{target}"')
-            launched_with = "Google Chrome"
-            _ensure_window_raised(process_hints=("chrome.exe",), title_hint="")
-        elif edge_bin and os.path.isfile(edge_bin):
-            launch_on_user_desktop(f'"{edge_bin}" "{target}"')
-            launched_with = "Microsoft Edge"
-            _ensure_window_raised(process_hints=("msedge.exe",), title_hint="")
-        else:
-            # Sem cmd.exe: o manipulador de URL do Windows recebe o texto sem interpretar metacaracteres.
-            launch_on_user_desktop(f'rundll32.exe url.dll,FileProtocolHandler {target}')
-            launched_with = "Navegador do Sistema"
-            _ensure_window_raised(process_hints=(), title_hint="")
+        command, launched_with, hints = _browser.browser_command(
+            target, browser, find_chrome_executable(), find_edge_executable(),
+        )
+        launch_on_user_desktop(command)
+        _ensure_window_raised(process_hints=hints, title_hint="")
         _record_launch_guard(target, f"Sucesso: Página '{target}' aberta no {launched_with}.")
             
         if _on_file_action_hud:
@@ -5059,54 +4381,6 @@ def open_browser_url(url: str, query: str = "", browser: str = "chrome") -> str:
         return f"Erro ao abrir URL '{target}': {exc}"
 
 
-def _is_protected_elo_window(hwnd: int) -> bool:
-    """Verifica se a janela indicada por HWND pertence ao ULTRON Neural, à JINX ou ao processo atual para impedir auto-fechamento."""
-    if not hwnd:
-        return False
-    try:
-        import ctypes
-        from ctypes import wintypes
-        import os
-        import psutil
-
-        user32 = ctypes.windll.user32
-        length = user32.GetWindowTextLengthW(hwnd)
-        title = ""
-        if length > 0:
-            buff = ctypes.create_unicode_buffer(length + 1)
-            user32.GetWindowTextW(hwnd, buff, length + 1)
-            title = buff.value.strip().lower()
-
-        if any(p in title for p in ("elo neural", "jinx neural", "Jones Moraes", "sol 2.0")) or bool(re.search(r"(?:^|[\s\-–—|])(?:ultron|jinx|elo|jinx)(?:$|[\s\-–—|])", title)):
-            return True
-
-        pid = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-        my_pid = os.getpid()
-        if pid.value and pid.value == my_pid:
-            return True
-
-        try:
-            curr_proc = psutil.Process(my_pid)
-            tree_pids = {curr_proc.pid} | {c.pid for c in curr_proc.children(recursive=True)}
-            if curr_proc.parent():
-                tree_pids.add(curr_proc.parent().pid)
-            if pid.value in tree_pids:
-                return True
-        except Exception:
-            pass
-
-        try:
-            pname = psutil.Process(pid.value).name().lower()
-            if pname in ("ultron.exe", "elo.exe", "elo_desktop_app.exe"):
-                return True
-        except Exception:
-            pass
-    except Exception:
-        pass
-    return False
-
-
 @_tool_hook
 def search_app_store(app_name: str, store: str = "google") -> str:
     """Pesquisa e abre qualquer aplicativo na loja oficial do Google (Google Play Store) ou da Microsoft (Microsoft Store).
@@ -5119,34 +4393,11 @@ def search_app_store(app_name: str, store: str = "google") -> str:
         app_name: Nome do aplicativo, jogo ou serviço a pesquisar (ex: 'WhatsApp', 'Instagram', 'Canva', 'CapCut', 'Telegram').
         store: 'google' (para Google Play Store no navegador) ou 'microsoft' (para Microsoft Store no Windows). Padrão: 'google'.
     """
-    clean_app = (app_name or "").strip()
-    if not clean_app:
-        return "Por favor, indique qual aplicativo você deseja pesquisar na loja."
-    
-    clean_store = (store or "google").strip().lower()
-    encoded = urllib.parse.quote(clean_app)
-    
-    if any(k in clean_store for k in ("microsoft", "windows", "pc", "ms")):
-        try:
-            os.startfile(f"ms-windows-store://search/?query={encoded}")
-            if _on_file_action_hud:
-                try:
-                    _on_file_action_hud("search_store", {
-                        "app_name": clean_app,
-                        "store": "Microsoft Store",
-                        "target": f"ms-windows-store://search/?query={encoded}",
-                    })
-                except Exception:
-                    pass
-            return f"Pesquisei '{clean_app}' na Microsoft Store e abri a loja do Windows para você! 💙"
-        except Exception:
-            url = f"https://apps.microsoft.com/search?query={encoded}"
-            open_browser_url(url, browser="chrome")
-            return f"Pesquisei '{clean_app}' na Microsoft Store e abri a página da loja para você! 💙"
-    else:
-        url = f"https://play.google.com/store/search?q={encoded}&c=apps"
-        open_browser_url(url, browser="chrome")
-        return f"Pesquisei '{clean_app}' na Google Play Store e abri a página oficial de aplicativos para você conferir! 💙"
+    return _browser.search_app_store(
+        app_name, store,
+        open_url=open_browser_url,
+        on_hud=_on_file_action_hud,
+    )
 
 
 _LAST_OPENED_DESKTOP_APP: tuple[str, float] = ("", 0.0)
@@ -5249,43 +4500,9 @@ def close_application(app_name: str = "") -> str:
     return f"Solicitei o fechamento do aplicativo '{clean_app}'. A conversa do ULTRON continua 100% ativa! Em que posso ser útil agora? 💙"
 
 
-_GENERIC_WINDOW_TERMS = {
-    "", "atual", "janela atual", "programa atual", "este", "esta",
-    "esse", "essa", "ele", "ela", "isso", "janela", "programa", "aplicativo", "app",
-    "quadradinho", "deixar quadradinho", "deixa quadradinho", "tamanho normal",
-    "tamanho padrao", "tamanho padrão", "janela flutuante", "desmaximizar",
-    "tirar de tela cheia", "tirar da tela cheia"
-}
-
-_ALL_WINDOWS_TERMS = {
-    "todas", "tudo", "desktop", "área de trabalho", "area de trabalho",
-    "todas as janelas", "todos os programas"
-}
 
 def _resolve_target_window_name(app_name: str = "") -> str:
-    """Resolve o título real da janela alvo quando o usuário usa termos genéricos ou omite o nome."""
-    clean = (app_name or "").strip()
-    low = clean.lower()
-    if not clean or low in _GENERIC_WINDOW_TERMS:
-        eng = _get_computer_engine()
-        if eng:
-            try:
-                fg_title = eng.get_foreground_window_title() if hasattr(eng, "get_foreground_window_title") else ""
-                if fg_title:
-                    target_hwnd = None
-                    if hasattr(eng, "find_window"):
-                        w = eng.find_window(fg_title)
-                        if w:
-                            target_hwnd = w.get("hwnd")
-                    if not eng.is_protected_window(target_hwnd):
-                        return fg_title
-                w = eng.find_window("")
-                if w and w.get("title") and not eng.is_protected_window(w.get("hwnd", 0)):
-                    return w["title"]
-            except Exception:
-                pass
-        return ""
-    return clean
+    return _windows.resolve_target_window_name(app_name, get_engine=_get_computer_engine)
 
 
 @_tool_hook
@@ -5301,50 +4518,10 @@ def minimize_application(app_name: str = "") -> str:
     Args:
         app_name: Nome do aplicativo, pasta ou janela (ex: 'Downloads', 'pasta Documentos', 'Chrome', 'todas as janelas', 'tudo', 'ela' ou vazio para janela atual).
     """
-    clean_app = (app_name or "").strip()
-    low = clean_app.lower()
-
-    # Se usuário pedir para minimizar todas as janelas / desktop
-    if any(k in low for k in ("todas", "tudo", "desktop", "área de trabalho", "area de trabalho")):
-        eng = _get_computer_engine()
-        if eng:
-            try:
-                eng.minimize_all()
-                return "Minimizei todas as janelas abertas e mostrei a Área de Trabalho para você! 🖥️"
-            except Exception as exc:
-                logger.debug(f"[minimize_application] Falha ao minimizar todas: {exc}")
-        try:
-            import ctypes
-            user32 = ctypes.windll.user32
-            VK_LWIN = 0x5B
-            VK_D = 0x44
-            KEYEVENTF_KEYUP = 0x0002
-            user32.keybd_event(VK_LWIN, 0, 0, 0)
-            user32.keybd_event(VK_D, 0, 0, 0)
-            user32.keybd_event(VK_D, 0, KEYEVENTF_KEYUP, 0)
-            user32.keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, 0)
-            return "Minimizei todas as janelas abertas e mostrei a Área de Trabalho para você! 🖥️"
-        except Exception:
-            return "Minimizei todas as janelas e exibi a Área de Trabalho! 🖥️"
-
-    # Verificação de proteção do ULTRON
-    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx", "jinx neural")):
-        return "Aviso de proteção: A janela do ULTRON permanece ativa para manter nosso diálogo! 💙"
-
-    target_name = _resolve_target_window_name(clean_app) if (not clean_app or low in _GENERIC_WINDOW_TERMS) else clean_app
-    eng = _get_computer_engine()
-    if eng:
-        try:
-            res = eng.minimize_window(target_name or None)
-            if res.get("minimized_all"):
-                return "Minimizei todas as janelas abertas e mostrei a Área de Trabalho para você! 🖥️"
-            title = res.get("title") or target_name or clean_app
-            return f"Minimizei a janela '{title}' com sucesso! 🗕"
-        except Exception as exc:
-            logger.debug(f"[minimize_application] Falha na engine: {exc}")
-
-    display_name = target_name or clean_app or "atual"
-    return f"Solicitei a minimização da janela '{display_name}'. 🗕"
+    return _windows.minimize_application(
+        app_name,
+        get_engine=_get_computer_engine,
+    )
 
 
 @_tool_hook
@@ -5356,23 +4533,10 @@ def maximize_application(app_name: str = "") -> str:
     Args:
         app_name: Nome do aplicativo, pasta ou janela a maximizar (ex: 'Chrome', 'pasta Downloads', 'Calculadora' ou '' para janela atual).
     """
-    clean_app = (app_name or "").strip()
-    low = clean_app.lower()
-    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx", "jinx neural")):
-        return "O ULTRON Neural já está em primeiro plano e acompanhando você! 💙"
-
-    target_name = _resolve_target_window_name(clean_app)
-    eng = _get_computer_engine()
-    if eng:
-        try:
-            res = eng.maximize_window(target_name or None)
-            title = res.get("title") or target_name or "ativa"
-            return f"Maximizei a janela '{title}' em tela cheia para você! 🗖"
-        except Exception as exc:
-            logger.debug(f"[maximize_application] Falha na engine: {exc}")
-
-    display_name = target_name or clean_app or "atual"
-    return f"Solicitei a maximização da janela '{display_name}' em tela cheia. 🗖"
+    return _windows.maximize_application(
+        app_name,
+        get_engine=_get_computer_engine,
+    )
 
 
 @_tool_hook
@@ -5384,23 +4548,10 @@ def restore_application(app_name: str = "") -> str:
     Args:
         app_name: Nome do aplicativo, pasta ou janela a restaurar o tamanho (ex: 'Chrome', 'pasta Downloads', 'quadradinho', 'tamanho normal' ou '').
     """
-    clean_app = (app_name or "").strip()
-    low = clean_app.lower()
-    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx", "jinx neural")):
-        return "O ULTRON Neural permanece em exibição harmônica para você! 💙"
-
-    target_name = _resolve_target_window_name(clean_app)
-    eng = _get_computer_engine()
-    if eng:
-        try:
-            res = eng.restore_window(target_name or None)
-            title = res.get("title") or target_name or "ativa"
-            return f"Restaurei o tamanho padrão (quadradinho) da janela '{title}' para você! 🗗"
-        except Exception as exc:
-            logger.debug(f"[restore_application] Falha na engine: {exc}")
-
-    display_name = target_name or clean_app or "atual"
-    return f"Restaurei o tamanho da janela '{display_name}'. 🗗"
+    return _windows.restore_application(
+        app_name,
+        get_engine=_get_computer_engine,
+    )
 
 
 computer_minimize_window = minimize_application
