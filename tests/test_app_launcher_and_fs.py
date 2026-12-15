@@ -126,6 +126,102 @@ class AppLauncherAndFilesystemTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 self.tools.resolve_system_path("Documentos/Bloqueado")
 
+    def test_find_file_in_user_dirs_rejects_result_outside_allowed_paths(self):
+        import elo_config
+
+        elo_config.save_config({"permissions": {"files": True}, "allowed_paths": [str(self.docs)]})
+        (self.downloads / "fora_do_escopo.txt").write_text("conteudo", encoding="utf-8")
+        with patch.object(self.tools, "DESKTOP_PATH", self.desk), \
+             patch.object(self.tools, "USER_HOME", self.home):
+            with self.assertRaises(PermissionError) as ctx:
+                self.tools.find_file_in_user_dirs("fora_do_escopo.txt")
+        self.assertIn("fora das pastas autorizadas", str(ctx.exception))
+
+    def test_direct_recent_and_folder_launch_respect_current_roots(self):
+        import elo_config
+
+        target = self.downloads / "recente.txt"
+        target.touch()
+        elo_config.save_config({"allowed_paths": [str(self.docs)]})
+        with patch.object(self.tools, "_LAST_LOCAL_MEDIA_PATH", target), \
+             patch.object(self.tools, "USER_HOME", self.home), \
+             patch.object(self.tools, "launch_file_on_windows") as launch, \
+             patch.object(self.tools, "launch_on_user_desktop") as desktop:
+            for action, value in (
+                (self.tools.open_system_target, str(target)),
+                (self.tools.open_system_target, str(self.downloads)),
+                (self.tools.open_system_target, "arquivo"),
+                (self.tools.open_application, "arquivo"),
+                (self.tools.open_application, "downloads"),
+            ):
+                with self.subTest(action=action.__name__, value=value):
+                    self.assertIn("fora das pastas autorizadas", action(value))
+            launch.assert_not_called()
+            desktop.assert_not_called()
+
+    def test_browser_local_url_checks_decoded_path_before_launch(self):
+        import elo_config
+
+        elo_config.save_config({"allowed_paths": [str(self.docs)]})
+        allowed = self.docs / "texto com espaço.txt"
+        allowed.touch()
+        with patch.object(self.tools, "_check_recent_launch_guard", return_value="ok") as guard, \
+             patch.object(self.tools, "launch_on_user_desktop") as launch:
+            for url in ("file://server/share/test", "file:relative", "file:////server/share",
+                        self.docs.as_uri() + "/%2e%2e/Downloads/test.txt"):
+                with self.subTest(url=url):
+                    self.assertIn("Erro:", self.tools.open_browser_url(url))
+            guard.assert_not_called()
+            self.assertIn("Sucesso:", self.tools.open_browser_url(allowed.as_uri()))
+            guard.assert_called_once_with(allowed.resolve().as_uri())
+            elo_config.save_config({"permissions": {"files": False, "browser": True}})
+            self.assertIn("não habilitado", self.tools.open_browser_url(allowed.as_uri()))
+            launch.assert_not_called()
+
+    def test_find_file_in_user_dirs_returns_path_inside_allowed_root(self):
+        import elo_config
+
+        elo_config.save_config({"permissions": {"files": True}, "allowed_paths": [str(self.downloads)]})
+        target = self.downloads / "permitido.txt"
+        target.write_text("ok", encoding="utf-8")
+        with patch.object(self.tools, "DESKTOP_PATH", self.desk), \
+             patch.object(self.tools, "USER_HOME", self.home):
+            found = self.tools.find_file_in_user_dirs("permitido.txt")
+        self.assertEqual(found, target.resolve())
+
+    def test_find_file_in_user_dirs_requires_files_permission(self):
+        import elo_config
+
+        elo_config.save_config({"permissions": {"files": False}, "allowed_paths": []})
+        (self.downloads / "qualquer.txt").write_text("x", encoding="utf-8")
+        with patch.object(self.tools, "DESKTOP_PATH", self.desk), \
+             patch.object(self.tools, "USER_HOME", self.home):
+            with self.assertRaises(PermissionError) as ctx:
+                self.tools.find_file_in_user_dirs("qualquer.txt")
+        self.assertIn("Acesso a arquivos não habilitado", str(ctx.exception))
+
+    def test_read_file_does_not_fall_back_to_unallowed_user_dirs(self):
+        import elo_config
+
+        elo_config.save_config({"permissions": {"files": True}, "allowed_paths": [str(Path.cwd().resolve())]})
+        (self.downloads / "segredo_teste.txt").write_text("conteudo_sensivel", encoding="utf-8")
+        with patch.object(self.tools, "DESKTOP_PATH", self.desk), \
+             patch.object(self.tools, "USER_HOME", self.home):
+            res = self.tools.read_file("segredo_teste.txt")
+        self.assertIn("Caminho fora das pastas autorizadas", res)
+        self.assertNotIn("conteudo_sensivel", res)
+
+    def test_preview_and_open_rejects_unallowed_path_before_reading(self):
+        import elo_config
+
+        elo_config.save_config({"permissions": {"files": True}, "allowed_paths": [str(self.docs)]})
+        (self.downloads / "foto_teste.png").write_bytes(b"\x89PNG\r\n\x1a\nfake")
+        with patch.object(self.tools, "DESKTOP_PATH", self.desk), \
+             patch.object(self.tools, "USER_HOME", self.home):
+            res = self.tools.preview_and_open_local_file("foto_teste.png", open_file=False)
+        self.assertIn("Caminho fora das pastas autorizadas", res)
+        self.assertNotIn("MINIATURA HOLOGRÁFICA", res)
+
     # ── App Launcher tests ───────────────────────────────────────────────────
 
     def test_open_application_never_launches_uninstaller_or_manual_over_real_app(self):

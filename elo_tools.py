@@ -1581,6 +1581,11 @@ def _tool_hook(func: Callable[..., Any]) -> Callable[..., Any]:
         is_owner = False
         if tool_name in _DEDUP_ACTION_TOOLS:
             dedup_key = _canonical_tool_signature(func, args, kwargs)
+            if tool_name in {"open_system_target", "open_application", "open_browser_url", "preview_and_open_local_file"}:
+                # Não reutilizar uma resposta obtida com outra política de arquivos.
+                import elo_config
+                cfg = elo_config._read_config_json()
+                dedup_key += repr((cfg["permissions"].get("files"), cfg.get("allowed_paths", [])))
             now_mono = time.monotonic()
             wait_entry: Optional[tuple[threading.Event, list[Any]]] = None
             cached_res: Optional[str] = None
@@ -3036,7 +3041,10 @@ def read_file(file_path: str, start_line: int = 1, end_line: int = 250) -> str:
         path = None
 
     if path is None or not path.exists():
-        found = find_file_in_user_dirs(file_path, include_dirs=True)
+        try:
+            found = find_file_in_user_dirs(file_path, include_dirs=True)
+        except PermissionError as exc:
+            return f"Erro: {exc}"
         if found and found.exists():
             path = found
 
@@ -3691,8 +3699,12 @@ def _resolve_user_shortcut_path(query: str) -> Optional[Path]:
     return _resolve_user_alias_unprotected(query)
 
 
-def find_file_in_user_dirs(query: str, include_dirs: bool = False) -> Optional[Path]:
-    """Localiza inteligentemente um arquivo (ou pasta quando include_dirs=True) nas pastas principais do usuário."""
+def _find_file_in_user_dirs_unchecked(query: str, include_dirs: bool = False) -> Optional[Path]:
+    """Busca arquivo/pasta nas pastas do usuário sem aplicar a política de arquivos.
+
+    Uso interno: o resultado deve passar por find_file_in_user_dirs, que
+    revalida o caminho final contra a política vigente (S4-R02).
+    """
     if not query or not query.strip():
         return None
     clean = query.strip().strip('"').strip("'")
@@ -3817,6 +3829,19 @@ def find_file_in_user_dirs(query: str, include_dirs: bool = False) -> Optional[P
             return best_cand
 
     return None
+
+
+def find_file_in_user_dirs(query: str, include_dirs: bool = False) -> Optional[Path]:
+    """Localiza um arquivo/pasta do usuário e autoriza o caminho final encontrado.
+
+    A busca percorre pastas habituais mesmo quando a política de arquivos está
+    restrita; por isso o resultado é revalidado por authorize_path antes de ser
+    devolvido a qualquer consumidor (S4-R02).
+    """
+    found = _find_file_in_user_dirs_unchecked(query, include_dirs=include_dirs)
+    if found is None:
+        return None
+    return authorize_path(found)
 
 
 class _STARTUPINFO(ctypes.Structure):
@@ -4160,6 +4185,15 @@ def launch_file_on_windows(file_path: Path | str) -> tuple[bool, str]:
     return False, f"Não foi possível abrir o arquivo '{p.name}' no sistema."
 
 
+def _open_recent_user_file(path: Path) -> tuple[bool, str]:
+    """Revalida o arquivo recente mesmo se as permissões mudaram."""
+    try:
+        path = authorize_path(path)
+    except PermissionError as exc:
+        return False, str(exc)
+    return launch_file_on_windows(path)
+
+
 @_tool_hook
 def open_system_target(target: str) -> str:
     """Abre um aplicativo, arquivo, pasta ou URL no Windows com o programa padrão do sistema.
@@ -4173,21 +4207,21 @@ def open_system_target(target: str) -> str:
     global _LAST_LOCAL_MEDIA_PATH
     if not target or not target.strip():
         if _LAST_LOCAL_MEDIA_PATH and _LAST_LOCAL_MEDIA_PATH.exists():
-            ok, msg = launch_file_on_windows(_LAST_LOCAL_MEDIA_PATH)
+            ok, msg = _open_recent_user_file(_LAST_LOCAL_MEDIA_PATH)
             return msg if ok else f"Erro ao abrir arquivo recente: {msg}"
         return "Erro: Alvo para abertura não especificado."
 
     clean = target.strip().strip('"').strip("'")
 
     # 1. URL
-    if clean.startswith(("http://", "https://")):
+    if clean.lower().startswith(("http://", "https://", "file:")):
         return open_browser_url(url=clean)
 
     # 2. Arquivo recente ou palavra-chave
     clean_lower = clean.lower()
     if clean_lower in ("pdf", "o pdf", "esse pdf", "arquivo", "o arquivo", "foto", "a foto", "imagem", "documento", "ultimo", "último"):
         if _LAST_LOCAL_MEDIA_PATH and _LAST_LOCAL_MEDIA_PATH.exists():
-            ok, msg = launch_file_on_windows(_LAST_LOCAL_MEDIA_PATH)
+            ok, msg = _open_recent_user_file(_LAST_LOCAL_MEDIA_PATH)
             return msg if ok else f"Erro: {msg}"
 
     # 2.5 Caminho direto ou atalho de pasta/arquivo no sistema (Desktop, Área de Trabalho, Downloads, etc.)
@@ -4195,6 +4229,7 @@ def open_system_target(target: str) -> str:
         alias_direct = _resolve_user_shortcut_path(clean)
         p_direct = alias_direct if alias_direct is not None else Path(clean).expanduser().resolve()
         if p_direct.exists():
+            p_direct = authorize_path(p_direct)
             if p_direct.is_file():
                 _LAST_LOCAL_MEDIA_PATH = p_direct
                 ok, msg = launch_file_on_windows(p_direct)
@@ -4204,11 +4239,16 @@ def open_system_target(target: str) -> str:
                 if ok:
                     return f"Sucesso: Pasta aberta no Windows: '{p_direct}'"
                 return f"Erro ao abrir pasta '{p_direct}': {err_msg}"
+    except PermissionError as exc:
+        return f"Erro: {exc}"
     except Exception:
         pass
 
     # 3. Busca de arquivo ou pasta local (exato, Desktop, Downloads, Documentos, etc.)
-    found_item = find_file_in_user_dirs(clean, include_dirs=True)
+    try:
+        found_item = find_file_in_user_dirs(clean, include_dirs=True)
+    except PermissionError as exc:
+        return f"Erro: {exc}"
     if found_item and found_item.is_file():
         _LAST_LOCAL_MEDIA_PATH = found_item
         ok, msg = launch_file_on_windows(found_item)
@@ -4661,7 +4701,9 @@ def open_application(app_name: str) -> str:
     # 1. Se for menção a arquivo recente ou tipo de mídia (ex: 'pdf', 'arquivo', 'foto')
     if clean_name in ("pdf", "o pdf", "esse pdf", "arquivo", "o arquivo", "foto", "imagem", "documento"):
         if _LAST_LOCAL_MEDIA_PATH and _LAST_LOCAL_MEDIA_PATH.exists():
-            ok, msg = launch_file_on_windows(_LAST_LOCAL_MEDIA_PATH)
+            ok, msg = _open_recent_user_file(_LAST_LOCAL_MEDIA_PATH)
+            if not ok:
+                return f"Erro: {msg}"
             if ok:
                 if _on_file_action_hud:
                     try:
@@ -4669,7 +4711,10 @@ def open_application(app_name: str) -> str:
                     except Exception:
                         pass
                 return msg
-        found = find_file_in_user_dirs(clean_name)
+        try:
+            found = find_file_in_user_dirs(clean_name)
+        except PermissionError as exc:
+            return f"Erro: {exc}"
         if found and found.is_file():
             _LAST_LOCAL_MEDIA_PATH = found
             ok, msg = launch_file_on_windows(found)
@@ -4716,13 +4761,20 @@ def open_application(app_name: str) -> str:
     if query_folder_key in user_standard_folders:
         target_folder_path = user_standard_folders[query_folder_key]
     elif is_explicit_folder:
-        dir_found = find_file_in_user_dirs(folder_clean, include_dirs=True)
+        try:
+            dir_found = find_file_in_user_dirs(folder_clean, include_dirs=True)
+        except PermissionError as exc:
+            return f"Erro: {exc}"
         if dir_found and dir_found.is_dir():
             target_folder_path = dir_found
         elif os.path.isdir(folder_clean):
             target_folder_path = Path(folder_clean)
 
     if target_folder_path:
+        try:
+            target_folder_path = authorize_path(target_folder_path)
+        except PermissionError as exc:
+            return f"Erro: {exc}"
         ok, msg = launch_file_on_windows(target_folder_path)
         if not ok:
             ok, _ = launch_on_user_desktop(f'explorer.exe "{target_folder_path}"')
@@ -4856,7 +4908,10 @@ def open_application(app_name: str) -> str:
 
     # 6. Fallback para arquivo local nas pastas de usuário (só depois de buscar todos os aplicativos instalados!)
     if not launched:
-        local_f = find_file_in_user_dirs(app_name.strip())
+        try:
+            local_f = find_file_in_user_dirs(app_name.strip())
+        except PermissionError as exc:
+            return f"Erro: {exc}"
         if local_f and local_f.is_file():
             _LAST_LOCAL_MEDIA_PATH = local_f
             ok, msg = launch_file_on_windows(local_f)
@@ -4940,7 +4995,20 @@ def open_browser_url(url: str, query: str = "", browser: str = "chrome") -> str:
             target = f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(_last_projected_location)}"
         else:
             target = "https://www.google.com"
-    elif raw_target.startswith(("http://", "https://", "file://")):
+    elif clean_lower.startswith("file:"):
+        try:
+            parsed = urllib.parse.urlsplit(raw_target)
+            if parsed.netloc.lower() not in ("", "localhost") or not parsed.path.startswith("/"):
+                return "Erro: use uma URL de arquivo local absoluta."
+            local = urllib.request.url2pathname(parsed.path)
+            if local.startswith(("//", "\\\\")) or not Path(local).is_absolute():
+                return "Erro: use uma URL de arquivo local absoluta."
+            target = authorize_path(local).as_uri()
+        except PermissionError as exc:
+            return f"Erro: {exc}"
+        except (OSError, ValueError, RuntimeError):
+            return "Erro: URL de arquivo local inválida."
+    elif clean_lower.startswith(("http://", "https://")):
         target = raw_target
     elif "." in raw_target and " " not in raw_target:
         target = f"https://{raw_target}"
@@ -8884,8 +8952,14 @@ def preview_and_open_local_file(file_name_or_path: str, open_file: bool = True) 
 
     clean = file_name_or_path.strip().strip('"').strip("'")
 
-    # 1. Localização inteligente do arquivo
-    target_path = find_file_in_user_dirs(clean)
+    # 1. Localização inteligente do arquivo, com autorização do caminho final
+    try:
+        target_path = find_file_in_user_dirs(clean)
+        if target_path is not None:
+            # Revalida imediatamente antes de qualquer leitura/abertura (S4-R02).
+            target_path = authorize_path(target_path)
+    except PermissionError as exc:
+        return f"Erro: {exc}"
 
     if not target_path or not target_path.exists():
         return f"Arquivo '{clean}' não foi encontrado na Área de Trabalho, Downloads, Documentos ou Imagens."

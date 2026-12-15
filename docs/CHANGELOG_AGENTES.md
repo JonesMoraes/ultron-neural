@@ -77,3 +77,28 @@ Formato:
 - **Como validar:** build frontend OK; Python 755 testes, um ignorado; Node 290 aprovados. Fetch confirmou HEAD e origin/main alinhados antes do commit; diff e validadores de contexto conferidos. Resultado de commit/push conferido no Git ao finalizar, sem antecipar sucesso remoto.
 - **Commit relacionado:** base 259e4b1; consultar o commit desta entrega em git log. Não incluir backups ou arquivos gerados ignorados.
 - **Pendência preservada:** próxima prioridade proposta S4-R02, que depende de nova autorização para implementação.
+
+## 2026-12-15 02:53 — [Claude] — Merge de melhorias/pontos-de-atencao concluído e publicado
+
+- **Resumo:** concluído o merge pendente de `melhorias/pontos-de-atencao` (daemon 24h, WhatsApp bridge, Meta bridge, heartbeat, sports tool). Corrigidos três erros de teste: restaurada a cadeia de modelos de texto `gemini-3.8-flash` → `gemini-3.6-flash` (edições soltas haviam reintroduzido `gemini-3.7-flash`, hoje descontinuado e roteado pelo Google para 3.8), padrão de `chatbot_gemini_text.py` de volta a `gemini-3.8-flash` e `tests/test_live_attachment_routing.py` sem assumir três modelos.
+- **Arquivos tocados:** gemini_models.py, chatbot_gemini_text.py, tests/test_live_attachment_routing.py, docs/HANDOFF.md e esta entrada.
+- **Motivo:** usuário pediu atualizar o código-fonte e resolver falhas; depois autorizou concluir o merge e fazer o push. Conferido na documentação oficial do Google (deprecations/changelog) em 2026-12-15.
+- **Como validar:** Python completo com ELO_DATA_DIR temporário: 788 testes, OK, um ignorado; Node com concorrência 1: 290 aprovados; `git diff --check` limpo. Build do frontend não aplicável (sem alterações em frontend/).
+- **Limites:** não houve atualização de dependências. Ficaram fora do commit: manifesto do navegador (específico da máquina), pasta Ultron/ e os arquivos merge_out.txt, unittest_merge.txt e diff_check.txt. Esta documentação ainda não foi commitada.
+- **Commit relacionado:** b89d62d (merge) em main, enviado a origin/main. O push aciona a CI/publicação Windows.
+## 2026-12-15 03:18 - [Codex] - Etapa 0 da refatoração
+
+- **Resumo:** criada refactor/ultron-etapa-0. Backend isolado com medianas de 1,529 s até prontidão e 80,40 MiB RSS. CI Linux ainda em execução na consulta.
+- **Arquivos tocados:** docs/HANDOFF.md e docs/CHANGELOG_AGENTES.md. Build gerado em frontend/dist.
+- **Motivo:** estabelecer uma referência reproduzível antes de modularizar.
+- **Como validar:** build frontend, unittest discover com temporários isolados (788, 4 ignorados, zero falhas), Node serial (290 aprovados). Timeout MCP passou também em cinco repetições. Método de medição no HANDOFF.
+- **Commit relacionado:** b89d62d, sem novo commit. S4-R02 já consta em 237e010 em outra branch.
+
+## 2026-12-15 03:32 - [Codex] - Etapa 1, autorização de arquivos locais
+
+- **Resumo:** aplicada S4-R02 de 237e010 e estendida a caminhos diretos, pastas, arquivos recentes e URLs file:. A deduplicação considera mudanças na política de arquivos.
+- **Arquivos tocados:** elo_tools.py, tests/test_app_launcher_and_fs.py, docs/HANDOFF.md e docs/CHANGELOG_AGENTES.md.
+- **Motivo:** validar o destino resolvido antes da abertura e evitar reutilizar respostas de uma política anterior.
+- **Como validar:** 18 testes específicos e 8 de handoff aprovados. Suíte Python com diretórios temporários externos, 795 testes, quatro ignorados e zero falhas. Node com concorrência 1, 290 aprovados. Sem mudanças de frontend.
+- **Limites:** não altera o cofre nem o isolamento de processos MCP. A primeira suíte detectou título duplicado no HANDOFF da etapa 0, corrigido antes da repetição.
+- **Commit relacionado:** entrega sobre b89d62d em main, com commit e push autorizados.

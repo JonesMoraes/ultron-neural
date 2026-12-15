@@ -2,62 +2,73 @@
 
 > Sobrescrever a cada handoff (histórico no CHANGELOG_AGENTES.md). Histórico antigo: docs/HANDOFF_ARQUIVO.md.
 
-- **Data/hora:** 2026-12-14 20:34
+- **Data/hora:** 2026-12-15 03:32
 - **Agente:** Codex
-- **Dono da tarefa agora:** ninguém (lotes concluídos; publicação autorizada)
-- **Branch / commit:** main / base 259e4b1; o commit de publicação desta entrega deve ser consultado em git log.
+- **Dono da tarefa agora:** ninguém (lote de arquivos concluído)
+- **Branch / commit:** main / base b89d62d
 
 ## Objetivo da tarefa
-Consolidar e publicar em origin/main os lotes testados S4-P01/S4-R08/S4-R07/S4-F01, incluindo a tokenização autocomplete. Usuário autorizou expressamente commit e push após concluir as correções.
+Aplicar S4-R02 e proteger a abertura de arquivos locais, com commit e publicação na main autorizados.
 
 ## Estado atual
-- **Feito S4-R07:** removidos cadastro/habilitação e avisos de sucesso do processamento de anexos. JSON continua disponível para análise em texto e Live; não consulta nem salva a configuração MCP.
-- **Feito S4-F01:** escape antes do Markdown da lousa, título protegido e campos/atributos do HUD de subagentes escapados na criação e nas fases atualizadas. Percentual normalizado entre 0 e 100 antes do HTML/CSS.
-- **Feito antes, preservado:** proteção de campos do browser-agent, tokenização autocomplete e navegação sem cmd.exe.
-- **Em andamento:** nada.
-- **Pendente:** S4-R02 (autorização do caminho final de arquivos) e demais achados de auditoria; hook Stop real do Claude ainda não comprovado. Novos lotes dependem de autorização.
+- Feito: incorporação do diff de 237e010, autorização de caminhos diretos, recentes, pastas e URLs file:, além de invalidação de respostas em cache quando a política muda.
+- Validado localmente. Publicação em main autorizada pelo usuário.
+- Pendente para outros lotes: isolamento dos plugins e MCPs, revisão de credenciais e logs e medição com HUD.
 
 ## Arquivos alterados
-- chatbot_gemini_text.py: anexos não importam/ativam MCP.
-- frontend/src/main.ts: escape de conteúdo e atributos da lousa/subagentes; progresso limitado.
-- tests/test_capabilities_and_attachments.py: contrato anterior de autoimportação substituído por inércia, colisão de IDs, formatos dict/list, enabled true/false, texto/Live e JSON malformado.
-- tests/frontend-blackboard-subagent-security.test.mjs: quatro testes DOM contra HTML/atributos ativos, preservando Markdown/progresso e cobrindo renderização inicial/atualização.
-- frontend/dist: atualizado exclusivamente por npm run build (gerado/ignorado).
-- docs/HANDOFF.md, docs/CHANGELOG_AGENTES.md e docs/DECISOES.md: contexto e D-006.
-- Preexistentes preservados: elo_tools.py, tools/browser-agent/src/bridge.mjs, tests/test_open_browser_url_safety.py e tests/test_snapshot_protected_fields.test.mjs.
-- Backup do HANDOFF anterior em .agent-backup/codex-mcp-hud-handoff-20261214-2025.md.
+- elo_tools.py usa authorize_path antes de devolver resultados ou abrir os alvos locais tratados neste lote.
+- tests/test_app_launcher_and_fs.py inclui sete regressões para arquivos, pastas e navegador.
+- docs/HANDOFF.md e docs/CHANGELOG_AGENTES.md registram as etapas 0 e 1. Backup local anterior em .agent-backup/etapa1-0320.md.
 
 ## Comandos rodados e resultado
-- Testes específicos Python: oito testes passaram; subtestes de anexos cobrem texto e Live. A regressão reproduziu a ativação no código antigo.
-- Testes específicos Node: quatro passaram; payloads adversários não geram elementos/atributos ativos no DOM.
-- Em frontend: npm.cmd run build (tsc e Vite), OK.
-- .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py": 755 testes, OK, um ignorado; ELO_DATA_DIR temporário exclusivo e variável anterior restaurada.
-- node --test --test-concurrency=1 tests/*.test.mjs: 290 passaram, zero falhas.
-- git diff --check: sem erros; aviso local de LF/CRLF nos documentos.
-- Build Android/PyInstaller: não se aplica; sem alterações Android ou pedido de executável.
-- Lint: não configurado. Validadores de handoff e sync-agents -Check conferidos ao encerrar.
+- 18 testes específicos e 8 de handoff aprovados. Python unittest discover com ELO_DATA_DIR isolado, 795 executados, 4 ignorados e zero falhas. Node serial, 290 aprovados.
+- Sem mudança no frontend ou Android. Lint local não configurado.
+- Referência da etapa 0: build OK, Python 788 com 4 ignorados, Node 290 aprovados. Backend isolado em três execuções, mediana de 1,529 s até wait_ready e RSS de 80,40 MiB. CPU de 0 a 0,2% de um núcleo durante 10 s após 3 s de espera, sem HUD. Timeout do MCP passou em cinco repetições.
 
 ## Decisões e hipóteses
-- D-006 registra a separação entre anexar conteúdo e autorizar configuração MCP.
-- Reutilizado escapeDiaryText, que escapa texto/atributos, antes de produzir apenas o Markdown permitido.
-- Não houve ampliação de permissões, dependências ou mudança em modelos/API.
+Preservar a política central, os modelos, o cofre e a regra D-006. Reaproveitar o código da outra branch sem alterar o worktree dela. O navegador recebe a URI reconstruída do caminho autorizado.
 
 ## O que foi tentado e NÃO funcionou
-- As regressões de anexos falharam no código antigo por cadastro/aviso de ativação.
-- Os testes de subagentes reproduziram elementos ativos antes da correção.
-- A primeira fixture da lousa duplicava declarações de timers já presentes na fonte extraída; removidas as declarações extras e os testes passaram.
-- Update-MatchInFile não removeu o bloco multilinha de mcp_notice; os quatro blocos foram removidos por LineRange, sem referências remanescentes.
-- Suítes executadas separadamente para respeitar os limites de tempo das ferramentas.
+- O teste de revogação retornava a mensagem de sucesso anterior por 10 s. A chave de deduplicação agora inclui a política de arquivos.
+- A primeira suíte completa encontrou duas seções de objetivo no HANDOFF da etapa 0. O histórico foi separado das seções atuais.
+- O Git no terminal não resolveu github.com. A integração GitHub confirmou a base remota e os hashes dos arquivos.
 
 ## Riscos e pontos de atenção
-- DOM validado em JSDOM; não houve smoke test visual no navegador real.
-- O backend em execução deve ser reiniciado para carregar a mudança Python; não foi reiniciado nesta sessão.
-- Configuração MCP explícita no painel permanece disponível. Nenhum servidor existente foi desabilitado/removido nesta sessão.
-- Commit e push dos lotes concluídos autorizados nesta tarefa; resultado final conferido em git log, status e referência remota. O push em main aciona CI/publicação Windows.
-- file:// e autorização final de arquivos continuam pendências distintas, fora deste lote.
+Preservar manifesto local do navegador, Ultron/ e três saídas temporárias fora do commit. Usar TEMP/TMP sem exclamação fora da árvore e ELO_DATA_DIR temporário. O runtime MCP exige servidor habilitado e filtra segredos do ambiente nos resultados. A política de ferramentas nativas não isola processos externos.
 
 ## PRÓXIMA AÇÃO
-Com autorização do usuário, corrigir S4-R02 (revalidar autorização do caminho final em busca/preview), preservando os lotes concluídos.
+Conferir a CI deste lote e continuar a revisão de isolamento de plugins e MCPs.
 
 ## Perguntas em aberto
-- Qual próximo lote o usuário autoriza? A autorização atual de commit/push se restringe aos lotes já concluídos.
+Nenhuma para este lote.
+
+### Histórico de validação anterior
+
+### Validação local de 2026-12-15 — Codex
+
+- Objetivo: validar a integração local de main em codex/android-independent, commit 8546837.
+- Manifesto do navegador preservado com o caminho desta cópia. O build regenerou frontend/dist. Nenhum código-fonte alterado nesta validação.
+- Build npm.cmd run build: OK. Python unittest discover: 755 testes, 4 falhas e 4 pulados. Node --test --test-concurrency=1: 290 aprovados.
+- As quatro falhas foram reproduzidas isoladamente em test_windows_browser_bootstrap.py. INICIAR-ULTRON.cmd e esse teste são idênticos em 63a6c15 e 8546837.
+- Próxima ação: diagnosticar por que o bootstrap simulado retorna 3 quando Chrome ou Edge já está presente na fixture.
+
+### Diagnóstico adicional — Codex
+
+- Os três testes do bootstrap passaram com TEMP e TMP sem `!`. O diretório padrão com `!` interfere no CMD com expansão atrasada.
+- Apontar TEMP/TMP para o projeto, na Área de Trabalho, introduziu quatro falhas de isolamento em outros testes. Usar um diretório temporário externo, como `C:\workspace`, para as duas variáveis.
+- A execução completa com esse diretório ficou sem retorno do terminal. Confirmar o resultado antes do push. Nenhum código-fonte alterado.
+
+### Resultado final da validação local
+
+- Python com temporários em C:\workspace: 755 testes executados, 751 aprovados, 4 ignorados e zero falhas no Codex.
+- No PowerShell do usuário, a suíte completa registrou uma falha no encerramento do subprocesso MCP. O mesmo teste passou nas três reexecuções isoladas. A falha da suíte completa não foi reproduzida isoladamente.
+- Build frontend OK, 290 testes Node aprovados. Nenhum código-fonte alterado nesta validação.
+- Próxima ação: publicar os quatro commits já existentes de codex/android-independent quando autorizado. Manter manifesto local, documentação de handoff e pasta Ultron/ fora do push de código.
+
+### Merge e publicação de 2026-12-15 — Claude
+
+- **Feito:** merge de `melhorias/pontos-de-atencao` concluído no commit b89d62d e enviado a origin/main. Cadeia de modelos de texto confirmada como `gemini-3.8-flash` → `gemini-3.6-flash` (3.7 está descontinuado no Google); teste de roteamento ajustado para não depender de três modelos.
+- **Validação:** Python 788 testes OK (um ignorado); Node 290 aprovados; `git diff --check` limpo.
+- **Dono da tarefa agora:** ninguém.
+- **Pendente:** commitar esta documentação (aguarda aprovação); acompanhar a CI/publicação disparada pelo push; apagar ou ignorar merge_out.txt, unittest_merge.txt e diff_check.txt na raiz; S4-R02 continua pendente. Dependências não foram atualizadas.
+- **PRÓXIMA AÇÃO:** conferir o resultado da CI no GitHub e decidir sobre o commit da documentação.
