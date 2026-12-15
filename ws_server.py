@@ -25,13 +25,14 @@ import re
 import sys
 
 import ws_http_routes
+from ws_sessions import ClientSessions, PendingPersonaSwitch
 import threading
 import time
 import unicodedata
 import wave
 from http import HTTPStatus
 from pathlib import Path
-from typing import Set, Any, Optional
+from typing import Any, Optional
 
 import websockets
 from websockets.server import WebSocketServerProtocol
@@ -64,21 +65,17 @@ def _resolve_dist_dir() -> Path:
 
 _DIST_DIR = _resolve_dist_dir()
 
-_clients: Set[WebSocketServerProtocol] = set()
-_client_personas: dict[WebSocketServerProtocol, str] = {}
+_sessions = ClientSessions()
+_clients = _sessions.clients
+_client_personas = _sessions.personas
 _loop: asyncio.AbstractEventLoop | None = None
 _current_state: str = "idle"
 _muted: bool = False
-_active_persona: str = "elo"
 _state_lock = threading.Lock()
 _start_lock = threading.Lock()
 _servers_started = False
 _gemini_chat = {}
 _gemini_lock = threading.Lock()
-_ever_connected: bool = False
-_last_client_disconnect_at: float = 0.0
-_client_closed_beacon_at: float = 0.0
-_live_clients_count: int = 0
 
 # Limite padrão de corpo JSON; somente /api/chat aceita anexos de até 20 MB em base64.
 _MAX_JSON_BODY = 256 * 1024
@@ -100,36 +97,24 @@ def _max_body_for_path(path: str | None) -> int:
 
 
 def reset_client_lifecycle_state() -> None:
-    global _ever_connected, _last_client_disconnect_at, _client_closed_beacon_at, _live_clients_count
     with _state_lock:
-        _ever_connected = False
-        _last_client_disconnect_at = 0.0
-        _client_closed_beacon_at = 0.0
-        _live_clients_count = 0
+        _sessions.reset_lifecycle()
 
 
 def has_active_clients() -> bool:
     with _state_lock:
-        return bool(_clients) or _live_clients_count > 0
+        return _sessions.has_clients()
 
 
 def record_client_closed() -> None:
-    global _ever_connected, _client_closed_beacon_at
     with _state_lock:
-        _ever_connected = True
-        _client_closed_beacon_at = time.monotonic()
+        _sessions.record_closed()
 
 
 def should_auto_shutdown(grace_seconds: float = 4.0) -> bool:
     with _state_lock:
-        if _clients or _live_clients_count > 0:
-            return False
-        now = time.monotonic()
-        if _client_closed_beacon_at > 0 and (now - _client_closed_beacon_at) >= grace_seconds:
-            return True
-        if _ever_connected and _last_client_disconnect_at > 0 and (now - _last_client_disconnect_at) >= max(grace_seconds, 5.0):
-            return True
-        return False
+        return _sessions.should_shutdown(grace_seconds)
+
 
 logging.basicConfig(
     level=logging.INFO,
@@ -175,17 +160,11 @@ def _api_failure(handler, operation: str, exc: Exception) -> None:
 # ── Internal async helpers ────────────────────────────────────────────────────
 
 async def _handler(ws: WebSocketServerProtocol) -> None:
-    global _ever_connected, _last_client_disconnect_at, _client_closed_beacon_at, _active_persona
     from personas import persona_from_path
     path = getattr(getattr(ws, 'request', None), 'path', None) or getattr(ws, 'path', '/')
     persona_name = persona_from_path(path)
     with _state_lock:
-        _client_personas[ws] = persona_name
-        _active_persona = persona_name
-        _clients.add(ws)
-        _ever_connected = True
-        _client_closed_beacon_at = 0.0
-        _last_client_disconnect_at = 0.0
+        _sessions.connect_hud(ws, persona_name)
     try:
         # Send current state immediately so the UI is in sync on connect
         await ws.send(json.dumps({"state": _current_state, "muted": _muted}))
@@ -193,10 +172,8 @@ async def _handler(ws: WebSocketServerProtocol) -> None:
         await ws.wait_closed()
     finally:
         with _state_lock:
-            _clients.discard(ws)
-            _client_personas.pop(ws, None)
-            if not _clients and _live_clients_count <= 0:
-                _last_client_disconnect_at = time.monotonic()
+            _sessions.disconnect_hud(ws)
+
 async def _broadcast(state: str, muted: bool) -> None:
     if not _clients:
         return
@@ -608,11 +585,8 @@ def _build_live_model_chain(primary_model: str | None) -> list[str]:
 
 
 async def _live_handler(ws: WebSocketServerProtocol) -> None:
-    global _ever_connected, _last_client_disconnect_at, _client_closed_beacon_at, _live_clients_count
     with _state_lock:
-        _live_clients_count += 1
-        _ever_connected = True
-        _client_closed_beacon_at = 0.0
+        _sessions.connect_live()
     try:
         import elo_memory
         from personas import persona_from_path
@@ -638,9 +612,7 @@ async def _live_handler(ws: WebSocketServerProtocol) -> None:
             pass
     finally:
         with _state_lock:
-            _live_clients_count = max(0, _live_clients_count - 1)
-            if not _clients and _live_clients_count <= 0:
-                _last_client_disconnect_at = time.monotonic()
+            _sessions.disconnect_live()
         set_state('idle')
 
 
@@ -1928,8 +1900,7 @@ async def _run_live_session_once(
                 import elo_tools
                 last_user_utterance = ""
                 recent_turn_calls: dict[str, tuple[float, str]] = {}
-                pending_persona_switch: Optional[str] = None
-                persona_switch_requested_at: float = 0.0
+                pending_persona_switch = PendingPersonaSwitch()
                 while True:
                     received_any = False
                     try:
@@ -1940,9 +1911,7 @@ async def _run_live_session_once(
                             if getattr(msg, "go_away", None):
                                 logger.warning("[live gemini] Servidor Google enviou go_away; preparando reconexão suave.")
                                 return "upstream_closed"
-                            if pending_persona_switch and (time.monotonic() - persona_switch_requested_at > 8.0):
-                                target_p = pending_persona_switch
-                                pending_persona_switch = None
+                            if target_p := pending_persona_switch.take(only_if_expired=True):
                                 logger.warning("[activate_persona] ⏱️ Timeout aguardando turn_complete; forçando persona_switch para '%s'", target_p)
                                 await ws.send(json.dumps({'type': 'persona_switch', 'persona': target_p}))
                                 await asyncio.sleep(0.15)
@@ -1986,8 +1955,7 @@ async def _run_live_session_once(
                                         )
                                         logger.info("[activate_persona] request evaluated (selected=%s, current_text=%s, authorized=%s, live_ok=%s)", selected, current_turn_text, authorized, live_audio_authorized)
                                         if selected in ('elo', 'jinx') and selected != persona and live_audio_authorized:
-                                            pending_persona_switch = selected
-                                            persona_switch_requested_at = time.monotonic()
+                                            pending_persona_switch.request(selected)
                                             responses.append(types.FunctionResponse(
                                                 id=fc.id,
                                                 name=fc.name,
@@ -2129,9 +2097,7 @@ async def _run_live_session_once(
                                     turn_text_parts = []
                                     user_transcription_parts = []
                                     await ws.send(json.dumps({"type": "interrupted"}))
-                                    if pending_persona_switch:
-                                        target_p = pending_persona_switch
-                                        pending_persona_switch = None
+                                    if target_p := pending_persona_switch.take():
                                         logger.info("[activate_persona] Interrompido pelo usuário; executando troca imediata para '%s'", target_p)
                                         await ws.send(json.dumps({'type': 'persona_switch', 'persona': target_p}))
                                         await asyncio.sleep(0.1)
@@ -2269,16 +2235,13 @@ async def _run_live_session_once(
                                         "full_user": full_u,
                                         "full_assistant": full_a,
                                     }))
-                                    if not pending_persona_switch and full_u:
+                                    if not pending_persona_switch.target and full_u:
                                         from personas import is_negated_persona_switch, requested_persona
                                         auto_req = requested_persona(full_u)
                                         if auto_req and auto_req != persona and not is_negated_persona_switch(full_u):
-                                            pending_persona_switch = auto_req
-                                            persona_switch_requested_at = time.monotonic()
+                                            pending_persona_switch.request(auto_req)
                                             logger.info("[activate_persona] Rede de protecao acionada no audio: '%s' -> '%s'", full_u, auto_req)
-                                    if pending_persona_switch:
-                                        target_p = pending_persona_switch
-                                        pending_persona_switch = None
+                                    if target_p := pending_persona_switch.take():
                                         logger.info("[activate_persona] ✅ Turno de fala concluído com sucesso; disparando persona_switch para '%s'", target_p)
                                         await ws.send(json.dumps({'type': 'persona_switch', 'persona': target_p}))
                                         await asyncio.sleep(0.15)
@@ -2404,23 +2367,22 @@ def is_muted() -> bool:
 
 
 def set_active_persona(persona: str) -> str:
-    global _active_persona
     clean = "jinx" if str(persona or "").strip().lower() == "jinx" else "elo"
     with _state_lock:
-        _active_persona = clean
+        _sessions.active_persona = clean
     return clean
 
 
 def get_active_persona() -> str:
     with _state_lock:
-        return _active_persona
+        return _sessions.active_persona
 
 
 def get_status() -> dict[str, Any]:
     with _state_lock:
         state = _current_state
         muted = _muted
-        persona = _active_persona
+        persona = _sessions.active_persona
     return {
         "state": state,
         "muted": muted,
@@ -2961,7 +2923,7 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
                 _json_response(handler, 200, {"reply": "", "routed": "live"})
                 return
 
-        if _live_clients_count <= 0:
+        if _sessions.live_count <= 0:
             set_state("thinking")
         from tool_policy import check_tool
         if provider == 'gemini':
@@ -2975,7 +2937,7 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
                     raise ValueError('Selecione Gemini para conversar com anexos.')
                 reply = _external_provider_chat_reply(provider, reasoning, text, persona)
             except Exception as exc:
-                if _live_clients_count <= 0:
+                if _sessions.live_count <= 0:
                     set_state("idle")
                 message = str(exc) if type(exc) is ValueError else 'Falha na conexão com o provedor de texto.'
                 _json_response(handler, 400, {'code': 'external_chat_error', 'error': message})
@@ -3005,7 +2967,7 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
                     elo_tools.project_planetary_map(loc, mode=mode)
         except Exception:
             pass
-        if _live_clients_count <= 0:
+        if _sessions.live_count <= 0:
             set_state("idle")
         _json_response(handler, 200, {"reply": reply, "routed": "text"})
 
@@ -3040,7 +3002,7 @@ def _handle_api_chat(handler: http.server.BaseHTTPRequestHandler) -> None:
             except Exception as bridge_exc:
                 logger.debug("[live bridge] Erro ao sincronizar mensagem com Live de voz: %s", bridge_exc)
     except Exception as exc:
-        if _live_clients_count <= 0:
+        if _sessions.live_count <= 0:
             set_state("idle")
         _api_failure(handler, 'api/chat', exc)
 
@@ -3104,7 +3066,7 @@ def _handle_api_voice_preview(handler: http.server.BaseHTTPRequestHandler) -> No
                       if row["id"].casefold() == requested.strip().casefold()), None)
         if not voice:
             raise ValueError("Selecione uma voz do catálogo.")
-        if _live_clients_count > 0 or not _voice_preview_slot.acquire(blocking=False):
+        if _sessions.live_count > 0 or not _voice_preview_slot.acquire(blocking=False):
             _json_response(handler, 409, {"error": "Encerre a conversa por voz ou aguarde a prévia atual."})
             return
         try:
@@ -3156,7 +3118,7 @@ def _handle_api_tts(handler: http.server.BaseHTTPRequestHandler) -> None:
         from personas import persona_voice
         voice = persona_voice(payload.get('persona', 'elo'), voice)
 
-        if _live_clients_count <= 0:
+        if _sessions.live_count <= 0:
             set_state("speaking")
         seen_keys: set[str] = {api_key}
         current_key = api_key
@@ -3213,7 +3175,7 @@ def _handle_api_tts(handler: http.server.BaseHTTPRequestHandler) -> None:
     except Exception as exc:
         _api_failure(handler, 'api/tts', exc)
     finally:
-        if _live_clients_count <= 0:
+        if _sessions.live_count <= 0:
             set_state("idle")
 
 
@@ -4403,7 +4365,7 @@ def _handle_api_music_next(handler: http.server.BaseHTTPRequestHandler) -> None:
         import elo_tools
         import elo_music
         import urllib.parse
-        with elo_memory.persona_scope(_active_persona):
+        with elo_memory.persona_scope(get_active_persona()):
             msg = elo_tools.control_music(action="next")
         payload: dict[str, Any] = {"ok": True, "message": msg}
         track = elo_music.get_active_track()
@@ -4425,7 +4387,7 @@ def _handle_api_music_action(handler: http.server.BaseHTTPRequestHandler) -> Non
         body = _read_json_body(handler) or {}
         act = str(body.get("action", "play_pause")).strip().lower()
 
-        with elo_memory.persona_scope(_active_persona):
+        with elo_memory.persona_scope(get_active_persona()):
             msg = elo_tools.control_music(action=act)
         _json_response(handler, 200, {"ok": True, "action": act, "message": msg})
     except Exception as exc:
@@ -4439,7 +4401,7 @@ def _handle_api_music_prev(handler: http.server.BaseHTTPRequestHandler) -> None:
         import elo_tools
         import elo_music
         import urllib.parse
-        with elo_memory.persona_scope(_active_persona):
+        with elo_memory.persona_scope(get_active_persona()):
             msg = elo_tools.control_music(action="previous")
         payload: dict[str, Any] = {"ok": True, "message": msg}
         track = elo_music.get_active_track()
@@ -4459,7 +4421,7 @@ def _handle_api_vision_toggle(handler: http.server.BaseHTTPRequestHandler) -> No
         body = _read_json_body(handler) or {}
         enable = bool(body.get("enable", True))
         import elo_tools
-        with elo_memory.persona_scope(_active_persona):
+        with elo_memory.persona_scope(get_active_persona()):
             msg = elo_tools.toggle_screen_vision(enable=enable)
         _json_response(handler, 200, {"ok": True, "enable": enable, "message": msg})
     except Exception as exc:
@@ -4472,7 +4434,7 @@ def _handle_api_camera_toggle(handler: http.server.BaseHTTPRequestHandler) -> No
         body = _read_json_body(handler) or {}
         enable = bool(body.get("enable", True))
         import elo_tools
-        with elo_memory.persona_scope(_active_persona):
+        with elo_memory.persona_scope(get_active_persona()):
             msg = elo_tools.toggle_camera_vision(enable=enable)
         _json_response(handler, 200, {"ok": True, "enable": enable, "message": msg})
     except Exception as exc:
@@ -4903,7 +4865,7 @@ def _handle_api_doctor_run(handler: http.server.BaseHTTPRequestHandler) -> None:
         body = _read_json_body(handler) or {}
         include_network = body.get("include_network", True) is not False
         gp = body.get("graphics_profile") if isinstance(body.get("graphics_profile"), dict) else None
-        with elo_memory.persona_scope(_active_persona):
+        with elo_memory.persona_scope(get_active_persona()):
             if gp:
                 elo_tools.update_ui_panel_state(graphics_profile=gp)
             report = elo_doctor.run_doctor(include_network=include_network, save_report=True, graphics_profile=gp)

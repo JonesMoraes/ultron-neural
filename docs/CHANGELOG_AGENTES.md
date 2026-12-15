@@ -118,3 +118,11 @@ Formato:
 - **Motivo:** reduzir duplicação mantendo as interfaces de HTTP, Live e HUD.
 - **Como validar:** unittest discover com dados temporários e Node com concorrência 1. Python com 821 testes, quatro ignorados e zero falhas. Node serial com 290 aprovados.
 - **Commit relacionado:** base remota c180632.
+
+## 2026-12-15 13:27 - Codex - Sessões WebSocket e troca de persona
+
+- **Resumo:** estado das conexões e das trocas pendentes extraído de ws_server.py para ws_sessions.py.
+- **Arquivos tocados:** ws_server.py, ws_sessions.py, tests/test_ws_contracts.py, docs/HANDOFF.md e docs/CHANGELOG_AGENTES.md.
+- **Motivo:** isolar o ciclo de vida dos clientes e testar os limites de tempo sem acessar provedores.
+- **Como validar:** unittest discover com dados temporários e Node com concorrência 1. 46 testes Python focados aprovados. A revisão automática interrompeu a suíte Python completa por risco de envio de dados a um buscador externo. Node serial com 290 aprovados.
+- **Commit relacionado:** base remota 8a32f39.

@@ -5,6 +5,72 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import elo_memory
 import ws_server as server
+from ws_sessions import ClientSessions, PendingPersonaSwitch
+
+
+class SessionContracts(unittest.TestCase):
+    def setUp(self):
+        self.sessions = ClientSessions()
+        self.enterContext(patch.object(server, "_sessions", self.sessions))
+
+    def test_shutdown_waits_for_last_live_and_hud_client(self):
+        hud = object()
+        with patch("ws_sessions.time.monotonic", return_value=10) as clock:
+            self.sessions.connect_live()
+            self.sessions.connect_live()
+            self.sessions.connect_hud(hud, "jinx")
+            self.sessions.disconnect_live()
+            self.sessions.disconnect_hud(hud)
+            self.assertTrue(server.has_active_clients())
+            self.assertFalse(self.sessions.personas)
+            clock.return_value = 30
+            self.sessions.disconnect_live()
+            clock.return_value = 34
+            self.assertFalse(server.should_auto_shutdown())
+            clock.return_value = 35
+            self.assertTrue(server.should_auto_shutdown())
+
+    def test_reconnect_clears_close_beacon(self):
+        with patch("ws_sessions.time.monotonic", return_value=10) as clock:
+            server.record_client_closed()
+            clock.return_value = 14
+            self.assertTrue(server.should_auto_shutdown())
+            self.sessions.connect_live()
+            self.sessions.disconnect_live()
+            self.assertFalse(server.should_auto_shutdown())
+
+    def test_live_cancellation_releases_client_and_persona_scope(self):
+        ws = Mock()
+        ws.request.path = "/?persona=jinx"
+
+        async def cancel(_ws):
+            self.assertTrue(server.has_active_clients())
+            self.assertEqual(elo_memory.current_persona(), "jinx")
+            raise asyncio.CancelledError
+
+        async def run():
+            with elo_memory.persona_scope("elo"):
+                with self.assertRaises(asyncio.CancelledError):
+                    await server._live_handler(ws)
+                self.assertEqual(elo_memory.current_persona(), "elo")
+
+        with patch.object(server, "_live_handler_scoped", cancel), patch.object(server, "set_state") as state:
+            asyncio.run(run())
+            state.assert_called_once_with("idle")
+        self.assertFalse(server.has_active_clients())
+
+    def test_persona_switch_is_consumed_once_per_session(self):
+        first, second = PendingPersonaSwitch(), PendingPersonaSwitch()
+        with patch("ws_sessions.time.monotonic", return_value=10) as clock:
+            first.request("jinx")
+            second.request("elo")
+            clock.return_value = 18
+            self.assertIsNone(first.take(only_if_expired=True))
+            self.assertEqual(second.take(), "elo")
+            clock.return_value = 18.1
+            self.assertEqual(first.take(only_if_expired=True), "jinx")
+            self.assertIsNone(first.take())
+            self.assertIsNone(second.take())
 
 
 class ServerContracts(unittest.TestCase):
