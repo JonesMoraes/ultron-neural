@@ -1,28 +1,27 @@
 # HANDOFF - estado atual
 
-- **Data/hora:** 2026-12-15 13:27
+- **Data/hora:** 2026-12-15 19:41
 - **Agente:** Codex
 - **Dono da tarefa agora:** ninguém
-- **Branch / commit:** main / base remota 8a32f39, HEAD local b89d62d
+- **Branch / commit:** main / base remota 1992eea, HEAD local b89d62d
 
 ## Objetivo da tarefa
-Separar o ciclo de vida das conexões WebSocket e os pedidos de troca de persona em Live.
+Concluir os blocos do plano de refatoração do backend e verificar os contratos públicos.
 
 ## Estado atual
-- Feito. O estado de HUD e Live está em ClientSessions. Cada sessão mantém seu próprio PendingPersonaSwitch.
-- Pendente. Conferir a CI e revisar a entrega de eventos aos clientes por persona.
+- Feito. Execução MCP e distribuição de eventos do HUD extraídas. As etapas estão descritas em docs/PLANO-REFATORACAO.md.
+- Pendente. Acompanhar a CI da publicação, especialmente o teste de encerramento no Linux.
 
 ## Arquivos alterados
-- ws_sessions.py controla conexões, encerramento e troca pendente. ws_server.py conserva as interfaces públicas, o lock e a comunicação.
-- tests/test_ws_contracts.py cobre clientes simultâneos, reconexão, cancelamento e consumo único das trocas.
-- docs/HANDOFF.md e docs/CHANGELOG_AGENTES.md registram o lote.
+- elo_tools.py e elo_mcp_tools.py preservam registro e encerramento do runtime. ws_server.py e ws_hud.py separam callbacks e distribuição.
+- Testes de ferramentas, contratos WebSocket, projeção, buscas e daemon. Plano, registro de alterações e contexto atualizados.
 
 ## Comandos rodados e resultado
-- Oito testes de contrato aprovados. unittest discover com ELO_DATA_DIR temporário. 46 testes Python focados aprovados. A revisão automática interrompeu a suíte Python completa por risco de envio de dados a um buscador externo. Node serial com 290 aprovados.
-- Ruff E9, F811 e F821 passou nos três arquivos Python. Sem alteração de frontend ou Android.
+- Python unittest discover em ambiente temporário com busca externa desativada e conexões Python limitadas a loopback. Dos 829 testes, 825 passaram e quatro foram ignorados. Node serial com 290 aprovados.
+- Ruff E9, F811 e F821 aprovado. Sem mudança de frontend ou Android.
 
 ## Decisões e hipóteses
-O servidor continua validando os pedidos de troca. A sessão entrega o destino no fim do turno, em interrupção ou ao receber uma mensagem após o limite de oito segundos. A troca de uma sessão não consome o pedido de outra.
+A origem do evento é capturada antes do agendamento. A lista de destinatários é filtrada no momento da entrega. Estado e mudo continuam compartilhados. O teste do daemon simula o sinal no loop ativo, inclusive quando a implementação Unix sobrescreve o método de registro.
 
 ## O que foi tentado e NÃO funcionou
 O ambiente restringe a escrita em .git. A publicação usa a integração GitHub e a verificação da árvore por hash.
@@ -31,7 +30,7 @@ O ambiente restringe a escrita em .git. A publicação usa a integração GitHub
 O histórico local está atrasado e pode mostrar alterações já publicadas. Preservar o manifesto do navegador, Ultron/ e os arquivos temporários. Não incluir dados de execução nos commits.
 
 ## PRÓXIMA AÇÃO
-Conferir a CI e separar a entrega de eventos do HUD mantendo o isolamento entre personas.
+Conferir o resultado da CI do commit de encerramento e verificar o histórico local antes de uma nova publicação.
 
 ## Perguntas em aberto
 Nenhuma.

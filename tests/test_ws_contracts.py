@@ -99,6 +99,32 @@ class ServerContracts(unittest.TestCase):
                 asyncio.run(server._serve())
             serve.assert_awaited_once_with(server._handler, server.PORT, max_size=64 * 1024)
 
+    def test_shared_state_reaches_other_clients_after_one_send_fails(self):
+        broken, healthy = AsyncMock(), AsyncMock()
+        broken.send.side_effect = ConnectionError("closed")
+        with patch.object(server, "_clients", {broken, healthy}):
+            asyncio.run(server._broadcast("idle", True))
+        broken.send.assert_awaited_once()
+        healthy.send.assert_awaited_once()
+        self.assertEqual(json.loads(healthy.send.call_args.args[0]), {"state": "idle", "muted": True})
+
+    def test_hud_rechecks_subscriptions_before_delivery(self):
+        ws = AsyncMock()
+        personas = {ws: "jinx"}
+        loop = Mock()
+        loop.is_closed.return_value = False
+        with (
+            patch.object(server, "_loop", loop),
+            patch.object(server, "_clients", {ws}),
+            patch.object(server, "_client_personas", personas),
+            patch.object(asyncio, "run_coroutine_threadsafe") as schedule,
+            elo_memory.persona_scope("jinx"),
+        ):
+            server.send_event({"type": "diary_hud"})
+            personas[ws] = "elo"
+            asyncio.run(schedule.call_args.args[0])
+        ws.send.assert_not_awaited()
+
     def test_hud_captures_origin_before_delivery_and_ignores_spoofed_persona(self):
         elo, jinx = AsyncMock(), AsyncMock()
         event = {"type": "diary_hud", "persona": "elo"}

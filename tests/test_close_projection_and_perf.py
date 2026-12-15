@@ -36,7 +36,10 @@ class CloseProjectionToolTests(unittest.TestCase):
         elo_soul = (root / "ULTRON_SOUL.md").read_text(encoding="utf-8")
         jinx_soul = (root / "JINX_SOUL.md").read_text(encoding="utf-8")
 
-        self.assertEqual(ws_src.count("set_close_visual_hud_callback"), 2)
+        hud_src = (root / "ws_hud.py").read_text(encoding="utf-8")
+        self.assertEqual(ws_src.count("set_close_visual_hud_callback"), 1)
+        self.assertEqual(hud_src.count("set_close_visual_hud_callback"), 1)
+        self.assertIn("close_visual_hud", hud_src)
         self.assertIn("close_visual_hud", ws_src)
         self.assertIn("close_visual_projection", elo_soul)
         self.assertIn("close_visual_projection", jinx_soul)

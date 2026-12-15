@@ -10,6 +10,7 @@ import elo_diary_tools as diary
 import elo_file_tools as files
 import elo_integration_tools as integrations
 import elo_map_tools as maps
+import elo_mcp_tools as mcp
 import elo_media_tools as media
 import elo_tools
 import elo_window_tools as windows
@@ -56,6 +57,8 @@ class ToolModuleTests(unittest.TestCase):
             "stop_telegram_gateway": [],
             "get_telegram_gateway_status": [],
             "recall_memory": ["query"],
+            "mcp_list_tools": [],
+            "mcp_call_tool": ["name", "arguments_json"],
             "get_memory_status": [],
             "compact_memory_now": [],
             "record_diary_entry": ["title", "content", "category", "tags"],
@@ -70,6 +73,22 @@ class ToolModuleTests(unittest.TestCase):
                 self.assertIs(catalog[name], tool)
                 self.assertEqual(list(inspect.signature(tool).parameters), params)
                 self.assertTrue(inspect.getdoc(tool))
+
+    def test_mcp_invalid_arguments_do_not_start_a_process(self):
+        with patch("mcp_runtime.MCPRuntime") as runtime:
+            self.assertIn("objeto JSON", mcp.mcp_call_tool(elo_tools, "test::tool", "[]"))
+            runtime.assert_not_called()
+
+    def test_mcp_always_closes_runtime_on_failure(self):
+        for method in ("list_tools", "call_tool"):
+            with self.subTest(method=method), patch("mcp_runtime.MCPRuntime") as runtime:
+                getattr(runtime.return_value, method).side_effect = RuntimeError("offline")
+                with self.assertRaisesRegex(RuntimeError, "offline"):
+                    if method == "list_tools":
+                        mcp.mcp_list_tools()
+                    else:
+                        mcp.mcp_call_tool(Mock(_on_mcp_hud=None), "test::tool")
+                runtime.return_value.close.assert_called_once_with()
 
     def test_diary_aliases_share_the_public_drawer_hook(self):
         for alias in ("navigate_diary", "open_diary_drawer"):

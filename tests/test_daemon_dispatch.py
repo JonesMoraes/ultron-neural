@@ -47,19 +47,18 @@ class DaemonDispatchTests(unittest.TestCase):
                     async def stop(self):
                         events.append("telegram-stop")
 
+                handlers = {}
+
                 async def fake_heartbeat(stop_event, _cycle, **_kwargs):
                     events.append("heartbeat-start")
                     try:
+                        handlers[signal.SIGTERM]()
                         await stop_event.wait()
                     finally:
                         events.append("heartbeat-stop")
 
-                original_add = asyncio.BaseEventLoop.add_signal_handler
-                def add_signal_and_stop(loop, sig, callback, *args):
-                    if sig == signal.SIGTERM:
-                        loop.call_later(0.01, callback, *args)
-                    else:
-                        return original_add(loop, sig, callback, *args)
+                # Unix loops override BaseEventLoop.add_signal_handler.
+                loop = asyncio.get_running_loop()
 
                 env = {"ELO_DATA_DIR": directory}
                 with patch.dict(os.environ, env, clear=False), \
@@ -72,8 +71,8 @@ class DaemonDispatchTests(unittest.TestCase):
                      patch("elo_daemon_24h.AutonomousQuotaSentinel", return_value=FakeQuota()), \
                      patch("elo_daemon_24h.ApprovalTelegramGateway", FakeTelegram), \
                      patch("elo_daemon_24h.heartbeat_loop", side_effect=fake_heartbeat), \
-                     patch.object(asyncio.BaseEventLoop, "add_signal_handler", add_signal_and_stop):
-                    await main()
+                     patch.object(loop, "add_signal_handler", side_effect=handlers.__setitem__):
+                    await asyncio.wait_for(main(), timeout=5)
 
                 self.assertEqual(events, ["telegram-start", "heartbeat-start", "heartbeat-stop", "telegram-stop"])
 

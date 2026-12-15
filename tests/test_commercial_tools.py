@@ -378,7 +378,9 @@ class ToolTests(unittest.TestCase):
         class FakeDDGS:
             def text(self, query, max_results=5):
                 return [{'title': 'FastAPI Docs', 'href': 'https://fastapi.tiangolo.com/', 'body': 'Modern web APIs.'}]
-        with patch.object(self.tools, '_create_ddgs_client', return_value=FakeDDGS()):
+        with patch.object(self.tools, '_create_ddgs_client', return_value=FakeDDGS()), \
+             patch.object(self.tools, '_google_search_grounding', return_value={}), \
+             patch.object(self.tools, '_fetch_top_page_excerpt', return_value=''):
             res = self.tools.search_web('FastAPI python', max_results=3)
         self.assertIn('FastAPI Docs', res)
         self.assertIn('https://fastapi.tiangolo.com/', res)

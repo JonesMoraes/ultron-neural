@@ -496,9 +496,12 @@ class DoctorManualAndGuidanceTests(unittest.TestCase):
         mock_prev.assert_called_once()
 
         # 3. _fetch_hero_image_for_news with entity_map hit does not crash with UnboundLocalError
-        hero = self.tools._fetch_hero_image_for_news("Economia no Brasil hoje")
-        # Network may be mocked/offline, but must never raise UnboundLocalError
-        self.assertTrue(hero is None or isinstance(hero, str))
+        with patch("urllib.request.urlopen", side_effect=OSError("offline")), \
+                patch.object(self.tools, "_create_ddgs_client") as client:
+            client.return_value.images.return_value = [{"image": "https://example.org/hero.jpg"}]
+            hero = self.tools._fetch_hero_image_for_news("OpenAI no Brasil hoje")
+        self.assertEqual(hero, "https://example.org/hero.jpg")
+        client.return_value.images.assert_called_once_with("OpenAI artificial intelligence Sam Altman", max_results=3)
 
     def test_run_elo_doctor_pushes_live_report_and_checks_ram_gpu_quality(self):
         doctor_events = []

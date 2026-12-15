@@ -126,3 +126,11 @@ Formato:
 - **Motivo:** isolar o ciclo de vida dos clientes e testar os limites de tempo sem acessar provedores.
 - **Como validar:** unittest discover com dados temporários e Node com concorrência 1. 46 testes Python focados aprovados. A revisão automática interrompeu a suíte Python completa por risco de envio de dados a um buscador externo. Node serial com 290 aprovados.
 - **Commit relacionado:** base remota 8a32f39.
+
+## 2026-12-15 19:41 - Codex - Encerramento da refatoração do backend
+
+- **Resumo:** separação de MCP e HUD, testes de isolamento e correção da simulação de encerramento no loop ativo.
+- **Arquivos tocados:** elo_tools.py, elo_mcp_tools.py, ws_server.py, ws_hud.py, testes de contrato, buscas e daemon, plano e contexto.
+- **Motivo:** concluir as extrações sem alterar contratos públicos, evitar pesquisas reais nos testes e limitar a espera pelo encerramento do daemon.
+- **Como validar:** Python unittest discover em ambiente temporário com busca externa desativada e conexões Python limitadas a loopback. Dos 829 testes, 825 passaram e quatro foram ignorados. Node serial com 290 aprovados.
+- **Commit relacionado:** base remota 1992eea.

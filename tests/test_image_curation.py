@@ -56,6 +56,7 @@ class ImageCurationTests(unittest.TestCase):
         importlib.reload(elo_tools)
         self.config = elo_config
         self.tools = elo_tools
+        self.enterContext(patch.object(self.tools, "_create_ddgs_client", return_value=None))
         self.config.save_config({"permissions": {"internet": True}})
         self.projected: list[dict] = []
         self.tools.set_image_hud_callback(self.projected.append)
