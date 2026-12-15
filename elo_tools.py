@@ -12,7 +12,6 @@ import datetime
 import functools
 import html
 import inspect
-import io
 import json
 import logging
 import os
@@ -31,6 +30,16 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+import elo_agenda_tools as _agenda
+import elo_integration_tools as _integrations
+import elo_map_tools as _maps
+from elo_map_tools import _resolve_place_coordinates
+from elo_document_tools import _build_professional_docx, _markdown_to_document_html
+from elo_image_tools import (
+    _IMAGE_HTTP_UA, _collect_canonical_wiki_summary, _collect_wikimedia_commons,
+    _collect_wikipedia_candidates, _fetch_validated_image, _is_bad_image_url,
+    _query_requests_people, _score_nasa_item, _verify_image_candidates_with_vision,
+)
 import elo_command_tools as _commands
 import elo_media_tools as _media
 from elo_command_tools import _run_powershell_impl, _subprocess_no_window_kwargs
@@ -1823,356 +1832,6 @@ def write_file(file_path: str, content: str, overwrite: bool = True) -> str:
     return create_file(file_path, content, overwrite)
 
 
-def _markdown_to_document_html(text: str) -> str:
-    """Converte markdown simples ou preserva blocos semânticos de HTML para documentos executivos."""
-    if not text:
-        return "<p></p>"
-
-    if any(tag in text for tag in ("<div", "<section", "<article", "<p>", "<h1", "<h2", "<table")):
-        return text
-
-    lines = text.strip().split("\n")
-    out = []
-    in_list = False
-    list_type = "ul"
-    in_table = False
-    in_code = False
-    code_buf = []
-
-    for line in lines:
-        stripped = line.strip()
-
-        if stripped.startswith("```"):
-            if in_code:
-                in_code = False
-                code_content = html.escape("\n".join(code_buf))
-                out.append(f"<pre><code>{code_content}</code></pre>")
-                code_buf = []
-            else:
-                in_code = True
-                code_buf = []
-            continue
-
-        if in_code:
-            code_buf.append(line)
-            continue
-
-        if "|" in stripped and stripped.startswith("|") and stripped.endswith("|"):
-            cells = [c.strip() for c in stripped.strip("|").split("|")]
-            if all(set(c).issubset({"-", ":", " "}) for c in cells):
-                continue
-            if not in_table:
-                in_table = True
-                out.append("<table class=\"styled-table\"><thead><tr>")
-                for c in cells:
-                    out.append(f"<th>{html.escape(c)}</th>")
-                out.append("</tr></thead><tbody>")
-            else:
-                out.append("<tr>")
-                for c in cells:
-                    out.append(f"<td>{html.escape(c)}</td>")
-                out.append("</tr>")
-            continue
-        elif in_table:
-            in_table = False
-            out.append("</tbody></table>")
-
-        if stripped.startswith("#### "):
-            out.append(f"<h4>{html.escape(stripped[5:])}</h4>")
-            continue
-        elif stripped.startswith("### "):
-            out.append(f"<h3>{html.escape(stripped[4:])}</h3>")
-            continue
-        elif stripped.startswith("## "):
-            out.append(f"<h2>{html.escape(stripped[3:])}</h2>")
-            continue
-        elif stripped.startswith("# "):
-            out.append(f"<h1>{html.escape(stripped[2:])}</h1>")
-            continue
-
-        if stripped in ("---", "***", "___"):
-            out.append("<hr class=\"doc-divider\" />")
-            continue
-
-        if stripped.startswith(">"):
-            quote_text = stripped.lstrip(">").strip()
-            out.append(f"<blockquote>{html.escape(quote_text)}</blockquote>")
-            continue
-
-        if stripped.startswith(("- ", "* ", "• ")):
-            if not in_list or list_type != "ul":
-                if in_list:
-                    out.append(f"</{list_type}>")
-                in_list = True
-                list_type = "ul"
-                out.append("<ul>")
-            item_text = stripped[2:].strip()
-            item_text = html.escape(item_text)
-            item_text = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', item_text)
-            item_text = re.sub(r'`(.+?)`', r'<code>\1</code>', item_text)
-            out.append(f"<li>{item_text}</li>")
-            continue
-        elif re.match(r'^\d+\.\s', stripped):
-            if not in_list or list_type != "ol":
-                if in_list:
-                    out.append(f"</{list_type}>")
-                in_list = True
-                list_type = "ol"
-                out.append("<ol>")
-            item_text = re.sub(r'^\d+\.\s', '', stripped).strip()
-            item_text = html.escape(item_text)
-            item_text = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', item_text)
-            item_text = re.sub(r'`(.+?)`', r'<code>\1</code>', item_text)
-            out.append(f"<li>{item_text}</li>")
-            continue
-        else:
-            if in_list:
-                in_list = False
-                out.append(f"</{list_type}>")
-
-        if not stripped:
-            continue
-
-        p_text = html.escape(stripped)
-        p_text = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', p_text)
-        p_text = re.sub(r'\*(.+?)\*', r'<em>\1</em>', p_text)
-        p_text = re.sub(r'`(.+?)`', r'<code>\1</code>', p_text)
-        out.append(f"<p>{p_text}</p>")
-
-    if in_list:
-        out.append(f"</{list_type}>")
-    if in_table:
-        out.append("</tbody></table>")
-
-    return "\n".join(out)
-
-
-def _build_professional_docx(
-    docx_path: Path,
-    title: str,
-    content: str,
-    author: str,
-    recipient: str,
-    location: str,
-    data_formatada: str,
-    theme: str = "executive",
-) -> None:
-    """Gera documento Word (.docx) profissional via python-docx (empacotado no instalador, sem dependências externas)."""
-    from docx import Document
-    from docx.enum.table import WD_TABLE_ALIGNMENT
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
-    from docx.oxml import OxmlElement, parse_xml
-    from docx.oxml.ns import nsdecls, qn
-    from docx.shared import Cm, Pt, RGBColor
-
-    palette_map = {
-        "executive": (RGBColor(15, 23, 42), RGBColor(180, 83, 9), "0F172A", "FEF3C7"),
-        "modern": (RGBColor(15, 23, 42), RGBColor(2, 132, 199), "0369A1", "E0F2FE"),
-        "minimalist": (RGBColor(17, 24, 39), RGBColor(55, 65, 81), "1F2937", "F3F4F6"),
-        "dark": (RGBColor(15, 23, 42), RGBColor(124, 58, 237), "3B0764", "F3E8FF"),
-    }
-    primary_rgb, accent_rgb, tbl_hdr_hex, callout_hex = palette_map.get(
-        (theme or "executive").lower().strip(),
-        palette_map["executive"],
-    )
-
-    doc = Document()
-    for section in doc.sections:
-        section.top_margin = Cm(2.2)
-        section.bottom_margin = Cm(2.0)
-        section.left_margin = Cm(2.4)
-        section.right_margin = Cm(2.4)
-
-    normal_style = doc.styles["Normal"]
-    normal_style.font.name = "Calibri"
-    normal_style.font.size = Pt(11)
-    normal_style.font.color.rgb = RGBColor(30, 41, 59)
-    normal_style.paragraph_format.space_after = Pt(6)
-    normal_style.paragraph_format.line_spacing = 1.22
-
-    # Cabeçalho institucional
-    eyebrow = doc.add_paragraph()
-    eyebrow.paragraph_format.space_after = Pt(2)
-    run_eye = eyebrow.add_run(f"DOCUMENTO OFICIAL  •  {author.upper()}")
-    run_eye.bold = True
-    run_eye.font.size = Pt(8.5)
-    run_eye.font.color.rgb = accent_rgb
-
-    h_title = doc.add_paragraph()
-    h_title.paragraph_format.space_before = Pt(0)
-    h_title.paragraph_format.space_after = Pt(4)
-    r_title = h_title.add_run(title)
-    r_title.bold = True
-    r_title.font.size = Pt(22)
-    r_title.font.color.rgb = primary_rgb
-
-    meta_p = doc.add_paragraph()
-    meta_p.paragraph_format.space_after = Pt(10)
-    r_meta = meta_p.add_run(f"Preparado para: {recipient}   |   {data_formatada}   |   {location}")
-    r_meta.font.size = Pt(9.5)
-    r_meta.font.color.rgb = RGBColor(100, 116, 139)
-
-    # Linha divisória elegante sob o cabeçalho
-    pBdr = parse_xml(f'<w:pBdr {nsdecls("w")}><w:bottom w:val="single" w:sz="12" w:space="6" w:color="{tbl_hdr_hex}"/></w:pBdr>')
-    meta_p._p.get_or_add_pPr().append(pBdr)
-
-    def _add_inline_runs(paragraph, raw_text: str, base_color=None) -> None:
-        # Suporta **negrito**, *itálico* e `código`
-        tokens = re.split(r"(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)", raw_text)
-        for tok in tokens:
-            if not tok:
-                continue
-            if tok.startswith("**") and tok.endswith("**") and len(tok) > 4:
-                r = paragraph.add_run(tok[2:-2])
-                r.bold = True
-            elif tok.startswith("`") and tok.endswith("`") and len(tok) > 2:
-                r = paragraph.add_run(tok[1:-1])
-                r.font.name = "Consolas"
-                r.font.size = Pt(10)
-            elif tok.startswith("*") and tok.endswith("*") and len(tok) > 2:
-                r = paragraph.add_run(tok[1:-1])
-                r.italic = True
-            else:
-                r = paragraph.add_run(tok)
-            if base_color is not None:
-                r.font.color.rgb = base_color
-
-    def _shade_cell(cell, hex_color: str) -> None:
-        shd = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{hex_color}"/>')
-        cell._tc.get_or_add_tcPr().append(shd)
-
-    def _flush_table(rows_raw: list[list[str]]) -> None:
-        if not rows_raw:
-            return
-        num_cols = max(len(r) for r in rows_raw)
-        tbl = doc.add_table(rows=len(rows_raw), cols=num_cols)
-        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-        tbl.style = "Table Grid"
-        for r_idx, row_vals in enumerate(rows_raw):
-            row_cells = tbl.rows[r_idx].cells
-            for c_idx in range(num_cols):
-                val = row_vals[c_idx].strip() if c_idx < len(row_vals) else ""
-                cell = row_cells[c_idx]
-                p = cell.paragraphs[0]
-                p.paragraph_format.space_before = Pt(3)
-                p.paragraph_format.space_after = Pt(3)
-                if r_idx == 0:
-                    _shade_cell(cell, tbl_hdr_hex)
-                    r = p.add_run(re.sub(r"\*\*|\*|`|__", "", val))
-                    r.bold = True
-                    r.font.size = Pt(10)
-                    r.font.color.rgb = RGBColor(255, 255, 255)
-                else:
-                    if r_idx % 2 == 0:
-                        _shade_cell(cell, "F8FAFC")
-                    _add_inline_runs(p, val)
-                    for run in p.runs:
-                        run.font.size = Pt(10)
-        spacer = doc.add_paragraph()
-        spacer.paragraph_format.space_after = Pt(4)
-
-    # Normaliza caso o modelo tenha enviado HTML em vez de Markdown
-    text_src = content.strip()
-    if re.search(r"<(h[1-3]|p|ul|ol|li|table|tr|div|br)\b", text_src, re.IGNORECASE):
-        text_src = re.sub(r"<br\s*/?>", "\n", text_src, flags=re.IGNORECASE)
-        text_src = re.sub(r"</?(h1)[^>]*>", lambda m: "\n# " if not m.group(0).startswith("</") else "\n", text_src, flags=re.IGNORECASE)
-        text_src = re.sub(r"</?(h2)[^>]*>", lambda m: "\n## " if not m.group(0).startswith("</") else "\n", text_src, flags=re.IGNORECASE)
-        text_src = re.sub(r"</?(h3)[^>]*>", lambda m: "\n### " if not m.group(0).startswith("</") else "\n", text_src, flags=re.IGNORECASE)
-        text_src = re.sub(r"<li[^>]*>", "\n- ", text_src, flags=re.IGNORECASE)
-        text_src = re.sub(r"</(p|div|li|tr)>", "\n", text_src, flags=re.IGNORECASE)
-        text_src = html.unescape(re.sub(r"<[^>]+>", "", text_src))
-
-    lines = text_src.splitlines()
-    table_buf: list[list[str]] = []
-
-    for raw_line in lines:
-        line = raw_line.strip()
-        # Detecção de tabela Markdown (| col1 | col2 |)
-        if line.startswith("|") and line.endswith("|") and line.count("|") >= 2:
-            cells = [c.strip() for c in line.strip("|").split("|")]
-            if all(re.match(r"^:?-{2,}:?$", c.replace(" ", "")) for c in cells if c):
-                continue
-            table_buf.append(cells)
-            continue
-        elif table_buf:
-            _flush_table(table_buf)
-            table_buf = []
-
-        if not line:
-            continue
-        if re.match(r"^[-_*]{3,}$", line):
-            hr = doc.add_paragraph()
-            hr.paragraph_format.space_before = Pt(4)
-            hr.paragraph_format.space_after = Pt(6)
-            hr._p.get_or_add_pPr().append(
-                parse_xml(f'<w:pBdr {nsdecls("w")}><w:bottom w:val="single" w:sz="6" w:space="4" w:color="CBD5E1"/></w:pBdr>')
-            )
-            continue
-        if line.startswith("### "):
-            p = doc.add_paragraph()
-            p.paragraph_format.space_before = Pt(10)
-            p.paragraph_format.space_after = Pt(3)
-            r = p.add_run(re.sub(r"\*\*|\*", "", line[4:].strip()))
-            r.bold = True
-            r.font.size = Pt(12.5)
-            r.font.color.rgb = primary_rgb
-        elif line.startswith("## "):
-            p = doc.add_paragraph()
-            p.paragraph_format.space_before = Pt(14)
-            p.paragraph_format.space_after = Pt(4)
-            r = p.add_run(re.sub(r"\*\*|\*", "", line[3:].strip()))
-            r.bold = True
-            r.font.size = Pt(14.5)
-            r.font.color.rgb = accent_rgb
-        elif line.startswith("# "):
-            p = doc.add_paragraph()
-            p.paragraph_format.space_before = Pt(16)
-            p.paragraph_format.space_after = Pt(5)
-            r = p.add_run(re.sub(r"\*\*|\*", "", line[2:].strip()))
-            r.bold = True
-            r.font.size = Pt(16.5)
-            r.font.color.rgb = primary_rgb
-            p._p.get_or_add_pPr().append(
-                parse_xml(f'<w:pBdr {nsdecls("w")}><w:bottom w:val="single" w:sz="6" w:space="3" w:color="E2E8F0"/></w:pBdr>')
-            )
-        elif line.startswith("> "):
-            p = doc.add_paragraph()
-            p.paragraph_format.left_indent = Cm(0.7)
-            p.paragraph_format.space_before = Pt(4)
-            p.paragraph_format.space_after = Pt(6)
-            p._p.get_or_add_pPr().append(
-                parse_xml(f'<w:shd {nsdecls("w")} w:fill="{callout_hex}"/>')
-            )
-            p._p.get_or_add_pPr().append(
-                parse_xml(f'<w:pBdr {nsdecls("w")}><w:left w:val="single" w:sz="18" w:space="8" w:color="{tbl_hdr_hex}"/></w:pBdr>')
-            )
-            _add_inline_runs(p, line[2:].strip(), base_color=primary_rgb)
-        elif re.match(r"^[-*•]\s+", line):
-            p = doc.add_paragraph(style="List Bullet")
-            p.paragraph_format.space_after = Pt(3)
-            _add_inline_runs(p, re.sub(r"^[-*•]\s+", "", line))
-        elif re.match(r"^\d+[.)]\s+", line):
-            p = doc.add_paragraph(style="List Number")
-            p.paragraph_format.space_after = Pt(3)
-            _add_inline_runs(p, re.sub(r"^\d+[.)]\s+", "", line))
-        else:
-            p = doc.add_paragraph()
-            _add_inline_runs(p, line)
-
-    if table_buf:
-        _flush_table(table_buf)
-
-    # Rodapé institucional em todas as páginas
-    footer = doc.sections[0].footer
-    fp = footer.paragraphs[0]
-    fp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    rf = fp.add_run(f"Gerado localmente por {author}  •  {recipient}  •  {location}")
-    rf.font.size = Pt(8.5)
-    rf.font.color.rgb = RGBColor(148, 163, 184)
-
-    doc.save(str(docx_path))
-
-
 @_tool_hook
 def create_document(
     title: str,
@@ -2889,16 +2548,15 @@ def list_directory(directory_path: str = ".", max_depth: int = 2) -> str:
 # ── Execução de Código e Terminal (Motor de Execução) ────────────────────────
 
 
-
 @_tool_hook
 def run_command(command: str, timeout_seconds: int = 60) -> str:
     """Executa um comando no terminal PowerShell do Windows de forma segura.
     Não use para abrir aplicativos gráficos com Start-Process -Wait (prefira open_application) nem para criar PDFs (prefira create_document).
-    
+
     Args:
         command: O comando completo a ser executado (ex: 'dir', 'git status', 'mkdir', 'type').
         timeout_seconds: Tempo limite em segundos antes de cancelar (1 a 90s, padrão: 60).
-    
+
     Returns:
         A saída padrão (stdout) e/ou erros (stderr) com o código de retorno.
     """
@@ -4213,7 +3871,6 @@ def close_application(app_name: str = "") -> str:
     return f"Solicitei o fechamento do aplicativo '{clean_app}'. A conversa do ULTRON continua 100% ativa! Em que posso ser útil agora? 💙"
 
 
-
 def _resolve_target_window_name(app_name: str = "") -> str:
     return _windows.resolve_target_window_name(app_name, get_engine=_get_computer_engine)
 
@@ -4328,7 +3985,6 @@ def toggle_face_morph(show_face: bool) -> str:
         return "Matriz cibernética ativada: malha neural e filamentos quânticos projetados com sucesso na interface diante de usuário."
     else:
         return reset_orb_to_normal()
-
 
 
 def _detect_os_info(
@@ -5411,404 +5067,6 @@ def get_sports_scoreboard(query: str = "") -> str:
 
 # ── Projeção Visual Multimodal: Imagens, Notícias e Mídia Local ──────────────
 
-_IMAGE_HTTP_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-)
-
-_SPACE_NOISE_WORDS = (
-    "child", "children", "kid", "kids", "student", "students", "classroom",
-    "school", "teacher", "outreach", "booth", "conference", "ceremony", "award",
-    "audience", "crowd", "panel", "speaker", "visitor", "exhibit", "meeting",
-    "selfie", "girl", "boy", "group photo", "celebration", "anniversary",
-    "museum", "tour", "employee", "staff", "crew", "volunteer", "intern",
-    "interns", "briefing", "press", "signing", "stage", "cake", "poster",
-    "flyer", "badge", "patch", "logo", "infographic", "bruno mars", "candy",
-)
-
-_PEOPLE_QUERY_HINTS = (
-    "astronaut", "astronauta", "pessoa", "pessoas", "people", "crianca", "criança",
-    "child", "children", "student", "estudante", "homem", "mulher", "retrato",
-    "portrait", "equipe", "team", "cientista", "cosmonauta",
-)
-
-_IMAGE_MAGIC_SIGNATURES = (
-    b"\xff\xd8\xff",       # JPEG
-    b"\x89PNG\r\n\x1a\n",  # PNG
-    b"GIF87a",
-    b"GIF89a",
-)
-
-
-def _is_bad_image_url(url: str) -> bool:
-    low = str(url or "").lower().split("?", 1)[0]
-    if not low.startswith(("http://", "https://")):
-        return True
-    return any(low.endswith(ext) for ext in (".svg", ".ico", ".gif")) or any(
-        tok in low for tok in ("favicon", "spacer.png", "1x1.", "pixel.", "badge-logo")
-    )
-
-
-def _query_requests_people(query_low: str) -> bool:
-    return any(tok in query_low for tok in _PEOPLE_QUERY_HINTS)
-
-
-def _score_nasa_item(
-    it_data: dict[str, Any],
-    matched_space_term: str,
-    clean_query: str,
-    people_requested: bool,
-) -> int:
-    """Pontua candidato da NASA por título/descrição/keywords, barrando eventos e fotos fora de contexto."""
-    title = str(it_data.get("title") or "").strip()
-    desc = str(it_data.get("description") or "").strip()
-    keywords = " ".join(str(k) for k in (it_data.get("keywords") or []) if k)
-    center = str(it_data.get("center") or "").strip().lower()
-
-    title_low = title.lower()
-    full_low = f"{title_low} {desc.lower()} {keywords.lower()}"
-    target_tokens = [t.lower() for t in re.findall(r"[a-zA-Z0-9]+", matched_space_term) if len(t) > 1]
-
-    score = 105
-    if matched_space_term.lower() in title_low:
-        score += 45
-    score += sum(20 for tok in target_tokens if tok in full_low)
-
-    for cue in ("planet", "globe", "surface", "mosaic", "orbiter", "rover", "hubble", "webb", "jwst", "nebula", "galaxy", "telescope", "hemisphere"):
-        if cue in full_low:
-            score += 22
-    if center in ("jpl", "gsfc", "stsci"):
-        score += 24
-    elif center in ("hq", "nhq") and not people_requested:
-        score -= 190
-
-    if not people_requested:
-        for noise in _SPACE_NOISE_WORDS:
-            if re.search(rf"\b{re.escape(noise)}\b", full_low):
-                score -= 220
-                break
-        if any(w in title_low for w in ("event", "visit", "briefing", "press conference", "interns", "celebration", "ceremony")):
-            score -= 150
-    return score
-
-
-def _collect_wikipedia_candidates(
-    lang: str,
-    clean_query: str,
-    subject_tokens: list[str],
-    numeric_tokens: list[str],
-    lang_bonus: int = 0,
-) -> list[dict[str, Any]]:
-    """Consulta PageImages na Wikipédia (PT/EN) aplicando validação estrita de título e tokens."""
-    found: list[dict[str, Any]] = []
-    wiki_url = (
-        f"https://{lang}.wikipedia.org/w/api.php?action=query&generator=search"
-        f"&gsrsearch={urllib.parse.quote(clean_query)}&gsrlimit=5&prop=pageimages"
-        f"&piprop=original|thumbnail&pithumbsize=960&format=json"
-    )
-    w_req = urllib.request.Request(wiki_url, headers={"User-Agent": "EloNeuralDesktop/2.5 (https://eloneural.com)"})
-    with urllib.request.urlopen(w_req, timeout=2.2) as resp:
-        wdata = json.loads(resp.read().decode("utf-8", errors="replace"))
-        pages = wdata.get("query", {}).get("pages", {})
-        essential_tokens = [t for t in subject_tokens if t not in {"modelo", "design", "versao", "versão", "laptop", "planeta"}]
-        if not essential_tokens:
-            essential_tokens = subject_tokens
-        for _, pval in pages.items():
-            p_title = pval.get("title", "")
-            p_lower = p_title.lower()
-            p_no_parens = re.sub(r"\([^)]*\)", "", p_lower).strip()
-            p_tokens = [t.lower() for t in re.findall(r"[a-zA-Z0-9áéíóúâêîôûãõç]+", p_no_parens) if len(t) > 1]
-
-            if numeric_tokens and not all(num in p_lower for num in numeric_tokens):
-                continue
-
-            matches = sum(1 for st in essential_tokens if st in p_lower)
-            match_ratio = matches / len(essential_tokens) if essential_tokens else 0
-            if match_ratio < 0.8:
-                continue
-
-            extra_tokens = [t for t in p_tokens if t not in essential_tokens and t not in {"de", "da", "do", "das", "dos", "em", "na", "no", "of", "the", "in"}]
-            penalty = len(extra_tokens) * 28
-
-            orig = pval.get("original", {}).get("source")
-            thumb = pval.get("thumbnail", {}).get("source")
-            img_url = thumb or orig
-            if img_url and not _is_bad_image_url(img_url):
-                score = 125 + lang_bonus + int(match_ratio * 45) - penalty
-                if p_no_parens == clean_query.lower().strip():
-                    score += 55
-                if any(myth in p_lower for myth in ("(mitologia", "(mythology", "(desambiguação", "(disambiguation", "(banda", "(filme", "(álbum", "(música")):
-                    score -= 180
-                found.append({
-                    "score": score,
-                    "image_url": img_url,
-                    "thumbnail": thumb or img_url,
-                    "title": p_title,
-                    "source": f"Wikipédia ({lang.upper()})",
-                    "url": f"https://{lang}.wikipedia.org/wiki/{urllib.parse.quote(p_title)}",
-                })
-    return found
-
-
-_CANONICAL_WIKI_SLUGS = {
-    "Earth": ("Earth", "Terra_(planeta)"),
-    "Mars": ("Mars", "Marte_(planeta)"),
-    "Moon": ("Moon", "Lua"),
-    "Sun": ("Sun", "Sol"),
-    "Saturn": ("Saturn", "Saturno_(planeta)"),
-    "Jupiter": ("Jupiter", "Júpiter_(planeta)"),
-    "Uranus": ("Uranus", "Urano_(planeta)"),
-    "Neptune": ("Neptune", "Netuno_(planeta)"),
-    "Pluto": ("Pluto", "Plutão"),
-    "Venus": ("Venus", "Vénus_(planeta)"),
-    "Mercury": ("Mercury_(planet)", "Mercúrio_(planeta)"),
-    "Solar System": ("Solar_System", "Sistema_Solar"),
-    "Milky Way": ("Milky_Way", "Via_Láctea"),
-    "Black Hole": ("Black_hole", "Buraco_negro"),
-    "Galaxy": ("Galaxy", "Galáxia"),
-    "Nebula": ("Nebula", "Nebulosa"),
-    "James Webb Space Telescope": ("James_Webb_Space_Telescope", "Telescópio_Espacial_James_Webb"),
-    "Hubble Space Telescope": ("Hubble_Space_Telescope", "Telescópio_Espacial_Hubble"),
-    "International Space Station": ("International_Space_Station", "Estação_Espacial_Internacional"),
-}
-
-
-def _collect_canonical_wiki_summary(matched_space_term: str, clean_query: str) -> list[dict[str, Any]]:
-    """Busca instantaneamente (~0.2s) a imagem enciclopédica principal via REST Summary da Wikipédia."""
-    slugs = _CANONICAL_WIKI_SLUGS.get(matched_space_term)
-    if not slugs:
-        return []
-    en_slug, pt_slug = slugs
-    out: list[dict[str, Any]] = []
-    for lang, slug, bonus in (("pt", pt_slug, 20), ("en", en_slug, 15)):
-        try:
-            url = f"https://{lang}.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(slug, safe='()_')}"
-            req = urllib.request.Request(url, headers={"User-Agent": "EloNeuralDesktop/2.5 (https://eloneural.com)"})
-            with urllib.request.urlopen(req, timeout=1.8) as resp:
-                data = json.loads(resp.read().decode("utf-8", errors="replace"))
-            thumb = (data.get("thumbnail") or {}).get("source") or ""
-            orig = (data.get("originalimage") or {}).get("source") or ""
-            if thumb and re.search(r"/\d+px-", thumb):
-                thumb = re.sub(r"/\d+px-", "/960px-", thumb, count=1)
-            img_url = thumb or orig
-            if img_url and not _is_bad_image_url(img_url):
-                title = str(data.get("title") or clean_query).strip()
-                out.append({
-                    "score": 360 + bonus,
-                    "image_url": img_url,
-                    "thumbnail": orig or img_url,
-                    "title": title,
-                    "source": f"Wikipédia Oficial ({lang.upper()})",
-                    "url": ((data.get("content_urls") or {}).get("desktop") or {}).get("page") or "",
-                })
-                if len(out) >= 1 and lang == "pt":
-                    continue
-        except Exception:
-            continue
-    return out
-
-
-def _collect_wikimedia_commons(
-    query_text: str,
-    subject_tokens: list[str],
-    numeric_tokens: list[str],
-) -> list[dict[str, Any]]:
-    """Consulta Wikimedia Commons (domínio público / Creative Commons) para fotos limpas de qualquer assunto."""
-    out: list[dict[str, Any]] = []
-    try:
-        c_url = (
-            "https://commons.wikimedia.org/w/api.php?action=query&generator=search"
-            f"&gsrnamespace=6&gsrsearch={urllib.parse.quote(query_text)}&gsrlimit=6"
-            "&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=960&format=json"
-        )
-        req = urllib.request.Request(c_url, headers={"User-Agent": "EloNeuralDesktop/2.5 (https://eloneural.com)"})
-        with urllib.request.urlopen(req, timeout=2.0) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="replace"))
-        pages = (data.get("query") or {}).get("pages") or {}
-        for _, pval in pages.items():
-            title = str(pval.get("title") or "").replace("File:", "").strip()
-            t_low = title.lower()
-            info_list = pval.get("imageinfo") or []
-            if not info_list:
-                continue
-            info = info_list[0]
-            mime = str(info.get("mime") or "").lower()
-            if mime not in ("image/jpeg", "image/png", "image/webp"):
-                continue
-            width = int(info.get("width") or 0)
-            height = int(info.get("height") or 0)
-            if width < 280 or height < 220:
-                continue
-            if numeric_tokens and not all(num in t_low for num in numeric_tokens):
-                continue
-            img_url = str(info.get("thumburl") or info.get("url") or "").strip()
-            if not img_url or _is_bad_image_url(img_url):
-                continue
-            matches = sum(1 for st in subject_tokens if st in t_low)
-            score = 105 + matches * 32
-            if any(w in t_low for w in ("diagram", "chart", "logo", "flag", "map", "icon")):
-                score -= 60
-            out.append({
-                "score": score,
-                "image_url": img_url,
-                "thumbnail": img_url,
-                "title": title.rsplit(".", 1)[0] or query_text,
-                "source": "Wikimedia Commons",
-                "url": str(info.get("descriptionurl") or img_url),
-            })
-    except Exception:
-        pass
-    return out
-
-
-def _looks_like_image_bytes(raw: bytes, content_type: str) -> bool:
-    ctype = str(content_type or "").lower()
-    if "text/html" in ctype or "application/json" in ctype or "text/plain" in ctype:
-        return False
-    if raw.lstrip().startswith((b"<html", b"<!doctype", b"<HTML", b"{")):
-        return False
-    if ctype.startswith("image/"):
-        return True
-    if any(raw.startswith(sig) for sig in _IMAGE_MAGIC_SIGNATURES):
-        return True
-    return raw.startswith(b"RIFF") and b"WEBP" in raw[:16]
-
-
-def _fetch_validated_image(candidate: dict[str, Any], min_dim: int = 180) -> Optional[dict[str, Any]]:
-    """Baixa bytes reais da imagem, valida cabeçalho/dimensão mínima e prepara miniatura JPEG para inspeção visual."""
-    urls_to_try = [candidate.get("image_url", "")]
-    thumb_url = candidate.get("thumbnail") or ""
-    if thumb_url and thumb_url not in urls_to_try:
-        urls_to_try.append(thumb_url)
-
-    for url in urls_to_try:
-        if not url or _is_bad_image_url(url):
-            continue
-        try:
-            req = urllib.request.Request(
-                url,
-                headers={"User-Agent": _IMAGE_HTTP_UA, "Accept": "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8"},
-            )
-            with urllib.request.urlopen(req, timeout=2.0) as resp:
-                status = getattr(resp, "status", 200)
-                if status and int(status) >= 400:
-                    continue
-                ctype = ""
-                headers_obj = getattr(resp, "headers", None)
-                if headers_obj is not None:
-                    ctype = str(headers_obj.get("Content-Type", ""))
-                raw = resp.read(1024 * 1024)
-            if not raw or len(raw) < 512 or not _looks_like_image_bytes(raw, ctype):
-                continue
-
-            from PIL import Image
-            with Image.open(io.BytesIO(raw)) as img:
-                img.load()
-                width, height = img.size
-                if width < min_dim or height < min_dim:
-                    continue
-                aspect = max(width, height) / max(1, min(width, height))
-                if aspect > 6.5:
-                    continue
-                rgb = img.convert("RGB")
-                rgb.thumbnail((384, 384))
-                out_buf = io.BytesIO()
-                rgb.save(out_buf, format="JPEG", quality=72)
-                vision_bytes = out_buf.getvalue()
-
-            enriched = dict(candidate)
-            enriched["image_url"] = url
-            enriched["width"] = width
-            enriched["height"] = height
-            enriched["vision_jpeg"] = vision_bytes
-            return enriched
-        except Exception:
-            continue
-    return None
-
-
-def _parse_vision_json(raw_text: str) -> Optional[dict[str, Any]]:
-    txt = str(raw_text or "").strip()
-    if not txt:
-        return None
-    if txt.startswith("```"):
-        txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.IGNORECASE | re.DOTALL).strip()
-    try:
-        parsed = json.loads(txt)
-        return parsed if isinstance(parsed, dict) else None
-    except Exception:
-        m = re.search(r"\{[\s\S]*\}", txt)
-        if m:
-            try:
-                parsed = json.loads(m.group(0))
-                return parsed if isinstance(parsed, dict) else None
-            except Exception:
-                return None
-    return None
-
-
-def _verify_image_candidates_with_vision(clean_query: str, batch: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
-    """Usa Gemini Vision rápido com cadeia de fallback para aprovar apenas imagem fiel à busca."""
-    if not batch:
-        return None
-    try:
-        import elo_config
-        from google import genai
-        from google.genai import types
-        import chatbot_gemini_text
-
-        _, api_key = elo_config.get_active_api_key()
-        if not api_key:
-            return None
-
-        parts: list[Any] = [
-            types.Part.from_text(
-                text=(
-                    f"Avalie visualmente estas {len(batch)} imagens candidatas para a busca do usuário: \"{clean_query}\".\n"
-                    "Rejeite (approved=false) qualquer imagem que: mostre pessoas/crianças/eventos/palestras quando o pedido for sobre objeto/planeta/paisagem/produto; "
-                    "tenha marca d'água pesada; esteja borrada/ilegível; ou não corresponda fielmente ao assunto pedido.\n"
-                    "Responda EXCLUSIVAMENTE em JSON válido com este formato:\n"
-                    '{"best_index": 0, "evaluations": [{"index": 0, "approved": true, "reason": "motivo curto"}]}'
-                )
-            )
-        ]
-        for idx, cand in enumerate(batch):
-            parts.append(types.Part.from_text(text=f"Candidato {idx} | Título: {cand.get('title', '')} | Fonte: {cand.get('source', '')}"))
-            parts.append(types.Part.from_bytes(data=cand["vision_jpeg"], mime_type="image/jpeg"))
-
-        fast_http_options = {
-            "api_version": "v1beta",
-            "timeout": 12000,
-            "retry_options": {"attempts": 1},
-        }
-        client = genai.Client(api_key=api_key, http_options=fast_http_options)
-        try:
-            models = chatbot_gemini_text._build_text_model_chain("gemini-3.6-flash")
-            for mdl in models:
-                try:
-                    resp = client.models.generate_content(
-                        model=mdl,
-                        contents=types.Content(role="user", parts=parts),
-                        config=types.GenerateContentConfig(
-                            temperature=0.1,
-                            response_mime_type="application/json",
-                        ),
-                    )
-                    parsed = _parse_vision_json(getattr(resp, "text", "") or "")
-                    if parsed is not None:
-                        return parsed
-                except Exception as e:
-                    logger.debug(f"[vision_curation] Tentativa com {mdl} falhou ({e}); acionando próximo modelo.")
-                    continue
-        finally:
-            try:
-                client.close()
-            except Exception:
-                pass
-    except Exception as e:
-        logger.warning(f"[vision_curation] Inspeção visual indisponível ({e}); usando fallback técnico.")
-    return None
-
 
 @_tool_hook
 def search_and_project_image(query: str, caption: str = "") -> str:
@@ -6697,21 +5955,9 @@ def project_celestial_body(body: str, duration_seconds: int = 30) -> str:
 _last_projected_location: str = "Florianópolis"
 
 
-def _resolve_place_coordinates(query: str) -> Optional[tuple[float, float]]:
-    """Resolve coordenadas de alta precisão de estabelecimentos, pontos turísticos e endereços via Google Maps."""
-    try:
-        url = 'https://maps.google.com/maps?q=' + urllib.parse.quote(query) + '&t=k&z=17&ie=UTF8&iwloc=&output=embed'
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'})
-        with urllib.request.urlopen(req, timeout=4) as r:
-            html = r.read().decode('utf-8', errors='ignore')
-            coords = re.findall(r'\[([-+]?\d+\.\d+),\s*([-+]?\d+\.\d+)\]', html)
-            if coords:
-                lat, lon = float(coords[0][0]), float(coords[0][1])
-                if -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0:
-                    return lat, lon
-    except Exception as exc:
-        logger.debug(f"[_resolve_place_coordinates] Erro: {exc}")
-    return None
+def _remember_map_location(location: str) -> None:
+    global _last_projected_location
+    _last_projected_location = location
 
 
 @_tool_hook
@@ -6732,204 +5978,13 @@ def project_planetary_map(location: str = "", mode: str = "globe") -> str:
     Returns:
         Dados geográficos essenciais (coordenadas, país, fuso horário, altitude e população) para o ULTRON relatar verbalmente.
     """
-    global _last_projected_location
-    clean_loc = (location or "").strip()
-    clean_mode = (mode or "globe").strip().lower()
-
-    # Detecta se palavras-chave de satélite ou nova aba vieram misturadas dentro de location
-    lower_loc = clean_loc.lower()
-    if any(s in lower_loc for s in ("satélite", "satelite", "imagem aérea", "imagem aerea", "foto aérea", "foto aerea", "me mostra a imagem", "mostra a imagem")):
-        clean_mode = "satellite"
-        for phrase in ("no satélite", "no satelite", "na imagem", "me mostra a imagem", "mostra a imagem", "a imagem", "satélite", "satelite", "imagem aérea", "imagem"):
-            clean_loc = re.sub(re.escape(phrase), "", clean_loc, flags=re.IGNORECASE).strip()
-    elif any(s in lower_loc for s in ("nova aba", "nova janela", "outro navegador", "google maps", "google earth", "separado", "no navegador", "no chrome", "externo", "navegador", "browser", "chrome", "maps", "fora da tela")):
-        clean_mode = "external"
-        for phrase in ("numa nova aba", "em nova aba", "nova aba", "numa nova janela", "em nova janela", "nova janela", "no google maps", "google maps", "no google earth", "google earth", "separado no google maps", "separado", "no navegador", "no chrome", "no browser", "navegador", "browser", "chrome", "maps", "externo", "fora da tela"):
-            clean_loc = re.sub(re.escape(phrase), "", clean_loc, flags=re.IGNORECASE).strip()
-
-    # Remove preposições residuais
-    clean_loc = re.sub(r'^(de|em|para|o|a|no|na)\s+', '', clean_loc, flags=re.IGNORECASE).strip()
-
-    if not clean_loc:
-        clean_loc = _last_projected_location or "Florianópolis"
-
-    # Detecta se a busca é de um POI ou estabelecimento específico
-    poi_keywords = (
-        "restaurante", "lanchonete", "igreja", "paróquia", "paroquia", "academia", "bar", "padaria",
-        "farmácia", "farmacia", "hospital", "escola", "colégio", "colegio", "posto", "hotel", "pousada",
-        "mercado", "supermercado", "shopping", "praça", "praca", "avenida", "rua", "parque", "açougue",
-        "acougue", "estética", "estetica", "estúdio", "estudio", "café", "cafe", "pizzaria", "império",
-        "imperio", "santa cecília", "santa cecilia", "soma", "lanchão", "lanches", "churrascaria", "buffet"
-    )
-    is_poi = any(k in clean_loc.lower() for k in poi_keywords)
-
-    # Identifica cidade explícita na consulta (ex: "em Mogi das Cruzes", ", São Paulo")
-    city_match = re.search(r'\bem\s+([A-Za-zÀ-ÿ\s\-\']+)', clean_loc, re.IGNORECASE)
-    extracted_city = ""
-    if city_match:
-        extracted_city = city_match.group(1).strip()
-        if "," in extracted_city:
-            extracted_city = extracted_city.split(",")[0].strip()
-    elif _last_projected_location and is_poi:
-        extracted_city = _last_projected_location
-
-    search_query = clean_loc
-    if extracted_city and extracted_city.lower() not in clean_loc.lower():
-        search_query = f"{clean_loc}, {extracted_city}"
-
-    browser_result = ""
-    if clean_mode == "external":
-        maps_url = f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(search_query, safe='')}"
-        try:
-            browser_result = open_browser_url(maps_url, browser="chrome")
-        except Exception:
-            logger.warning("Falha ao abrir o mapa no navegador.")
-            browser_result = "Erro: não foi possível abrir o mapa no navegador."
-
-    target_zoom = 12
-    if is_poi:
-        target_zoom = 18
-        if clean_mode == "globe":
-            clean_mode = "satellite"
-
-    geo_data = None
-
-    # 1. Se for POI / estabelecimento, tenta resolver coordenadas exatas do local
-    if is_poi:
-        place_coords = _resolve_place_coordinates(search_query)
-        if place_coords:
-            lat, lon = place_coords
-            geo_data = {
-                "name": clean_loc,
-                "latitude": lat,
-                "longitude": lon,
-                "country": "Brasil",
-                "state": extracted_city or "",
-                "timezone": "America/Sao_Paulo",
-                "elevation": None,
-                "population": None,
-            }
-
-    # 2. Geocodificação Open-Meteo (para a cidade ou local)
-    if not geo_data:
-        target_geo_query = extracted_city if (is_poi and extracted_city) else clean_loc
-        try:
-            url = f"https://geocoding-api.open-meteo.com/v1/search?name={urllib.parse.quote(target_geo_query)}&count=1&language=pt&format=json"
-            req = urllib.request.Request(url, headers={"User-Agent": "ULTRON-Neural-2.8/PlanetaryMap"})
-            with urllib.request.urlopen(req, timeout=4) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                if data and data.get("results"):
-                    res = data["results"][0]
-                    geo_data = {
-                        "name": clean_loc if is_poi else (res.get("name") or clean_loc),
-                        "latitude": float(res.get("latitude", 0.0)),
-                        "longitude": float(res.get("longitude", 0.0)),
-                        "country": res.get("country") or "Terra",
-                        "state": res.get("admin1") or "",
-                        "timezone": res.get("timezone") or "America/Sao_Paulo",
-                        "elevation": res.get("elevation"),
-                        "population": res.get("population"),
-                    }
-                    if is_poi and target_zoom < 16:
-                        target_zoom = 16
-        except Exception as exc:
-            logger.warning(f"Erro geocoding Open-Meteo para '{target_geo_query}': {exc}")
-
-    # 3. Fallback: tentar coordenadas do local via Google Maps se ainda não temos
-    if not geo_data:
-        place_coords = _resolve_place_coordinates(search_query)
-        if place_coords:
-            lat, lon = place_coords
-            geo_data = {
-                "name": clean_loc,
-                "latitude": lat,
-                "longitude": lon,
-                "country": "Brasil",
-                "state": extracted_city or "",
-                "timezone": "America/Sao_Paulo",
-                "elevation": None,
-                "population": None,
-            }
-            target_zoom = 18
-            if clean_mode == "globe":
-                clean_mode = "satellite"
-
-    # 4. Fallback Nominatim (OpenStreetMap)
-    if not geo_data:
-        try:
-            nom_url = f"https://nominatim.openstreetmap.org/search?q={urllib.parse.quote(search_query)}&format=json&limit=1"
-            req = urllib.request.Request(nom_url, headers={"User-Agent": "ULTRON-Neural-2.8/PlanetaryMap"})
-            with urllib.request.urlopen(req, timeout=4) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                if data and len(data) > 0:
-                    res = data[0]
-                    parts = [p.strip() for p in res.get("display_name", "").split(",")]
-                    geo_data = {
-                        "name": parts[0] if parts else clean_loc,
-                        "latitude": float(res.get("lat", 0.0)),
-                        "longitude": float(res.get("lon", 0.0)),
-                        "country": parts[-1] if len(parts) > 1 else "Terra",
-                        "state": parts[-2] if len(parts) > 2 else "",
-                        "timezone": "America/Sao_Paulo",
-                        "elevation": None,
-                        "population": None,
-                    }
-        except Exception as exc:
-            logger.warning(f"Erro geocoding Nominatim para '{search_query}': {exc}")
-
-    if not geo_data:
-        if browser_result.startswith("Sucesso:"):
-            _last_projected_location = clean_loc
-            return (
-                f"=== MAPA PLANETÁRIO: {clean_loc.upper()} ===\n"
-                "A busca foi aberta em nova aba no navegador. "
-                "Os provedores de mapa não retornaram coordenadas para o globo."
-            )
-        if browser_result:
-            return browser_result
-        return f"Não consegui localizar as coordenadas geográficas de '{clean_loc}' nos provedores abertos de mapa."
-
-    if not is_poi or not _last_projected_location:
-        _last_projected_location = geo_data["name"]
-
-    # 5. Disparo de Callback para Interface Neural
-    payload = {
-        "type": "planetary_map_hud",
-        "location": clean_loc,
-        "query": search_query,
-        "name": geo_data["name"],
-        "latitude": geo_data["latitude"],
-        "longitude": geo_data["longitude"],
-        "country": geo_data["country"],
-        "state": geo_data["state"],
-        "timezone": geo_data["timezone"],
-        "elevation": geo_data["elevation"],
-        "population": geo_data["population"],
-        "mode": clean_mode,
-        "zoom": target_zoom,
-    }
-
-    if _on_planetary_map_hud:
-        try:
-            _on_planetary_map_hud(payload)
-        except Exception as exc:
-            logger.error(f"Erro ao disparar callback _on_planetary_map_hud: {exc}")
-
-    elev_str = f" • Altitude: {int(geo_data['elevation'])}m" if geo_data.get("elevation") is not None else ""
-    pop_str = f" • População: {int(geo_data['population']):,}" if geo_data.get("population") is not None else ""
-    state_str = f", {geo_data['state']}" if geo_data.get("state") else ""
-    mode_desc = "no modo Satélite embutido" if clean_mode == "satellite" else "no globo 3D"
-    browser_note = ""
-    if browser_result:
-        browser_note = "\nA busca foi aberta em nova aba no navegador." if browser_result.startswith("Sucesso:") else f"\n{browser_result}"
-
-    return (
-        f"=== MAPA PLANETÁRIO 3D: {geo_data['name'].upper()} ===\n"
-        f"• Localização: {geo_data['name']}{state_str}, {geo_data['country']}\n"
-        f"• Coordenadas: Lat {geo_data['latitude']:.4f}°, Lon {geo_data['longitude']:.4f}°\n"
-        f"• Fuso Horário: {geo_data['timezone']}{elev_str}{pop_str}\n"
-        f"(O mapa foi projetado {mode_desc} e a câmera orbital navegou diretamente até {geo_data['name']}!)."
-        f"{browser_note}"
+    return _maps.project_planetary_map(
+        location, mode,
+        last_location=_last_projected_location,
+        remember=_remember_map_location,
+        resolve_place=_resolve_place_coordinates,
+        open_url=open_browser_url,
+        on_hud=_on_planetary_map_hud,
     )
 
 
@@ -8495,83 +7550,7 @@ def detect_chat_panel_intent(text: str) -> Optional[str]:
 
 def detect_planetary_map_intent(text: str) -> Optional[dict]:
     """Detecta se a mensagem contém intenção direta de alternar modos do mapa planetário ou projetar satélite."""
-    raw = str(text or "").strip().lower()
-    if not raw:
-        return None
-
-    global _last_projected_location
-    base_loc = _last_projected_location or "Florianópolis"
-
-    # Gatilhos de satélite
-    satellite_triggers = (
-        "me mostra no satélite", "me mostra no satelite", "mostra no satélite", "mostra no satelite",
-        "me mostra a imagem", "mostra a imagem", "visão satélite", "visao satelite",
-        "modo satélite", "modo satelite", "imagem de satélite", "imagem de satelite",
-        "ver no satélite", "ver no satelite", "coloca no satélite", "coloca no satelite",
-        "muda para o satélite", "muda para satélite", "mudar para satélite", "abre o satélite",
-        "abre no satélite", "projeta no satélite", "projeta no satelite"
-    )
-    if any(t in raw for t in satellite_triggers):
-        cleaned = raw
-        for t in satellite_triggers:
-            cleaned = cleaned.replace(t, " ")
-        for filler in ("de", "em", "para", "o", "a", "cidade", "mapa", "aqui", "por favor"):
-            cleaned = re.sub(r'\b' + filler + r'\b', ' ', cleaned)
-        cleaned = cleaned.strip()
-        return {"mode": "satellite", "location": cleaned or base_loc}
-
-    # Gatilhos de nova aba
-    external_triggers = (
-        "me mostra numa nova aba", "mostra numa nova aba", "me mostra em nova aba", "mostra em nova aba",
-        "abre numa nova aba", "abre em nova aba", "abrir em nova aba", "abrir numa nova aba",
-        "abre numa nova janela", "abre em nova janela", "abrir em nova janela",
-        "mostra no google maps", "abre no google maps", "abrir no google maps",
-        "abre no google earth", "mostra no google earth"
-    )
-    if any(t in raw for t in external_triggers):
-        cleaned = raw
-        for t in external_triggers:
-            cleaned = cleaned.replace(t, " ")
-        for filler in ("de", "em", "para", "o", "a", "cidade", "mapa", "aqui", "por favor"):
-            cleaned = re.sub(r'\b' + filler + r'\b', ' ', cleaned)
-        cleaned = cleaned.strip()
-        return {"mode": "external", "location": cleaned or base_loc}
-
-    # Gatilhos de dia / noite
-    if any(t in raw for t in ("modo noite", "visão noturna", "visao noturna", "de noite no mapa")):
-        return {"mode": "night", "location": base_loc}
-    if any(t in raw for t in ("modo dia", "visão diurna", "visao diurna", "de dia no mapa")):
-        return {"mode": "day", "location": base_loc}
-
-    # Gatilhos de Zoom para Trás / Afastar
-    zoom_out_triggers = (
-        "afastar um pouco mais", "afastar a câmera", "afastar a camera", "afastar o mapa", "afastar a imagem",
-        "dar um zoom para trás", "dar um zoom para tras", "zoom para trás", "zoom para tras",
-        "afasta um pouco mais", "afasta mais", "afasta um pouco", "afaste", "afasta", "afastar",
-        "zoom out", "diminuir o zoom", "diminui o zoom", "mais longe", "visão mais ampla", "visao mais ampla"
-    )
-    if any(t in raw for t in zoom_out_triggers):
-        return {"action": "zoom_out", "location": base_loc}
-
-    # Gatilhos de Zoom para Frente / Aproximar
-    zoom_in_triggers = (
-        "dar um zoom para frente", "dar zoom para frente", "zoom para frente",
-        "aproxima um pouco mais", "aproxima mais", "aproxima aí", "aproxima ai", "aproxime", "aproxima", "aproximar",
-        "zoom in", "aumentar o zoom", "aumenta o zoom", "mais perto", "aproxima o mapa",
-        "aproxima a imagem", "chega mais perto", "ver mais de perto"
-    )
-    if any(t in raw for t in zoom_in_triggers):
-        return {"action": "zoom_in", "location": base_loc}
-
-    # Gatilhos de Cidade Inteira
-    city_triggers = (
-        "cidade inteira", "mostra a cidade inteira", "enquadra a cidade",
-        "visão da cidade", "visao da cidade", "ver a cidade inteira", "zoom da cidade"
-    )
-    if any(t in raw for t in city_triggers):
-        return {"action": "zoom_city", "location": base_loc}
-
-    return None
+    return _maps.detect_planetary_map_intent(text, last_location=_last_projected_location)
 
 
 @_tool_hook
@@ -10985,18 +9964,10 @@ def schedule_agenda_reminder(
     """Use SEMPRE esta ferramenta quando o usuário disser 'Marque na agenda', 'agende', 'lembrete', 'me lembre de...', 'compromisso', 'reunião' ou qualquer evento com dia e horário na aba Calendário & Lembretes.
     Se faltar dia/data ou horário, a ferramenta avisa os campos faltantes para você confirmar com o usuário antes de gravar.
     Para o campo theme, deduza uma categoria coerente ('Trabalho', 'Saúde', 'Pessoal', 'Estudos' ou 'Geral') se o usuário não citar explicitamente."""
-    import elo_agenda
-
-    result = elo_agenda.add_reminder(
-        title=title,
-        date=date,
-        time=time,
-        theme=theme,
-        notes=notes,
+    return _agenda.schedule_agenda_reminder(
+        title, date, time, theme, notes,
+        notify=_notify_agenda_update,
     )
-    if result.get("status") == "created":
-        _notify_agenda_update("reminder_created", {"reminder": result["reminder"]})
-    return json.dumps(result, ensure_ascii=False)
 
 
 @_tool_hook
@@ -11011,19 +9982,10 @@ def manage_agenda_reminder(
     """Gerencia lembretes/agendamentos existentes na agenda interna:
     action='list'|'delete'|'apagar'|'excluir'|'complete'|'concluir'|'reopen'|'toggle'.
     Permite excluir ou concluir pelo reminder_id, pelo title (exato ou trecho) ou por date/time."""
-    import elo_agenda
-
-    result = elo_agenda.manage_reminder(
-        action=action,
-        reminder_id=reminder_id,
-        title=title,
-        date=date,
-        time=time,
-        completed=completed,
+    return _agenda.manage_agenda_reminder(
+        action, reminder_id, title, date, time, completed,
+        notify=_notify_agenda_update,
     )
-    if result.get("status") in ("deleted", "updated"):
-        _notify_agenda_update("reminders_updated", result)
-    return json.dumps(result, ensure_ascii=False)
 
 
 @_tool_hook
@@ -11039,20 +10001,10 @@ def manage_agenda_tasks(
     """Use SEMPRE esta ferramenta quando o usuário disser 'Crie uma tarefa', 'anote uma tarefa', 'nova tarefa', 'tenho que fazer tal coisa', 'minhas tarefas', 'afazer' ou 'pendência' na aba Tarefas.
     Para criar uma nova tarefa: action='create', title='título da tarefa', priority='alta'|'media'|'baixa' (padrão 'media') e due_date='DD/MM/AAAA' (opcional se houver prazo).
     Para listar tarefas: action='list'. Para concluir: action='complete'. Para alternar: action='toggle'. Para excluir: action='delete'."""
-    import elo_agenda
-
-    result = elo_agenda.manage_task(
-        action=action,
-        title=title,
-        priority=priority,
-        due_date=due_date,
-        notes=notes,
-        task_id=task_id,
-        completed=completed,
+    return _agenda.manage_agenda_tasks(
+        action, title, priority, due_date, notes, task_id, completed,
+        notify=_notify_agenda_update,
     )
-    if result.get("status") in ("created", "updated", "deleted"):
-        _notify_agenda_update("tasks_updated", result)
-    return json.dumps(result, ensure_ascii=False)
 
 
 @_tool_hook
@@ -11067,28 +10019,16 @@ def manage_user_list(
     """Use SEMPRE esta ferramenta quando o usuário disser 'Coloque na lista de...', 'adicione na lista...', 'anote na lista...', 'crie uma lista de compras/mercado/viagem' na aba Minhas Listas.
     Para adicionar itens ou criar lista: action='add_items' (ou 'create'), list_name='nome da lista' (ex.: 'Compras', 'Mercado', 'Viagem', 'Filmes'), items=['item 1', 'item 2'] ou item_text='item único'. Se a lista não existir, ela será criada automaticamente na hora.
     Para consultar: action='get' ou 'list_all'. Para marcar/desmarcar item: action='toggle_item'. Para remover item/lista: action='remove_item' ou 'delete_list'."""
-    import elo_agenda
-
-    result = elo_agenda.manage_list(
-        action=action,
-        list_name=list_name,
-        items=items,
-        item_text=item_text,
-        item_index=item_index,
-        category=category,
+    return _agenda.manage_user_list(
+        action, list_name, items, item_text, item_index, category,
+        notify=_notify_agenda_update,
     )
-    if result.get("status") in ("created", "updated", "deleted"):
-        _notify_agenda_update("lists_updated", result)
-    return json.dumps(result, ensure_ascii=False)
 
 
 @_tool_hook
 def list_agenda_overview(date: str = "") -> str:
     """Consulta os lembretes agendados, tarefas e listas internas do usuário (opcionalmente filtrando por uma data)."""
-    import elo_agenda
-
-    overview = elo_agenda.get_agenda_overview(date=date)
-    return json.dumps(overview, ensure_ascii=False)
+    return _agenda.list_agenda_overview(date)
 
 
 @_tool_hook
@@ -11099,23 +10039,7 @@ def open_agenda_panel(open_drawer: bool = True, tab: str = "calendar") -> str:
     - 'tasks': aba Tarefas (para afazeres e pendências)
     - 'lists': aba Minhas Listas (para listas de compras, mercado, etc.)
     Para fechar o painel: open_drawer=False."""
-    clean_tab = str(tab or "calendar").strip().lower()
-    if clean_tab not in ("calendar", "tasks", "lists"):
-        clean_tab = "calendar"
-    if _on_agenda_drawer_toggle is not None:
-        try:
-            _on_agenda_drawer_toggle(bool(open_drawer), clean_tab)
-        except Exception:
-            pass
-    return json.dumps(
-        {
-            "ok": True,
-            "open": bool(open_drawer),
-            "tab": clean_tab,
-            "message": "Painel de Lembranças e Calendário atualizado na interface.",
-        },
-        ensure_ascii=False,
-    )
+    return _agenda.open_agenda_panel(open_drawer, tab, on_hud=_on_agenda_drawer_toggle)
 
 
 @_tool_hook
@@ -11175,14 +10099,7 @@ def consult_external_reasoning(task: str) -> str:
         task: Tarefa em texto com o contexto estritamente necessário, sem credenciais,
             histórico completo, dados privados de arquivos ou outros dados sensíveis.
     """
-    from elo_reasoning import consult
-    from secret_store import read_secrets
-
-    try:
-        settings = read_secrets().get('reasoning', {})
-    except RuntimeError:
-        settings = {}
-    return consult(task, settings)
+    return _integrations.consult_external_reasoning(task)
 
 
 TOOL_REGISTRY['consult_external_reasoning'] = consult_external_reasoning
@@ -11311,49 +10228,25 @@ def configure_telegram(token: str, allowed_user_ids: str) -> str:
         token: Token do bot Telegram (BotFather).
         allowed_user_ids: IDs de usuário autorizados, separados por vírgula.
     """
-    import elo_config
-    if elo_config._read_config_json().get('permissions', {}).get('internet') is not True:
-        return 'Erro: habilite a permissão de internet nas configurações antes de configurar o Telegram.'
-    ids = [int(x.strip()) for x in allowed_user_ids.split(',') if x.strip().isdigit() and int(x.strip()) > 0]
-    if not token or not ids:
-        return 'Erro: informe o token e ao menos um ID de usuário autorizado.'
-    import elo_telegram_bot
-    elo_telegram_bot.configure(token, ids)
-    return f'Gateway Telegram configurado com {len(ids)} remetente(s) autorizado(s).'
+    return _integrations.configure_telegram(token, allowed_user_ids)
 
 
 @_tool_hook
 def start_telegram_gateway() -> str:
     """Inicia o serviço de polling do Telegram em background."""
-    import elo_config
-    if elo_config._read_config_json().get('permissions', {}).get('internet') is not True:
-        return 'Erro: habilite a permissão de internet nas configurações.'
-    import elo_telegram_bot
-    ok = elo_telegram_bot.start_service()
-    if ok:
-        return 'Gateway Telegram iniciado em segundo plano.'
-    return 'Não foi possível iniciar o gateway Telegram. Verifique se o token está configurado.'
+    return _integrations.start_telegram_gateway()
 
 
 @_tool_hook
 def stop_telegram_gateway() -> str:
     """Para o serviço de polling do Telegram."""
-    import elo_telegram_bot
-    elo_telegram_bot.stop_service()
-    return 'Gateway Telegram parado.'
+    return _integrations.stop_telegram_gateway()
 
 
 @_tool_hook
 def get_telegram_gateway_status() -> str:
     """Retorna o status do gateway Telegram."""
-    import elo_telegram_bot
-    import elo_process_watchdog
-    services = elo_process_watchdog.get_background_services()
-    tg = [s for s in services if s['name'] == 'telegram-gateway']
-    token_ok = bool(elo_telegram_bot._credentials()[0])
-    if tg:
-        return f'Gateway Telegram: {tg[0]["status"]} (token configurado: {"sim" if token_ok else "não"}).'
-    return f'Gateway Telegram: não iniciado (token configurado: {"sim" if token_ok else "não"}).'
+    return _integrations.get_telegram_gateway_status()
 
 
 @_tool_hook

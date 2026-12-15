@@ -2,10 +2,13 @@ import inspect
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+import elo_agenda_tools as agenda
 import elo_browser_tools as browser
 import elo_file_tools as files
+import elo_integration_tools as integrations
+import elo_map_tools as maps
 import elo_media_tools as media
 import elo_tools
 import elo_window_tools as windows
@@ -36,6 +39,21 @@ class ToolModuleTests(unittest.TestCase):
             "list_available_songs": ["folder_hint"],
             "load_music_folder": ["folder_name_or_path", "copy_to_library"],
             "control_media_playback": ["action", "target", "volume_percent"],
+            "create_document": ["title", "content", "format", "file_name", "theme", "open_after"],
+            "search_and_project_image": ["query", "caption"],
+            "generate_image": ["prompt", "aspect_ratio", "file_name", "caption", "open_after"],
+            "project_planetary_map": ["location", "mode"],
+            "schedule_agenda_reminder": ["title", "date", "time", "theme", "notes"],
+            "manage_agenda_reminder": ["action", "reminder_id", "title", "date", "time", "completed"],
+            "manage_agenda_tasks": ["action", "title", "priority", "due_date", "notes", "task_id", "completed"],
+            "list_agenda_overview": ["date"],
+            "manage_user_list": ["action", "list_name", "items", "item_text", "item_index", "category"],
+            "open_agenda_panel": ["open_drawer", "tab"],
+            "consult_external_reasoning": ["task"],
+            "configure_telegram": ["token", "allowed_user_ids"],
+            "start_telegram_gateway": [],
+            "stop_telegram_gateway": [],
+            "get_telegram_gateway_status": [],
         }
         for name, params in cases.items():
             with self.subTest(name=name):
@@ -44,6 +62,35 @@ class ToolModuleTests(unittest.TestCase):
                 self.assertIs(catalog[name], tool)
                 self.assertEqual(list(inspect.signature(tool).parameters), params)
                 self.assertTrue(inspect.getdoc(tool))
+
+    def test_document_heading_escapes_plain_text(self):
+        result = elo_tools._markdown_to_document_html("# A & B")
+        self.assertIn("<h1>A &amp; B</h1>", result)
+
+    def test_image_filter_checks_extension_before_query_string(self):
+        self.assertTrue(elo_tools._is_bad_image_url("https://example.org/icon.SVG?v=1"))
+        self.assertFalse(elo_tools._is_bad_image_url("https://example.org/photo.jpg?v=1"))
+
+    def test_reminder_notifies_only_after_creation(self):
+        notify = Mock()
+        reminder = {"title": "Revisar"}
+        with patch("elo_agenda.add_reminder") as add:
+            add.return_value = {"status": "error"}
+            agenda.schedule_agenda_reminder("Revisar", notify=notify)
+            notify.assert_not_called()
+            add.return_value = {"status": "created", "reminder": reminder}
+            agenda.schedule_agenda_reminder("Revisar", notify=notify)
+            notify.assert_called_once_with("reminder_created", {"reminder": reminder})
+
+    def test_map_zoom_keeps_last_location(self):
+        result = maps.detect_planetary_map_intent("aproximar", last_location="Recife")
+        self.assertEqual(result, {"action": "zoom_in", "location": "Recife"})
+
+    def test_telegram_requires_internet_permission_before_configuration(self):
+        with patch("elo_config._read_config_json", return_value={"permissions": {"internet": False}}), \
+                patch("elo_telegram_bot.configure") as configure:
+            self.assertIn("internet", integrations.configure_telegram("test", "123"))
+            configure.assert_not_called()
 
     def test_media_aliases_share_cooldown_only_for_the_same_sender(self):
         first, second = Mock(return_value=True), Mock(return_value=True)
