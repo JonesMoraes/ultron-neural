@@ -137,6 +137,13 @@ class TestCodexMcpImages(unittest.TestCase):
         self.assertEqual(len(parsed["images"]), 1)
         self.assertEqual(parsed["images"][0]["filename"], "exec-abc123.png")
 
+    def test_hud_does_not_echo_arbitrary_arguments_or_use_external_image_url(self):
+        self.assertEqual(elo_tools._format_mcp_hud_prompt('lookup', {'token': 'fixture'}), 'lookup')
+        images = elo_tools._normalize_mcp_hud_images([
+            {'path': str(self.sample_png), 'url': 'https://example.test/external.png'}
+        ])
+        self.assertTrue(images[0]['url'].startswith('/api/mcp/image?path='))
+
     def test_extract_mcp_hud_response_includes_normalized_image_urls(self):
         """_extract_mcp_hud_response populates meta['images'] with /api/mcp/image?path=... URLs."""
         mcp_result = {

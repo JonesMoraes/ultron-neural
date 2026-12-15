@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 APP = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP))
@@ -12,6 +13,9 @@ sys.path.insert(0, str(APP))
 class MCPTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
+        env = patch.dict(os.environ, {'ELO_DATA_DIR': self.temp.name})
+        env.start()
+        self.addCleanup(env.stop)
         self.marker = Path(self.temp.name) / 'started.txt'
         self.server = {'id': 'fixture', 'enabled': True, 'command': sys.executable,
                        'args': [str(Path(__file__).with_name('mcp_fixture.py')), str(self.marker)],
@@ -37,6 +41,44 @@ class MCPTests(unittest.TestCase):
         result = runtime.call_tool('fixture::add', {'a': 2, 'b': 3})
         self.assertTrue(result['ok'], result)
         self.assertIn('5', json.dumps(result['content']))
+
+    def test_local_processes_have_separate_work_and_temp_directories(self):
+        from mcp_runtime import mcp_process_dirs
+
+        self.server['args'] = [
+            '-c',
+            "import json, os, sys, tempfile; from pathlib import Path; "
+            "Path(sys.argv[1]).write_text(json.dumps([os.getcwd(), tempfile.gettempdir(), "
+            "'ULTRON_TEST_PARENT_ONLY' in os.environ, 'FIXTURE_SECRET' in os.environ]))",
+            str(self.marker),
+        ]
+        runtime = self.make_runtime()
+        paths = set()
+        parent = Path.cwd()
+        with patch.dict(os.environ, {'ULTRON_TEST_PARENT_ONLY': 'test'}):
+            for ident in ('first', '../../other'):
+                self.server['id'] = ident
+                self.marker.unlink(missing_ok=True)
+                runtime.test_connection(ident)
+                work, temp, inherited, configured = json.loads(self.marker.read_text())
+                self.assertFalse(inherited)
+                self.assertTrue(configured)
+                actual = (Path(work).resolve(), Path(temp).resolve())
+                self.assertEqual(actual, mcp_process_dirs(ident))
+                for folder in actual:
+                    self.assertTrue(folder.is_relative_to(Path(self.temp.name).resolve()))
+                    paths.add(folder)
+        self.assertEqual(len(paths), 4)
+        self.assertEqual(parent, Path.cwd())
+
+    def test_relative_launcher_script_is_resolved_before_changing_directory(self):
+        from mcp_runtime import _stdio_parameters
+
+        relative = os.path.relpath(self.server['args'][0])
+        params = _stdio_parameters(self.server, [relative, 'argument'], {})
+        self.assertEqual(Path(params.args[0]), Path(self.server['args'][0]).resolve())
+        self.assertEqual(params.args[1], 'argument')
+        self.assertNotEqual(Path(params.cwd), Path.cwd())
 
     def test_disabled_server_does_not_start_and_revocation_applies(self):
         runtime = self.make_runtime()

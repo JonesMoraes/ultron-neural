@@ -1,5 +1,6 @@
 """Opt-in stdio MCP, short-lived sessions; never starts a server at import."""
 import asyncio
+import hashlib
 import os
 import re
 import shutil
@@ -11,6 +12,41 @@ from urllib.parse import urlsplit
 
 
 NOTION_MCP_URL = 'https://mcp.notion.com/mcp'
+
+
+def mcp_process_dirs(ident: str) -> tuple[Path, Path]:
+    """Separa arquivos relativos e temporários por servidor, sem criar uma sandbox do SO."""
+    from commercial_paths import get_data_dir
+
+    root = get_data_dir().resolve()
+    key = hashlib.sha256(ident.encode('utf-8')).hexdigest()
+    parent = root
+    for part in ('mcp-processes', key):
+        parent = parent / part
+        parent.mkdir(mode=0o700, exist_ok=True)
+        if parent.resolve() != parent:
+            raise PermissionError('Diretório MCP redirecionado.')
+    work, temp = parent / 'work', parent / 'tmp'
+    for folder in (work, temp):
+        folder.mkdir(mode=0o700, exist_ok=True)
+        if folder.resolve() != folder:
+            raise PermissionError('Diretório MCP redirecionado.')
+    return work, temp
+
+
+def _stdio_parameters(server, args, env):
+    """Mantém os scripts relativos existentes sem usar o projeto como diretório de trabalho."""
+    from mcp.client.stdio import StdioServerParameters
+
+    work, temp = mcp_process_dirs(server['id'])
+    command = server['command']
+    if os.path.dirname(command) and not os.path.isabs(command):
+        command = os.path.abspath(command)
+    if args and args[0].lower().endswith(('.py', '.js', '.mjs', '.cjs', '.ps1')) and os.path.isfile(args[0]):
+        args = [os.path.abspath(args[0]), *args[1:]]
+    child_env = {k: v for k, v in env.items() if k.upper() not in {'TEMP', 'TMP', 'TMPDIR'}}
+    child_env.update(dict.fromkeys(('TEMP', 'TMP', 'TMPDIR'), str(temp)))
+    return StdioServerParameters(command=command, args=args, env=child_env, cwd=work)
 
 
 def validate_mcp_endpoint(ident, url, auth_mode, auth_header_env):
@@ -60,7 +96,6 @@ class MCPRuntime:
 
     async def _operation(self, server, tool=None, arguments=None, stderr_file=None):
         from mcp import Client
-        from mcp.client.stdio import StdioServerParameters, stdio_client
         args = server.get('args') if isinstance(server.get('args'), list) else []
         env = dict(server.get('env') if isinstance(server.get('env'), dict) else {})
         client_options = {'mode': 'legacy'} if env.pop('ELO_MCP_LEGACY_INIT', '') == 'true' else {}
@@ -89,7 +124,7 @@ class MCPRuntime:
             transport_context = remote_transport()
             stderr_context = None
         else:
-            params = StdioServerParameters(command=server['command'], args=args, env=env)
+            params = _stdio_parameters(server, args, env)
             stderr_context = (open(os.devnull, 'w', encoding='utf-8')
                               if stderr_file is None else None)
             transport_context = None
