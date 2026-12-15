@@ -23,7 +23,7 @@ class TestAutoPreservationAndAppStore(unittest.TestCase):
 
     def test_close_application_blocks_elo_and_jinx(self):
         """Elo e Jinx nunca podem ser encerrados via close_application."""
-        for target in ["Elo", "elo", "Elo Neural", "Jinx", "jinx", "Jinx Neural", "Jones Moraes", "Sol 2.0"]:
+        for target in ["Elo", "elo", "Elo Neural", "Jinx", "jinx", "Jinx Neural", elo_tools._PROJECT_ALIAS, "Sol 2.0"]:
             res = elo_tools.close_application(target)
             self.assertIn("Aviso de proteção", res)
             self.assertIn("ULTRON Neural não pode encerrar a si mesmo", res)
@@ -103,7 +103,11 @@ class TestAutoPreservationAndAppStore(unittest.TestCase):
     @patch("elo_tools._is_protected_elo_window", return_value=True)
     def test_computer_press_key_blocks_alt_f4_when_elo_active(self, mock_prot):
         """computer_press_key bloqueia alt+f4 quando a janela em foco é do Elo."""
-        res = elo_tools.computer_press_key("alt+f4")
+        with patch("ctypes.windll", create=True) as dll, patch.object(elo_tools, "_get_computer_engine") as engine:
+            dll.user32.GetForegroundWindow.return_value = 123
+            res = elo_tools.computer_press_key("alt+f4")
+            mock_prot.assert_called_once_with(123)
+            engine.return_value.press_key.assert_not_called()
         self.assertIn("auto-preservação", res)
 
     @patch("elo_tools._get_computer_engine")

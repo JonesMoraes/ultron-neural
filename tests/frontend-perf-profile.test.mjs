@@ -87,10 +87,10 @@ test('settings UI exposes performance mode selector and saves performance.mode',
 
   const writes = [];
   const baseCfg = {
-    has_api_key: true, api_key_masked: '********', user_name: 'Dani', agent_name: 'Elo',
+    has_api_key: true, api_key_masked: '********', user_name: 'test-user', agent_name: 'Elo',
     jinx_name: 'Jinx', voice: 'Enceladus', jinx_voice: 'Kore', soul: '', jinx_soul: '',
     available_voices: [], permissions: { files: true, internet: true, browser: true, computer: true, terminal: true, media: true },
-    allowed_paths: [], mcp_servers: [], location: { city: 'São Paulo', state: 'SP', country: 'BR', latitude: -23.5, longitude: -46.6, confirmed: true },
+    allowed_paths: [], mcp_servers: [], location: { city: 'Test City', state: '', country: 'ZZ', confirmed: false },
     performance: { mode: 'balanced' },
   };
   dom.window.fetch = async (url, options) => {
@@ -167,9 +167,9 @@ test('classifyHardware adapts integrated laptops/old GPUs with soft blur mode an
   dom.window.fetch = async () => ({
     ok: true,
     json: async () => ({
-      has_api_key: true, user_name: 'Dani', agent_name: 'Elo', jinx_name: 'Jinx',
+      has_api_key: true, user_name: 'test-user', agent_name: 'Elo', jinx_name: 'Jinx',
       voice: 'Enceladus', jinx_voice: 'Kore', permissions: {}, allowed_paths: [],
-      mcp_servers: [], location: { city: 'São Paulo', state: 'SP', country: 'BR', confirmed: true },
+      mcp_servers: [], location: { city: 'Test City', state: '', country: 'ZZ', confirmed: false },
       performance: { mode: 'auto' },
     }),
   });
@@ -266,7 +266,7 @@ test('medium-priority optimizations, round glass close button, persona-reactive 
   assert.match(mainSrc, /function showPersona[\s\S]{0,900}elo:close-all-huds/);
 
   // 5. Desktop teardown releases the active audio context and camera
-  assert.match(mainSrc, /eloAudioCtx\?\.close\(\)/);
+  assert.match(mainSrc, /function teardownEloClient[\s\S]*?closeUiSounds\(\)/);
   assert.match(mainSrc, /function teardownEloClient[\s\S]*?stopCameraMode\(\)/);
 
   // 6. Holographic workspace clears tickTimer on clear()

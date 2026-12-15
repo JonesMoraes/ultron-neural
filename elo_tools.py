@@ -64,6 +64,7 @@ from elo_window_tools import (
     launch_on_user_desktop,
 )
 import elo_mcp_tools as _mcp_tools
+from elo_updater import OFFICIAL_REMOTE_HTTPS
 from mcp_hud import _extract_mcp_hud_response, _format_mcp_hud_prompt, _normalize_mcp_hud_images
 from tool_policy import authorize_path
 logger = logging.getLogger("elo_tools")
@@ -3395,6 +3396,10 @@ def _build_known_apps() -> dict[str, list[str]]:
 
 WINDOWS_KNOWN_APPS: dict[str, list[str]] = _build_known_apps()
 
+_PROJECT_URL = OFFICIAL_REMOTE_HTTPS.removesuffix(".git")
+_PROJECT_OWNER = _PROJECT_URL.split("/")[-2]
+_PROJECT_ALIAS = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", _PROJECT_OWNER).lower()
+
 URL_SHORTCUTS: dict[str, str] = {
     "x": "https://x.com",
     "twitter": "https://x.com",
@@ -3413,8 +3418,8 @@ URL_SHORTCUTS: dict[str, str] = {
     "globo": "https://www.globo.com",
     "g1": "https://g1.globo.com",
     "espn": "https://www.espn.com.br",
-    "jones moraes": "https://github.com/JonesMoraes/ultron-neural",
-    "jonesmoraes": "https://github.com/JonesMoraes/ultron-neural",
+    _PROJECT_ALIAS: _PROJECT_URL,
+    _PROJECT_OWNER.lower(): _PROJECT_URL,
 }
 
 
@@ -3807,7 +3812,7 @@ def close_application(app_name: str = "") -> str:
             clean_app = recent_app.title()
     low = clean_app.lower()
 
-    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx neural", "jones moraes", "sol 2.0")):
+    if any(k in low for k in ("ultron", "jinx", "elo", "elo neural", "jinx neural", _PROJECT_ALIAS, "sol 2.0")):
         return "Aviso de proteção: O ULTRON Neural não pode encerrar a si mesmo por este comando. A conversa continua 100% ativa! Para desligar a chamada, diga 'Pode desligar, ULTRON' ou 'Até mais, ULTRON'. 💙"
 
     closed = False
@@ -4470,11 +4475,15 @@ def get_system_info() -> str:
         gpu_str = f"{gpu['name']} ({gpu['temp_c']}°C, {gpu['utilization_pct']}% uso)" if gpu else "Não detectada"
         cpu_temp_str = f"{pc['cpu_temp_c']}°C" if pc.get("cpu_temp_c") is not None else "N/A"
         disks_summary = ", ".join([f"{d['drive']} ({d['free_gb']} GB livres)" for d in pc.get("disks", [])])
+        try:
+            username = os.getlogin()
+        except (OSError, AttributeError):
+            username = os.environ.get("USERNAME") or os.environ.get("USER") or "usuário"
         return (
             f"=== INFORMAÇÕES DO SISTEMA E HARDWARE ===\n"
             f"Sistema: {pc.get('os_name', platform.system())} ({pc.get('os_version', platform.version())})\n"
             f"Arquitetura: {platform.machine()} | Máquina: {pc.get('hostname', platform.node())}\n"
-            f"Usuário: {os.getlogin() if hasattr(os, 'getlogin') else os.environ.get('USERNAME', 'usuário')}\n"
+            f"Usuário: {username}\n"
             f"Processador (CPU): {pc['cpu_name']} ({pc['cores_physical']} núcleos, {pc['cpu_percent']}% uso, Temp: {cpu_temp_str})\n"
             f"Placa de Vídeo (GPU): {gpu_str}\n"
             f"Memória RAM: {pc['ram_used_gb']} GB usados de {pc['ram_total_gb']} GB ({pc['ram_percent']}%, {pc['ram_free_gb']} GB livres)\n"
@@ -6774,12 +6783,12 @@ def play_music(song_name: str = "", folder_path: str = "", volume_percent: int =
 
 
     Use para tocar uma faixa pelo título/artista, selecionar no player interno ou carregar uma pasta:
-    - 'ULTRON, toca AC/DC no seu player', 'toca Consciência Digital', 'toca Jones Moraes';
+    - 'ULTRON, toca AC/DC no seu player', 'toca Consciência Digital', 'toca Queen';
     - 'ULTRON, toca [música] da minha playlist pessoal' ou 'toca [música] da pasta X';
     - 'ULTRON, toca [música] no volume 50%' ou 'toca [música] no volume 100%'.
 
     Args:
-        song_name: Nome da música ou artista (ex: 'Consciência Digital', 'Jones Moraes').
+        song_name: Nome da música ou artista (ex: 'Consciência Digital', 'Queen').
         folder_path: Opcional, nome ou caminho da pasta de onde puxar ou carregar a música (ex: 'playlist pessoal', '5 PLAYLIST PESSOAL', 'D:\\5 PLAYLIST PESSOAL').
         volume_percent: Opcional, porcentagem de volume de 1 a 100 se o usuário pedir para tocar em determinado volume.
 

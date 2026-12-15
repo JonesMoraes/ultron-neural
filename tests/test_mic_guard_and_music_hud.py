@@ -148,8 +148,10 @@ console.log(JSON.stringify({{
 
     def test_main_ts_uses_clean_unity_gain_for_dedicated_mic_and_anti_aliasing_downsample(self):
         main_ts = (ROOT / "frontend" / "src" / "main.ts").read_text(encoding="utf-8")
-        self.assertNotIn("const speechGain = 1.5;", main_ts, "Não deve aplicar ganho fixo 1.5x que distorce microfones dedicados como Fifine 48kHz")
-        self.assertIn("anti-aliasing", main_ts.lower())
+        codec = (ROOT / "frontend" / "src" / "live-audio-codec.ts").read_text(encoding="utf-8")
+        self.assertIn('from "./live-audio-codec"', main_ts)
+        self.assertNotIn("const speechGain = 1.5;", codec)
+        self.assertIn("anti-aliasing", codec.lower())
 
 
     def test_close_visual_projection_interface_target_closes_only_hud(self):

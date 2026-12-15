@@ -7,6 +7,10 @@
  * States: "idle" | "listening" | "thinking" | "speaking"
  */
 
+import { createDampedSpring } from "./damped-spring";
+import { createHudEventFilter } from "./hud-event-filter";
+import { installUiSounds } from "./ui-sounds";
+import { arrayBufferToBase64, base64ToArrayBuffer, downsampleBuffer, floatTo16BitPCM } from "./live-audio-codec";
 import { createOrb, type OrbState } from "./orb";
 import { detectSpeechHeadGesture } from "./head-motion.ts";
 import {personaCommand, personaName, configurePersonaNames, type Persona} from './persona-commands.ts';
@@ -460,362 +464,15 @@ function clearAllHuds(options?: { preserveCelestial?: boolean }): void {
 }
 
 // ── HUD Event Deduplication Guard ──────────────────────────────────────────
-const _recentHudEvents = new Map<string, number>();
-
-function isDuplicateHudEvent(type?: string, customKey?: string): boolean {
-  const key = customKey || type;
-  if (!key) return false;
-  const now = performance.now();
-  const lastTime = _recentHudEvents.get(key);
-  const windowMs = key.startsWith("music_hud:") ? 380 : 700;
-  if (lastTime !== undefined && now - lastTime < windowMs) {
-    return true;
-  }
-  _recentHudEvents.set(key, now);
-  if (_recentHudEvents.size > 40) {
-    for (const [k, t] of _recentHudEvents.entries()) {
-      if (now - t > 2000) _recentHudEvents.delete(k);
-    }
-  }
-  return false;
-}
-
-function getHudEventDedupKey(data: Record<string, unknown>): string | undefined {
-  const type = typeof data.type === "string" ? data.type : undefined;
-  if (type === "close_visual_hud") {
-    return `close_visual_hud:${String(data.target || "all")}`;
-  }
-  if (type === "open_settings_panel") {
-    const tab = String(data.tab || "");
-    const hl = String(data.highlight || "");
-    const reason = String(data.reason || "");
-    const openFlag = data.open === false ? "close" : "open";
-    const saveFlag = data.save_changes ? "save" : "nosave";
-    return `open_settings_panel:${openFlag}:${saveFlag}:${tab}:${hl}:${reason}`;
-  }
-  if (type === "news_hud") {
-    const query = String(data.query || "");
-    const title = String(data.title || "");
-    const count = Array.isArray(data.articles) ? data.articles.length : 1;
-    return `news_hud:${query}:${title}:${count}`;
-  }
-  if (type !== "music_hud") return type;
-  const action = String(data.action || "");
-  const track = data.track as { path?: string; filename?: string } | undefined;
-  const trackId = track?.path || track?.filename || "";
-  const vol = data.volume ?? data.percent ?? "";
-  return `music_hud:${action}:${trackId}:${vol}`;
-}
+const hudEvents = createHudEventFilter();
+const { isDuplicateHudEvent } = hudEvents;
 
 // ── Sound Effects Manager (Efeitos Sonoros Customizados de usuário) ───
-const SOUND_FACE_MORPH = "/sounds/morph_face_custom.mp3";
-const SOUND_RESET_ORB = "/sounds/morph_reset_custom.mp3";
-
-const SFX_MORPH = [
-  SOUND_FACE_MORPH,
-  SOUND_RESET_ORB,
-];
-
-const SFX_EXECUTION = [
-  "/sounds/exec_affirmation.mp3",
-  "/sounds/exec_confirm.mp3",
-  "/sounds/exec_click.mp3",
-];
-
-const SFX_HUD = [
-  "/sounds/hud_load.mp3",
-  "/sounds/hud_hint.mp3",
-];
-
-const _preloadedAudio: Record<string, HTMLAudioElement> = {};
-[...SFX_MORPH, ...SFX_EXECUTION, ...SFX_HUD].forEach((src) => {
-  try {
-    const a = new Audio();
-    a.src = src;
-    a.preload = "auto";
-    _preloadedAudio[src] = a;
-  } catch {}
-});
-
-let lastPlayedSfx: Record<string, string> = {};
-let lastPlayTimestamp: Record<string, number> = {};
 let isMutedGlobally = false;
-let currentActiveMorphAudio: HTMLAudioElement | null = null;
-let eloAudioCtx: AudioContext | null = null;
-
-function getAudioCtx(): AudioContext | null {
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!eloAudioCtx) {
-      eloAudioCtx = new AudioCtx();
-    }
-    if (eloAudioCtx.state === "suspended") {
-      void eloAudioCtx.resume();
-    }
-    return eloAudioCtx;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Toca o efeito sonoro de Revelação do Rosto (Mostrar o rosto.m4a -> morph_face_custom.mp3)
- */
-function playFaceMorphSound(volume = 0.90): void {
-  if (isMutedGlobally) return;
-  try {
-    if (currentActiveMorphAudio) {
-      try {
-        currentActiveMorphAudio.pause();
-        currentActiveMorphAudio.currentTime = 0;
-      } catch {}
-    }
-    const audio = new Audio(SOUND_FACE_MORPH);
-    audio.volume = Math.max(0.1, Math.min(1.0, volume));
-    currentActiveMorphAudio = audio;
-    const playPromise = audio.play();
-    if (playPromise !== undefined) {
-      playPromise.catch(() => {
-        const fallback = new Audio("/sounds/morph_face_custom.m4a");
-        fallback.volume = audio.volume;
-        currentActiveMorphAudio = fallback;
-        void fallback.play().catch(() => {});
-      });
-    }
-  } catch {}
-}
-
-/**
- * Toca o efeito sonoro de Voltar ao Normal (Volta ao normal.m4a -> morph_reset_custom.mp3)
- */
-function playResetOrbSound(volume = 0.90): void {
-  if (isMutedGlobally) return;
-  try {
-    if (currentActiveMorphAudio) {
-      try {
-        currentActiveMorphAudio.pause();
-        currentActiveMorphAudio.currentTime = 0;
-      } catch {}
-    }
-    const audio = new Audio(SOUND_RESET_ORB);
-    audio.volume = Math.max(0.1, Math.min(1.0, volume));
-    currentActiveMorphAudio = audio;
-    const playPromise = audio.play();
-    if (playPromise !== undefined) {
-      playPromise.catch(() => {
-        const fallback = new Audio("/sounds/morph_reset_custom.m4a");
-        fallback.volume = audio.volume;
-        currentActiveMorphAudio = fallback;
-        void fallback.play().catch(() => {});
-      });
-    }
-  } catch {}
-}
-
-(window as unknown as { 
-  playFaceMorphSound: typeof playFaceMorphSound;
-  playResetOrbSound: typeof playResetOrbSound;
-  playCyberMorphSound: typeof playFaceMorphSound;
-  playCyberDemorphSound: typeof playResetOrbSound;
-  playDarkCyberMorphSound: typeof playFaceMorphSound;
-  testCyberSound: (type?: string) => void;
-}).playFaceMorphSound = playFaceMorphSound;
-(window as unknown as { playResetOrbSound: typeof playResetOrbSound }).playResetOrbSound = playResetOrbSound;
-(window as unknown as { playCyberMorphSound: typeof playFaceMorphSound }).playCyberMorphSound = playFaceMorphSound;
-(window as unknown as { playCyberDemorphSound: typeof playResetOrbSound }).playCyberDemorphSound = playResetOrbSound;
-(window as unknown as { playDarkCyberMorphSound: typeof playFaceMorphSound }).playDarkCyberMorphSound = playFaceMorphSound;
-(window as unknown as { testCyberSound: (type?: string) => void }).testCyberSound = (type?: string) => {
-  if (type === "reset" || type === "normal") playResetOrbSound(0.95);
-  else playFaceMorphSound(0.95);
-};
-
-function playSound(category: "morph" | "execution" | "hud", volume = 0.38): void {
-  if (isMutedGlobally) return;
-  try {
-    const now = performance.now();
-    const lastTime = lastPlayTimestamp[category] || 0;
-    const minInterval = category === "execution" ? 450 : 350;
-    if (now - lastTime < minInterval) return;
-    lastPlayTimestamp[category] = now;
-
-    if (category === "morph") {
-      playFaceMorphSound(volume * 1.5);
-      return;
-    }
-
-    let pool: string[];
-    if (category === "execution") pool = SFX_EXECUTION;
-    else pool = SFX_HUD;
-
-    const last = lastPlayedSfx[category];
-    const available = pool.filter((s) => s !== last);
-    const chosen = available.length > 0 
-      ? available[Math.floor(Math.random() * available.length)] 
-      : pool[Math.floor(Math.random() * pool.length)];
-    lastPlayedSfx[category] = chosen;
-
-    const audio = _preloadedAudio[chosen] || new Audio(chosen);
-    audio.currentTime = 0;
-    audio.volume = Math.max(0.05, Math.min(1.0, volume));
-    void audio.play().catch(() => {});
-  } catch {}
-}
-
-(window as unknown as { playSound: typeof playSound }).playSound = playSound;
-
-function playEloUiSound(mode: "open" | "close" = "open"): void {
-  if (isMutedGlobally) return;
-  try {
-    const ctx = getAudioCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-
-    const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.24, now);
-    masterGain.connect(ctx.destination);
-    setTimeout(() => {
-      try {
-        masterGain.disconnect();
-      } catch {}
-    }, 200);
-
-    if (mode === "open") {
-      // ULTRON HUD expansion sound:
-      // High-tech arpeggiated electronic pulse (1400Hz -> 2800Hz, then 2400Hz -> 4200Hz with crisp decay)
-      const osc1 = ctx.createOscillator();
-      const gain1 = ctx.createGain();
-      osc1.type = "sine";
-      osc1.frequency.setValueAtTime(1400, now);
-      osc1.frequency.exponentialRampToValueAtTime(2800, now + 0.06);
-      gain1.gain.setValueAtTime(0.35, now);
-      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-
-      const osc2 = ctx.createOscillator();
-      const gain2 = ctx.createGain();
-      osc2.type = "triangle";
-      osc2.frequency.setValueAtTime(2200, now + 0.035);
-      osc2.frequency.exponentialRampToValueAtTime(4400, now + 0.11);
-      gain2.gain.setValueAtTime(0.001, now);
-      gain2.gain.setValueAtTime(0.3, now + 0.035);
-      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-
-      const clickOsc = ctx.createOscillator();
-      const clickGain = ctx.createGain();
-      clickOsc.type = "sine";
-      clickOsc.frequency.setValueAtTime(900, now);
-      clickOsc.frequency.exponentialRampToValueAtTime(200, now + 0.025);
-      clickGain.gain.setValueAtTime(0.25, now);
-      clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
-
-      osc1.connect(gain1);
-      gain1.connect(masterGain);
-      osc2.connect(gain2);
-      gain2.connect(masterGain);
-      clickOsc.connect(clickGain);
-      clickGain.connect(masterGain);
-
-      osc1.start(now);
-      osc1.stop(now + 0.08);
-      osc2.start(now + 0.035);
-      osc2.stop(now + 0.14);
-      clickOsc.start(now);
-      clickOsc.stop(now + 0.03);
-    } else {
-      // ULTRON HUD collapse sound:
-      // High-tech descending electronic chirp (3400Hz -> 1100Hz)
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(3400, now);
-      osc.frequency.exponentialRampToValueAtTime(1100, now + 0.08);
-      gain.gain.setValueAtTime(0.3, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-
-      const subOsc = ctx.createOscillator();
-      const subGain = ctx.createGain();
-      subOsc.type = "triangle";
-      subOsc.frequency.setValueAtTime(2000, now + 0.02);
-      subOsc.frequency.exponentialRampToValueAtTime(750, now + 0.1);
-      subGain.gain.setValueAtTime(0.001, now);
-      subGain.gain.setValueAtTime(0.22, now + 0.02);
-      subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-
-      osc.connect(gain);
-      gain.connect(masterGain);
-      subOsc.connect(subGain);
-      subGain.connect(masterGain);
-
-      osc.start(now);
-      osc.stop(now + 0.1);
-      subOsc.start(now + 0.02);
-      subOsc.stop(now + 0.12);
-    }
-  } catch {}
-}
-(window as unknown as { playEloUiSound: typeof playEloUiSound }).playEloUiSound = playEloUiSound;
-
-function playAgendaNotificationChime(mode: "upcoming" | "due" = "due"): void {
-  try {
-    const ctx = getAudioCtx();
-    if (!ctx) return;
-    if (ctx.state === "suspended") {
-      void ctx.resume().catch(() => {});
-    }
-    const now = ctx.currentTime;
-    const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.28, now);
-    masterGain.connect(ctx.destination);
-    setTimeout(() => {
-      try { masterGain.disconnect(); } catch {}
-    }, 1500);
-
-    // Som harmônico cristalino de notificação para compromissos da agenda
-    const notes = mode === "upcoming"
-      ? [
-          { freq: 880, offset: 0.0, dur: 0.24 },      // Lá5
-          { freq: 1108.73, offset: 0.11, dur: 0.34 }, // Dó#6
-          { freq: 1318.51, offset: 0.23, dur: 0.56 }, // Mi6
-        ]
-      : [
-          { freq: 1046.5, offset: 0.0, dur: 0.22 },   // Dó6
-          { freq: 1318.51, offset: 0.1, dur: 0.28 },  // Mi6
-          { freq: 1567.98, offset: 0.21, dur: 0.45 }, // Sol6
-          { freq: 1567.98, offset: 0.48, dur: 0.55 }, // Eco suave Sol6
-        ];
-
-    for (const note of notes) {
-      const t0 = now + note.offset;
-      const osc = ctx.createOscillator();
-      const overtone = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const overGain = ctx.createGain();
-
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(note.freq, t0);
-      overtone.type = "triangle";
-      overtone.frequency.setValueAtTime(note.freq * 2, t0);
-
-      gain.gain.setValueAtTime(0.001, t0);
-      gain.gain.linearRampToValueAtTime(0.45, t0 + 0.018);
-      gain.gain.exponentialRampToValueAtTime(0.001, t0 + note.dur);
-
-      overGain.gain.setValueAtTime(0.001, t0);
-      overGain.gain.linearRampToValueAtTime(0.11, t0 + 0.015);
-      overGain.gain.exponentialRampToValueAtTime(0.001, t0 + Math.min(0.22, note.dur));
-
-      osc.connect(gain);
-      overtone.connect(overGain);
-      gain.connect(masterGain);
-      overGain.connect(masterGain);
-
-      osc.start(t0);
-      osc.stop(t0 + note.dur + 0.02);
-      overtone.start(t0);
-      overtone.stop(t0 + note.dur + 0.02);
-    }
-  } catch {}
-}
-(window as unknown as { playAgendaNotificationChime: typeof playAgendaNotificationChime }).playAgendaNotificationChime = playAgendaNotificationChime;
+const {
+  playFaceMorphSound, playResetOrbSound, playSound, playEloUiSound,
+  playAgendaNotificationChime, close: closeUiSounds,
+} = installUiSounds(() => isMutedGlobally);
 
 let hudSearchTimer: ReturnType<typeof setTimeout> | null = null;
 let hudSearchExitTimer: ReturnType<typeof setTimeout> | null = null;
@@ -5271,7 +4928,7 @@ function showHolographicQuotaTelemetry(data: QuotaTelemetryHudData): void {
     <div class="hud-quota-footer">
       <div class="hud-quota-footer-pulse">
         <span class="hud-quota-dot is-healthy" style="animation: pulse 1.8s infinite;"></span>
-        <span>Sentinela de Cotas Ativo · Monitoramento Atômico Jones Moraes</span>
+        <span>Sentinela de Cotas Ativo · Monitoramento Atômico</span>
       </div>
     </div>
   `;
@@ -5415,7 +5072,7 @@ function _renderSubagentCardContent(card: HTMLElement, data: SubagentHudData): v
         <span class="hud-subagent-spec-path" title="${escapeDiaryText(data.plan_path)}">specs/${escapeDiaryText(specFilename)}</span>
       </div>
       <div class="hud-subagent-footer-engine">
-        <span>ULTRON Neural Engine &bull; Jones Moraes</span>
+        <span>ULTRON Neural Engine</span>
       </div>
     </div>
   `;
@@ -6614,65 +6271,6 @@ async function postAgendaAction(endpoint: string, body: Record<string, unknown>)
   } catch {
     // noop
   }
-}
-
-interface DampedSpring {
-  set(target: number): void;
-  teleport(target: number): void;
-}
-
-function createDampedSpring(opts: {
-  from: number;
-  k?: number;
-  d?: number;
-  onUpdate: (val: number) => void;
-}): DampedSpring {
-  const reduceMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const s = {
-    x: opts.from,
-    v: 0,
-    target: opts.from,
-    k: opts.k || 190,
-    d: opts.d || 19,
-    raf: 0,
-    onUpdate: opts.onUpdate,
-  };
-  function tick(): void {
-    const a = -s.k * (s.x - s.target) - s.d * s.v;
-    s.v += a / 60;
-    s.x += s.v / 60;
-    s.onUpdate(s.x);
-    if (Math.abs(s.v) > 0.02 || Math.abs(s.x - s.target) > 0.02) {
-      s.raf = requestAnimationFrame(tick);
-    } else {
-      s.x = s.target;
-      s.v = 0;
-      s.onUpdate(s.x);
-      s.raf = 0;
-    }
-  }
-  return {
-    set(target: number): void {
-      s.target = target;
-      if (reduceMotion) {
-        s.x = target;
-        s.v = 0;
-        s.onUpdate(target);
-        return;
-      }
-      if (!s.raf) s.raf = requestAnimationFrame(tick);
-    },
-    teleport(target: number): void {
-      s.x = target;
-      s.target = target;
-      s.v = 0;
-      if (s.raf) {
-        cancelAnimationFrame(s.raf);
-        s.raf = 0;
-      }
-      s.onUpdate(target);
-    },
-  };
 }
 
 let springTabsCurW = 0;
@@ -8284,7 +7882,7 @@ function showPersona(persona:Persona) {
       window.dispatchEvent(new CustomEvent("elo:close-all-huds", { detail: { target: "all", reason: "persona_switch" } }));
     }
     if (typeof actionEffects !== 'undefined') actionEffects.clear();
-    _recentHudEvents.clear();
+    hudEvents.clear();
     if (hudMediaTimer) clearTimeout(hudMediaTimer);
     if (hudMediaExitTimer) clearTimeout(hudMediaExitTimer);
     hudMediaTimer = null; hudMediaExitTimer = null;
@@ -8985,83 +8583,6 @@ const LIVE_OUTPUT_RATE = 24_000;
 const LIVE_MIN_BUFFER_SAMPLES = 1920;
 const LIVE_INITIAL_PREROLL_SAMPLES = 3840;
 
-function arrayBufferToBase64(buffer: ArrayBufferLike): string {
-  const bytes = new Uint8Array(buffer);
-  const chunkSize = 8192;
-  const parts: string[] = [];
-  for (let i = 0; i < bytes.byteLength; i += chunkSize) {
-    const slice = bytes.subarray(i, Math.min(i + chunkSize, bytes.byteLength));
-    parts.push(String.fromCharCode.apply(null, Array.from(slice)));
-  }
-  return btoa(parts.join(""));
-}
-
-function base64ToArrayBuffer(base64: string): ArrayBuffer {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes.buffer;
-}
-
-function downsampleBuffer(buffer: Float32Array, inputRate: number, outputRate: number): Float32Array {
-  if (outputRate === inputRate || buffer.length === 0) return buffer;
-  const ratio = inputRate / outputRate;
-  const newLength = Math.round(buffer.length / ratio);
-  const result = new Float32Array(newLength);
-  if (ratio > 1.05) {
-    // Filtro anti-aliasing por média de janela (boxcar low-pass filter) para decimação 48kHz/44.1kHz -> 16kHz:
-    // preserva a nitidez das consoantes em português (p, t, c, s, f, ch) sem dobramento de alta frequência.
-    for (let i = 0; i < newLength; i += 1) {
-      const start = i * ratio;
-      const end = Math.min(buffer.length, (i + 1) * ratio);
-      const startIdx = Math.floor(start);
-      const endIdx = Math.min(buffer.length - 1, Math.ceil(end) - 1);
-      if (endIdx <= startIdx) {
-        result[i] = buffer[startIdx];
-        continue;
-      }
-      let sum = 0;
-      let count = 0;
-      for (let j = startIdx; j <= endIdx; j += 1) {
-        sum += buffer[j];
-        count += 1;
-      }
-      result[i] = count > 0 ? sum / count : buffer[startIdx];
-    }
-    return result;
-  }
-  for (let i = 0; i < newLength; i += 1) {
-    const srcIndex = i * ratio;
-    const indexFloor = Math.floor(srcIndex);
-    const indexCeil = Math.min(buffer.length - 1, indexFloor + 1);
-    const frac = srcIndex - indexFloor;
-    result[i] = buffer[indexFloor] * (1 - frac) + buffer[indexCeil] * frac;
-  }
-  return result;
-}
-
-function floatTo16BitPCM(input: Float32Array, applyWebcamBoost = false): ArrayBuffer {
-  const output = new ArrayBuffer(input.length * 2);
-  const view = new DataView(output);
-  // Ganho unitário puro (1.0x) para microfones dedicados (ex.: Fifine USB 48kHz, headsets)
-  // preserva 100% da dinâmica natural das consoantes sem achatar o ataque ('pula' vs 'coloca').
-  // Apenas microfones de webcam distantes recebem reforço leve (1.18x) com soft-knee limiter.
-  const speechGain = applyWebcamBoost ? 1.18 : 1.0;
-  for (let i = 0; i < input.length; i += 1) {
-    let sample = input[i] * speechGain;
-    if (sample > 0.90) {
-      sample = 0.90 + 0.10 * Math.tanh((sample - 0.90) / 0.10);
-    } else if (sample < -0.90) {
-      sample = -0.90 + 0.10 * Math.tanh((sample + 0.90) / 0.10);
-    }
-    sample = Math.max(-1, Math.min(1, sample));
-    view.setInt16(i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
-  }
-  return output;
-}
-
 function measureLiveAssistantOutputRms(): number {
   if (!liveAnalyser || liveActiveSources.length === 0) return 0;
   try {
@@ -9696,7 +9217,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         if (chatPanelEl.classList.contains("is-collapsed")) {
           setChatPanelCollapsed(false, false);
         }
-      } else if (data.type && (data.type.endsWith("_hud") || data.type.includes("morph") || data.type.startsWith("diary_") || data.type === "reset_orb") && data.type !== "agents_health_hud" && data.type !== "mcp_hud" && isDuplicateHudEvent(data.type, typeof getHudEventDedupKey === "function" ? getHudEventDedupKey(data as unknown as Record<string, unknown>) : data.type)) {
+      } else if (hudEvents.shouldSkip(data)) {
         return;
       } else if (data.type === "web_search_hud" && data.query && data.results) {
         showHolographicWebSearch(data.query, data.results);
@@ -10550,7 +10071,7 @@ function connect(): void {
         }
         return;
       }
-      if (data.type && (data.type.endsWith("_hud") || data.type.includes("morph") || data.type.startsWith("diary_") || data.type === "reset_orb") && data.type !== "agents_health_hud" && data.type !== "mcp_hud" && isDuplicateHudEvent(data.type, typeof getHudEventDedupKey === "function" ? getHudEventDedupKey(data as unknown as Record<string, unknown>) : data.type)) {
+      if (hudEvents.shouldSkip(data)) {
         return;
       }
       if (data.type === "web_search_hud" && data.query && data.results) {
@@ -10900,8 +10421,7 @@ function teardownEloClient(): void {
     ws = null;
   } catch {}
   try {
-    eloAudioCtx?.close();
-    eloAudioCtx = null;
+    closeUiSounds();
   } catch {}
   try {
     orb.destroy();

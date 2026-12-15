@@ -1,4 +1,5 @@
 import importlib.util
+import shutil
 import os
 from pathlib import Path
 import sys
@@ -8,6 +9,8 @@ import json
 from unittest.mock import patch
 
 from isolated_env import isolated_env
+
+PWSH = shutil.which("pwsh")
 
 APP = Path(os.environ.get('ELO_TEST_ROOT', str(Path(__file__).resolve().parents[1])))
 sys.path.insert(0, str(APP))
@@ -312,7 +315,10 @@ class ToolTests(unittest.TestCase):
     def test_get_system_info_includes_physical_hardware_and_temperatures(self):
         import elo_config
         elo_config.save_config({'permissions': {'computer': True}})
-        info = self.tools.get_system_info()
+        with patch.object(os, "getlogin", side_effect=OSError("no controlling terminal")), \
+                patch.dict(os.environ, {"USERNAME": "test-user"}):
+            info = self.tools.get_system_info()
+        self.assertIn("Usuário: test-user", info)
         self.assertIn('INFORMAÇÕES DO SISTEMA E HARDWARE', info)
         self.assertIn('Processador (CPU):', info)
         self.assertIn('Memória RAM:', info)
@@ -453,9 +459,9 @@ class ToolTests(unittest.TestCase):
         desk.mkdir()
         elo_config.save_config({
             'permissions': {'files': True},
-            'user_name': 'Dani <Dev>',
+            'user_name': 'Test User <Dev>',
             'agent_name': 'Elo Parceiro',
-            'location': {'city': 'Curitiba', 'state': 'PR', 'country': 'BR', 'confirmed': False},
+            'location': {'city': 'Test City', 'state': 'PR', 'country': 'BR', 'confirmed': False},
         })
         with patch.object(self.tools, 'DESKTOP_PATH', desk):
             out = self.tools.create_document('Plano Teste', '# Titulo\nConteudo', format='html', file_name='plano_dyn.html', open_after=False)
@@ -463,8 +469,8 @@ class ToolTests(unittest.TestCase):
         html_file = desk / 'Documentos_Elo' / 'plano_dyn.html'
         self.assertTrue(html_file.is_file())
         content = html_file.read_text(encoding='utf-8')
-        self.assertIn('Dani &lt;Dev&gt;', content)
-        self.assertIn('Curitiba - PR', content)
+        self.assertIn('Test User &lt;Dev&gt;', content)
+        self.assertIn('Test City - PR', content)
         self.assertIn('Elo Parceiro', content)
         self.assertNotIn('usuário (usuário)', content)
         self.assertNotIn('São Paulo - SP', content)
@@ -480,6 +486,11 @@ class ToolTests(unittest.TestCase):
         import elo_config
         import ws_server
         import chatbot_gemini_text
+
+        if os.name != "nt":
+            if not PWSH:
+                self.skipTest("PowerShell Core is not installed")
+            self.enterContext(patch("elo_command_tools._resolve_windows_system_exe", return_value=PWSH))
 
         elo_config.save_config({'permissions': {'terminal': True}})
         events = []

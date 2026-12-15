@@ -6,6 +6,12 @@ import test from 'node:test';
 const require = createRequire(new URL('../frontend/package.json', import.meta.url));
 const ts = require('typescript');
 const source = readFileSync(new URL('../frontend/src/main.ts', import.meta.url), 'utf8');
+const filterSource = readFileSync(new URL('../frontend/src/hud-event-filter.ts', import.meta.url), 'utf8');
+const filter = {exports:{}};
+vm.runInNewContext(ts.transpileModule(filterSource, {
+  compilerOptions:{module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2020}
+}).outputText, filter);
+const {createHudEventFilter} = filter.exports;
 const duoSource = readFileSync(new URL('../frontend/src/duo-conversation.ts', import.meta.url), 'utf8');
 function extract(start, end) {
   return ts.transpileModule(source.slice(source.indexOf(start), source.indexOf(end,source.indexOf(start))),
@@ -22,10 +28,32 @@ function fixture() {
   const ctx=vm.createContext({WebSocket:Socket,WS_URL:'ws://127.0.0.1:18765/',activePersona:'jinx',
     setConnected:value=>status.push(value),applyState(){},scheduleReconnect:()=>status.push('reconnect'),
     clearTimeout(){},holoWorkspace:{message:data=>events.push(data)},
-    isDuplicateHudEvent:()=>false,showHolographicDiaryHud:data=>events.push(data),diaryDrawerEl:null});
+    hudEvents:createHudEventFilter(()=>0),showHolographicDiaryHud:data=>events.push(data),diaryDrawerEl:null});
   vm.runInContext('let ws=null;let reconnectTimer=null;\n'+extract('function connect():','function scheduleReconnect()'),ctx);
   return {ctx,sockets,events,status};
 }
+test('HUD suppresses repeats across sockets but retains distinct updates and resets on persona change',()=>{
+  let now = 0;
+  const hud = createHudEventFilter(()=>now);
+  const track = {type:'music_hud',action:'play',track:{path:'a.mp3'}};
+  assert.equal(hud.shouldSkip(track), false);
+  assert.equal(hud.shouldSkip({...track, track:{path:'b.mp3'}}), false);
+  now = 379;
+  assert.equal(hud.shouldSkip(track), true);
+  now = 380;
+  assert.equal(hud.shouldSkip(track), false);
+  for (const type of ['mcp_hud','agents_health_hud','chat_injected']) {
+    assert.equal(hud.shouldSkip({type}), false);
+    assert.equal(hud.shouldSkip({type}), false);
+  }
+  assert.equal(hud.shouldSkip({type:'time_hud'}), false);
+  now += 699;
+  assert.equal(hud.shouldSkip({type:'time_hud'}), true);
+  now++;
+  assert.equal(hud.shouldSkip({type:'time_hud'}), false);
+  hud.clear();
+  assert.equal(hud.shouldSkip({type:'time_hud'}), false);
+});
 test('event socket subscribes to the active persona and rejects another persona payload',()=>{
   const {ctx,sockets,events}=fixture();ctx.connect();
   assert.equal(sockets[0].url,'ws://127.0.0.1:18765/?persona=jinx');

@@ -26,7 +26,7 @@ function context(fetch) {
     hudSearchContainer:null,hudClockContainer:null,hudFileActionContainer:null,hudSportsContainer:null,
     hudMediaContainer:{innerHTML:'old-persona-private-HUD',classList:{remove(){}}},
     hudBlackboardContainer:null,hudWordContainer:null,
-    _recentHudEvents:new Map([['diary_hud',123]]),hudMediaTimer:1,hudMediaExitTimer:2,
+    hudEvents:new Map([['diary_hud',123]]),hudMediaTimer:1,hudMediaExitTimer:2,
     clearTimeout(){},
   });
   vm.runInContext('let diaryNotes=[]; let diaryListLoadId=0; let diaryNoteLoadId=0;\n'+code, ctx);
@@ -43,7 +43,7 @@ test('switching persona removes private HUD and dedup state from the previous co
   const ctx=context(()=>{throw Error('unexpected network');});
   ctx.showPersona('elo');
   assert.equal(ctx.hudMediaContainer.innerHTML,'');
-  assert.equal(ctx._recentHudEvents.size,0);
+  assert.equal(ctx.hudEvents.size,0);
   assert.equal(ctx.hudMediaTimer,null);assert.equal(ctx.hudMediaExitTimer,null);
 });
 test('late list cannot display notes from previous persona', async () => {
