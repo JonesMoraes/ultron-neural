@@ -17,10 +17,12 @@ os.environ["ELO_TEST_MODE"] = "1"
 
 import chatbot_gemini_text
 import elo_tools
-import engine as cu_engine
+if sys.platform == "win32":
+    import engine as cu_engine
 import weather_agent
 
 
+@unittest.skipUnless(sys.platform == "win32", "Win32 window placement")
 class TestWindowMoveAndDragPrecision(unittest.TestCase):
     def test_engine_move_window_centers_mathematically_in_monitor_work_area(self):
         eng = cu_engine.SolComputerUse()
@@ -132,6 +134,7 @@ class TestWindowMoveAndDragPrecision(unittest.TestCase):
         expected_bits = cu_engine.MOUSEEVENTF_MOVE | cu_engine.MOUSEEVENTF_ABSOLUTE | cu_engine.MOUSEEVENTF_VIRTUALDESK
         self.assertTrue(all((f & expected_bits) == expected_bits for f in move_flags))
 
+class TestWindowRouting(unittest.TestCase):
     def test_computer_move_window_tool_registered_and_prompt_routed(self):
         self.assertIn("computer_move_window", elo_tools.TOOL_REGISTRY)
         prompt = chatbot_gemini_text.load_system_prompt("elo")

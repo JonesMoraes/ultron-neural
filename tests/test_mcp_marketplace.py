@@ -37,7 +37,8 @@ class McpMarketplaceCatalogTests(unittest.TestCase):
                 "name": "@modelcontextprotocol/server-everything",
                 "bin": {"mcp-server-everything": "dist/index.js"},
             }), encoding="utf-8")
-            shim = target / "node_modules" / ".bin" / "mcp-server-everything.cmd"
+            suffix = ".cmd" if sys.platform == "win32" else ""
+            shim = target / "node_modules" / ".bin" / f"mcp-server-everything{suffix}"
             shim.parent.mkdir(parents=True)
             shim.write_text("@echo off\n", encoding="utf-8")
             preset = mcp_presets._catalog_entry("everything-mcp")

@@ -17,6 +17,9 @@ if COMPUTER_USE_DIR not in sys.path:
     sys.path.insert(0, COMPUTER_USE_DIR)
 
 import elo_tools
+if sys.platform != "win32":
+    raise unittest.SkipTest("Computer Use requires Win32 window APIs")
+
 from engine import SolComputerUse, SW_MINIMIZE, SW_MAXIMIZE, SW_RESTORE
 
 

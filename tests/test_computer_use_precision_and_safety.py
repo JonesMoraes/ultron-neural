@@ -21,6 +21,9 @@ if str(CU_DIR) not in sys.path:
 import elo_config
 import elo_tools
 import tool_policy
+if sys.platform != "win32":
+    raise unittest.SkipTest("Computer Use requires Win32 input APIs")
+
 import engine as cu_engine
 import overlay as cu_overlay
 from engine import SolComputerUse

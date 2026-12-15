@@ -16,7 +16,6 @@ if COMPUTER_USE_DIR not in sys.path:
     sys.path.insert(0, COMPUTER_USE_DIR)
 
 import elo_tools
-from engine import SolComputerUse
 
 
 class TestAutoPreservationAndAppStore(unittest.TestCase):
@@ -49,7 +48,7 @@ class TestAutoPreservationAndAppStore(unittest.TestCase):
         args, kwargs = mock_browser.call_args
         self.assertIn("play.google.com/store/search?q=WhatsApp&c=apps", args[0])
 
-    @patch("os.startfile")
+    @patch("os.startfile", create=True)
     def test_search_app_store_microsoft(self, mock_startfile):
         """Busca na Microsoft Store deve invocar o protocolo ms-windows-store."""
         mock_startfile.return_value = None
@@ -93,11 +92,12 @@ class TestAutoPreservationAndAppStore(unittest.TestCase):
             self.assertIn("Conversa encerrada com sucesso", res)
             mock_cb.assert_called_once()
 
-    @patch.object(SolComputerUse, "is_protected_window", return_value=True)
-    def test_engine_close_window_raises_permission_error_on_elo(self, mock_is_prot):
+    @unittest.skipUnless(sys.platform == "win32", "Win32 window handles")
+    def test_engine_close_window_raises_permission_error_on_elo(self):
         """A engine de computer-use não permite fechar a janela do Elo."""
+        from engine import SolComputerUse
         engine = SolComputerUse()
-        with self.assertRaises(PermissionError):
+        with patch.object(engine, "is_protected_window", return_value=True), self.assertRaises(PermissionError):
             engine.close_window(0x1234)
 
     @patch("elo_tools._is_protected_elo_window", return_value=True)

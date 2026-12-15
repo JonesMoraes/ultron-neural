@@ -380,6 +380,7 @@ class FrozenRuntimeAndStabilityTests(unittest.TestCase):
         # PDF file handle must be released so deletion works cleanly on Windows
         pdf_path.unlink()
 
+    @unittest.skipUnless(hasattr(ctypes, "windll"), "Win32 desktop handles")
     def test_computer_use_engine_caches_desktop_handle_and_sets_64bit_signatures(self):
         import importlib.util
 

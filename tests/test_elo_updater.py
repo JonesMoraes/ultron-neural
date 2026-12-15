@@ -1,5 +1,6 @@
 import hashlib
 import io
+import os
 import json
 import tempfile
 import unittest
@@ -140,6 +141,8 @@ class EloUpdaterTests(unittest.TestCase):
             "sha256": hashlib.sha256(payload).hexdigest(),
             "size": len(payload),
         }
+        platform_os = self.enterContext(patch.object(elo_updater, "os", wraps=os))
+        platform_os.name = "nt"
         with tempfile.TemporaryDirectory() as temp_dir, patch.object(
             elo_updater.tempfile, "gettempdir", return_value=temp_dir
         ), patch.object(elo_updater, "urlopen", return_value=io.BytesIO(payload)), patch.object(
@@ -162,6 +165,8 @@ class EloUpdaterTests(unittest.TestCase):
             "sha256": "0" * 64,
             "size": 4,
         }
+        platform_os = self.enterContext(patch.object(elo_updater, "os", wraps=os))
+        platform_os.name = "nt"
         with tempfile.TemporaryDirectory() as temp_dir, patch.object(
             elo_updater.tempfile, "gettempdir", return_value=temp_dir
         ), patch.object(elo_updater, "urlopen", return_value=io.BytesIO(b"ULTR")), patch.object(
