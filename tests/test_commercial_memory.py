@@ -79,6 +79,34 @@ class MemoryTests(unittest.TestCase):
             return await asyncio.gather(worker('elo'), worker('jinx'))
         self.assertEqual(asyncio.run(run()), ['elo', 'jinx'])
 
+    def test_session_retries_temporary_file_lock_and_reports_persistent_failure(self):
+        self.memory.record_turn('user', 'first')
+        replace = os.replace
+        blocked = True
+
+        def locked_once(src, dst):
+            nonlocal blocked
+            if blocked and Path(dst).name == 'current_session.json':
+                blocked = False
+                raise PermissionError('busy')
+            replace(src, dst)
+
+        with patch.object(os, 'replace', side_effect=locked_once):
+            self.memory.record_turn('user', 'second')
+        self.assertEqual([t['content'] for t in self.memory.get_current_session_turns()], ['first', 'second'])
+        with patch.object(os, 'replace', side_effect=PermissionError('busy')):
+            with self.assertRaises(PermissionError):
+                self.memory.record_turn('user', 'third')
+        self.assertEqual(len(self.memory.get_current_session_turns()), 2)
+        self.assertEqual(self.memory._load_stats()['total_turns_recorded'], 2)
+
+    def test_failed_read_does_not_reset_the_session(self):
+        self.memory.record_turn('user', 'first')
+        with patch('builtins.open', side_effect=PermissionError('busy')):
+            with self.assertRaises(PermissionError):
+                self.memory.record_turn('user', 'second')
+        self.assertEqual([t['content'] for t in self.memory.get_current_session_turns()], ['first'])
+
     def test_parallel_writers_do_not_lose_turns(self):
         def worker(i):
             with self.memory.persona_scope('jinx'):

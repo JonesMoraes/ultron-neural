@@ -14,6 +14,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
@@ -139,7 +140,15 @@ def _atomic_write_text(path: Path, text: str) -> None:
             tmp_file.write(text)
             tmp_file.flush()
             tmp_path = Path(tmp_file.name)
-        os.replace(tmp_path, path)
+        # Um leitor pode manter o destino bloqueado por alguns ms no Windows.
+        for attempt in range(4):
+            try:
+                os.replace(tmp_path, path)
+                break
+            except PermissionError:
+                if attempt == 3:
+                    raise
+                time.sleep(0.02 * (2 ** attempt))
     finally:
         if tmp_path is not None:
             try:
@@ -251,8 +260,6 @@ def estimate_tokens(text: str) -> int:
 def get_current_session_turns() -> List[Dict[str, Any]]:
     """Carrega os turnos da sessão ativa de memória."""
     ensure_dirs()
-    if not _path('current_session.json').exists():
-        return []
     session_file = _path('current_session.json')
     try:
         with open(session_file, "r", encoding="utf-8") as f:
@@ -260,7 +267,9 @@ def get_current_session_turns() -> List[Dict[str, Any]]:
         if isinstance(turns, list):
             return turns
         raise ValueError('current_session.json não contém uma lista')
-    except Exception:
+    except FileNotFoundError:
+        return []
+    except ValueError:
         # Preserva o arquivo ilegível para recuperação em vez de sobrescrevê-lo no próximo turno.
         try:
             os.replace(session_file, session_file.with_name('current_session.corrupt.json'))
@@ -272,10 +281,7 @@ def get_current_session_turns() -> List[Dict[str, Any]]:
 @_serialized
 def _save_current_session_turns(turns: List[Dict[str, Any]]) -> None:
     ensure_dirs()
-    try:
-        _atomic_write_text(_path('current_session.json'), json.dumps(turns, indent=2, ensure_ascii=False))
-    except Exception:
-        pass
+    _atomic_write_text(_path('current_session.json'), json.dumps(turns, indent=2, ensure_ascii=False))
 
 
 @_serialized
