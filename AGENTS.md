@@ -7,9 +7,10 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 ## 1. Regras de Ouro (Invariantes que a IA NUNCA Deve Quebrar)
 
 1. **Modelos Google Gemini e Versão da API (`v1beta`):**
-   - **Voz em Tempo Real (Live WebSocket `bidiGenerateContent`):** Use **sempre `gemini-3.8-live`** (variável `ELO_GEMINI_MODEL` / `live_model` em `elo_config.py` e `ws_server.py`) com `http_options={'api_version': 'v1beta'}`.
-   - **Chamadas HTTP de Texto (`generateContent`):** Use **`gemini-3.7-flash`** como primário e fallback automático para **`gemini-3.8-flash`** e **`gemini-3.6-flash`** em `text_model` (`elo_config.py`, `chatbot_gemini_text.py`, `elo_memory.py`). **Nota técnica:** O endpoint `gemini-3.8-live` é exclusivo para WebSocket `bidiGenerateContent` e retorna `404` se chamado em `generateContent` HTTP.
-   - **NUNCA utilize modelos legados abaixo de 3.6** (como `gemini-3.5-*`, `gemini-2.5-*`, `gemini-2.0-*` ou `gemini-1.5-*`). Os modelos oficiais e vigentes são estritamente 3.6 Flash, 3.7 Flash, 3.8 Flash e 3.8 Live.
+   - **Voz em Tempo Real (Live WebSocket `bidiGenerateContent`):** Use **sempre `gemini-3.8-live`** (centralizado em `gemini_models.py`; exposto por `elo_config.py` e usado em `ws_server.py`) com `http_options={'api_version': 'v1beta'}`.
+   - **Chamadas HTTP de Texto (`generateContent`):** Use os IDs definidos em `gemini_models.py`: **`gemini-3.8-flash`** como primário e fallback automático para **`gemini-3.6-flash`**. O endpoint `gemini-3.8-live` é exclusivo para WebSocket `bidiGenerateContent` e não deve ser usado em `generateContent` HTTP.
+   - **Verificação de modelos:** Antes de cada release, confira os IDs e o estado dos modelos na [lista oficial da Gemini API](https://ai.google.dev/gemini-api/docs/models) e atualize `gemini_models.py`, os testes e esta regra juntos. Última conferência: 2026-12-03. A lista atual não apresenta Gemini 3.7 Flash; mantenha IDs fora dela apenas durante migração explícita.
+   - **NUNCA utilize modelos legados abaixo de 3.6** (como `gemini-3.5-*`, `gemini-2.5-*`, `gemini-2.0-*` ou `gemini-1.5-*`). Os modelos adotados pelo ULTRON são 3.6 Flash, 3.8 Flash e 3.8 Live; confira a lista oficial antes de cada release.
 2. **Fluxo de Trabalho (Código-Fonte Primeiro):**
    - Sempre edite os arquivos do código-fonte primeiro (`*.py` na raiz e `frontend/src/*.ts` / `frontend/src/*.css`).
    - Sempre que alterar qualquer arquivo dentro de `frontend/src/` ou `frontend/index.html`, execute `cd frontend && npm run build` para atualizar `frontend/dist/`, pois o servidor Python (`ws_server.py`) e o executável (`ultron.spec`) servem os arquivos compilados de `frontend/dist/`.
@@ -29,6 +30,7 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 - HUDs: sanitize textos dinâmicos com `escapeHtml(...)` ou `textContent` contra XSS.
 - Após mudar código-fonte, execute na ordem: build do frontend se afetado, todos os testes Python e todos os testes Node; os comandos estão em `docs/DEVELOPMENT.md`.
 - Recompile o executável com PyInstaller somente quando o usuário pedir.
+- O daemon autônomo (`elo_daemon_24h.py`) é opt-in e separado do desktop; consulte [`docs/DAEMON-24H.md`](docs/DAEMON-24H.md) antes de habilitar serviços ou webhooks (`elo_whatsapp_bridge.py`, `elo_meta_bridge.py`). Não configure credenciais reais em arquivos versionados.
 
 ## Leitura condicional
 

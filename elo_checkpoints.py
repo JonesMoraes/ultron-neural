@@ -3,12 +3,160 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import sqlite3
 import subprocess
 import tempfile
 import time
 import uuid
+from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
 from commercial_paths import get_data_dir
+
+
+@dataclass(frozen=True)
+class ApprovalCheckpoint:
+    id: str
+    tool_name: str
+    args: dict
+    summary: str
+    status: str
+    created_at: float
+    expires_at: float
+
+
+class ApprovalCheckpointStore:
+    """Persist autonomous action approvals separately from file rollback history."""
+
+    _MAX_TTL_SECONDS = 24 * 60 * 60
+    _MAX_ARGS_BYTES = 32 * 1024
+
+    def __init__(self, db_path: str | Path | None = None):
+        self.db_path = Path(db_path) if db_path else get_data_dir() / 'autonomy' / 'approvals.sqlite3'
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._init_db()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path, timeout=10.0)
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA busy_timeout = 10000')
+        return conn
+
+    def _init_db(self) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute('PRAGMA journal_mode = WAL')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS autonomous_approvals (
+                    id TEXT PRIMARY KEY,
+                    tool_name TEXT NOT NULL,
+                    args_json TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'expired')),
+                    created_at REAL NOT NULL,
+                    expires_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('CREATE INDEX IF NOT EXISTS idx_autonomous_approvals_pending ON autonomous_approvals(status, expires_at)')
+
+    @staticmethod
+    def _from_row(row: sqlite3.Row | None) -> ApprovalCheckpoint | None:
+        if row is None:
+            return None
+        return ApprovalCheckpoint(
+            id=row['id'], tool_name=row['tool_name'], args=json.loads(row['args_json']),
+            summary=row['summary'], status=row['status'], created_at=float(row['created_at']),
+            expires_at=float(row['expires_at']),
+        )
+
+    def save_pending(
+        self,
+        tool_name: str,
+        args: dict,
+        summary: str,
+        ttl_seconds: int = 1800,
+        *,
+        now: float | None = None,
+    ) -> ApprovalCheckpoint:
+        clean_name = str(tool_name or '').strip()
+        clean_summary = str(summary or '').strip()
+        if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_.-]{0,99}', clean_name):
+            raise ValueError('Nome de ferramenta inválido.')
+        if not isinstance(args, dict):
+            raise ValueError('Os argumentos precisam ser um objeto JSON.')
+        if not clean_summary or len(clean_summary) > 2000:
+            raise ValueError('O resumo precisa ter entre 1 e 2000 caracteres.')
+        try:
+            args_json = json.dumps(args, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Os argumentos precisam ser JSON válido.') from exc
+        if len(args_json.encode('utf-8')) > self._MAX_ARGS_BYTES:
+            raise ValueError('Os argumentos excedem o limite de 32 KiB.')
+        try:
+            ttl = int(ttl_seconds)
+        except (TypeError, ValueError) as exc:
+            raise ValueError('TTL inválido.') from exc
+        if not 1 <= ttl <= self._MAX_TTL_SECONDS:
+            raise ValueError('O TTL precisa ficar entre 1 segundo e 24 horas.')
+        created = time.time() if now is None else float(now)
+        checkpoint = ApprovalCheckpoint(
+            id=uuid.uuid4().hex[:12], tool_name=clean_name, args=args, summary=clean_summary,
+            status='pending', created_at=created, expires_at=created + ttl,
+        )
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                '''INSERT INTO autonomous_approvals
+                   (id, tool_name, args_json, summary, status, created_at, expires_at)
+                   VALUES (?, ?, ?, ?, 'pending', ?, ?)''',
+                (checkpoint.id, clean_name, args_json, clean_summary, created, checkpoint.expires_at),
+            )
+        return checkpoint
+
+    def get(self, checkpoint_id: str) -> ApprovalCheckpoint | None:
+        with closing(self._connect()) as conn, conn:
+            row = conn.execute('SELECT * FROM autonomous_approvals WHERE id = ?', (str(checkpoint_id),)).fetchone()
+        return self._from_row(row)
+
+    def decide(
+        self,
+        checkpoint_id: str,
+        decision: str,
+        *,
+        now: float | None = None,
+    ) -> ApprovalCheckpoint | None:
+        clean_decision = str(decision or '').strip().lower()
+        if clean_decision not in {'approved', 'rejected'}:
+            raise ValueError('A decisão precisa ser approved ou rejected.')
+        moment = time.time() if now is None else float(now)
+        ident = str(checkpoint_id or '').strip()
+        with closing(self._connect()) as conn, conn:
+            conn.execute('BEGIN IMMEDIATE')
+            conn.execute(
+                "UPDATE autonomous_approvals SET status = 'expired' WHERE id = ? AND status = 'pending' AND expires_at <= ?",
+                (ident, moment),
+            )
+            result = conn.execute(
+                "UPDATE autonomous_approvals SET status = ? WHERE id = ? AND status = 'pending' AND expires_at > ?",
+                (clean_decision, ident, moment),
+            )
+            row = conn.execute('SELECT * FROM autonomous_approvals WHERE id = ?', (ident,)).fetchone()
+            conn.commit()
+        if result.rowcount != 1:
+            return None
+        return self._from_row(row)
+
+    def list_pending(self, *, now: float | None = None) -> list[ApprovalCheckpoint]:
+        moment = time.time() if now is None else float(now)
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "UPDATE autonomous_approvals SET status = 'expired' WHERE status = 'pending' AND expires_at <= ?",
+                (moment,),
+            )
+            rows = conn.execute(
+                "SELECT * FROM autonomous_approvals WHERE status = 'pending' AND expires_at > ? ORDER BY created_at DESC",
+                (moment,),
+            ).fetchall()
+        return [self._from_row(row) for row in rows]
 
 MAX_HISTORY = 50
 _REF_PREFIX = 'refs/checkpoints/'

@@ -62,5 +62,6 @@ O inicializador preserva os dados do perfil. Sobras do pacote anterior que podem
 | Android e conexão com o Windows | [APK Android](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/ANDROID-APK.md) · [Acesso remoto](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/ACESSO-REMOTO.md) |
 | Código, build e testes | [Arquitetura](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/ARCHITECTURE.md) · [Desenvolvimento](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/DEVELOPMENT.md) |
 | Empacotamento e distribuição | [Gerar e verificar a distribuição](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/RECUPERACAO.md) |
+| Daemon autônomo opcional | [Daemon 24h](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/DAEMON-24H.md) |
 
 O desktop usa `elo_desktop_app.py` e `ws_server.py`. O HUD fica em `frontend/src/`, o aplicativo Android em `android/` e os testes em `tests/`. Os identificadores `elo_*` e `ELO_*` preservam a compatibilidade com instalações anteriores.

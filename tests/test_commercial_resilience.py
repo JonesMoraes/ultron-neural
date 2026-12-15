@@ -412,14 +412,14 @@ class ChatModelTimeoutAndFallbackTests(unittest.TestCase):
         for k in ("ELO_GOOGLE_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "ELO_GEMINI_MODEL", "ELO_GEMINI_TEXT_MODEL"):
             os.environ.pop(k, None)
         elo_config.save_config({
-            "app_settings": {"text_model": "gemini-3.7-flash", "live_model": "gemini-3.8-live"}
+            "app_settings": {"text_model": "gemini-3.8-flash", "live_model": "gemini-3.8-live"}
         })
 
     def tearDown(self):
         self.env.stop()
         self.temp.cleanup()
 
-    def test_single_key_falls_back_through_36_35_and_35_flash_lite_on_quota_or_timeout(self):
+    def test_single_key_falls_back_from_38_to_36_after_quota_error(self):
         key1 = "AIzaSySingleKeyForFallback11111"
         elo_config.add_api_key(key1, label="Principal", make_active=True, status="available")
 
@@ -431,10 +431,8 @@ class ChatModelTimeoutAndFallbackTests(unittest.TestCase):
                 class FakeSession:
                     def send_message(self, contents):
                         attempted_models.append(model)
-                        if model == "gemini-3.7-flash":
-                            raise RuntimeError("429 RESOURCE_EXHAUSTED: free tier limit exceeded")
                         if model == "gemini-3.8-flash":
-                            raise TimeoutError("504 Gateway Timeout")
+                            raise RuntimeError("429 RESOURCE_EXHAUSTED: free tier limit exceeded")
                         if model == "gemini-3.6-flash":
                             return SimpleNamespace(text="Resposta entregue pelo 3.6-flash.")
                         raise AssertionError(f"Modelo inesperado: {model}")
@@ -452,7 +450,7 @@ class ChatModelTimeoutAndFallbackTests(unittest.TestCase):
         self.assertEqual(reply, "Resposta entregue pelo 3.6-flash.")
         self.assertEqual(
             attempted_models,
-            ["gemini-3.7-flash", "gemini-3.8-flash", "gemini-3.6-flash"],
+            ["gemini-3.8-flash", "gemini-3.6-flash"],
         )
         self.assertGreaterEqual(len(seen_http_opts), 1)
         self.assertGreater(int(seen_http_opts[0].get("timeout", 0)), 0)
@@ -462,7 +460,7 @@ class ChatModelTimeoutAndFallbackTests(unittest.TestCase):
         cfg = elo_config.get_config()
         self.assertEqual(cfg["api_key_bank"]["keys"][0]["status"], "available")
 
-    def test_default_chat_model_falls_back_from_38_to_37_to_36_on_503_or_overload(self):
+    def test_default_chat_model_falls_back_from_38_to_36_on_503_or_overload(self):
         elo_config.save_config({
             "app_settings": {"text_model": "gemini-3.8-flash", "live_model": "gemini-3.8-live"}
         })
@@ -478,8 +476,6 @@ class ChatModelTimeoutAndFallbackTests(unittest.TestCase):
                         attempted_models.append(model)
                         if model == "gemini-3.8-flash":
                             raise RuntimeError("503 The model is overloaded. Please try again later.")
-                        if model == "gemini-3.7-flash":
-                            raise RuntimeError("500 Internal Server Error")
                         if model == "gemini-3.6-flash":
                             return SimpleNamespace(text="Resposta entregue pelo 3.6-flash com sucesso.")
                         raise AssertionError(f"Modelo inesperado: {model}")
@@ -496,7 +492,7 @@ class ChatModelTimeoutAndFallbackTests(unittest.TestCase):
         self.assertEqual(reply, "Resposta entregue pelo 3.6-flash com sucesso.")
         self.assertEqual(
             attempted_models,
-            ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash"],
+            ["gemini-3.8-flash", "gemini-3.6-flash"],
         )
 
     def test_multi_key_tries_reserve_key_before_downgrading_model_then_falls_back_if_both_exhausted(self):
@@ -516,7 +512,7 @@ class ChatModelTimeoutAndFallbackTests(unittest.TestCase):
                 class FakeSession:
                     def send_message(self, contents):
                         calls.append((key, model))
-                        if model == "gemini-3.7-flash":
+                        if key == k1:
                             raise RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
                         if model == "gemini-3.8-flash":
                             return SimpleNamespace(text="Resposta via 3.8-flash na chave reserva.")
@@ -534,7 +530,7 @@ class ChatModelTimeoutAndFallbackTests(unittest.TestCase):
         self.assertEqual(reply, "Resposta via 3.8-flash na chave reserva.")
         self.assertEqual(
             calls,
-            [(k1, "gemini-3.7-flash"), (k2, "gemini-3.7-flash"), (k2, "gemini-3.8-flash")],
+            [(k1, "gemini-3.8-flash"), (k2, "gemini-3.8-flash")],
         )
 
 

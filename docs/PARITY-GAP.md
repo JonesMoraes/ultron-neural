@@ -69,7 +69,7 @@ Live bidirectional voice (`gemini-3.8-live` WebSocket PCM), holographic 3D HUD (
 **Hermes:** configuration-file-driven, multi-provider (OpenAI/Anthropic/etc.); model selection is a first-class setting; can import keys from other agents.
 
 **ULTRON (actual code — `gemini_models.py`, `elo_config.py`, `elo_reasoning.py`):**
-- **Single main provider: Google Gemini.** `gemini_models.py` hard-codes `TEXT_MODELS=("gemini-3.7-flash","gemini-3.8-flash","gemini-3.6-flash")`, `LIVE_MODEL="gemini-3.8-live"`. `elo_config.py` re-exports them and forces `live_model` to `gemini-3.8-live` on every read (AGENTS.md invariant).
+- **Single main provider: Google Gemini.** `gemini_models.py` is the single source for `TEXT_MODELS` and `LIVE_MODEL`. On 2026-12-03 the text chain is `gemini-3.8-flash` then `gemini-3.6-flash`; Live remains `gemini-3.8-live` with `v1beta`. Check the official model list before releases.
 - **Key bank + failover:** `add_api_key`/`activate_api_key`/`remove_api_key`/`failover_to_next_api_key` manage up to 50 Gemini keys, mark `rate_limit`/`invalid`, auto-promote next healthy key; `test_api_key` validates auth + quota (Live `_probe_live_model` fallback).
 - **Sidecar reasoning** (`elo_reasoning.py`): `PROVIDERS={openrouter,groq}` (`openai/gpt-oss-120b`) with cooldowns + key test — a *tool* (`consult_external_reasoning`), **not** a selectable main loop.
 - Friendly error taxonomy via `classify_provider_error`.

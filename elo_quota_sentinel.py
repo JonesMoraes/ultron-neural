@@ -10,10 +10,16 @@ import datetime
 import json
 import logging
 import os
+import sqlite3
 import tempfile
 import threading
 import time
+import urllib.error
+import urllib.request
+import uuid
 from collections import deque
+from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -378,3 +384,245 @@ def reset_for_testing(clear_disk: bool = True) -> None:
                         f.unlink(missing_ok=True)
             except Exception:
                 pass
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    provider: str
+    model_name: str
+    tier: str
+    is_local: bool = False
+
+
+class QuotaExceededError(RuntimeError):
+    """Raised when no model is available within the autonomous daily budget."""
+
+
+def _detect_ollama_models(base_url: str = 'http://localhost:11434', timeout: float = 1.5) -> list[dict[str, Any]]:
+    """Return locally installed Ollama models, smallest first; offline Ollama is normal."""
+    request = urllib.request.Request(base_url.rstrip('/') + '/api/tags', headers={'Accept': 'application/json'})
+    try:
+        with urllib.request.urlopen(request, timeout=max(0.1, min(float(timeout), 5.0))) as response:
+            payload = response.read(1024 * 1024 + 1)
+        if len(payload) > 1024 * 1024:
+            return []
+        models = json.loads(payload.decode('utf-8')).get('models', [])
+        valid = [item for item in models if isinstance(item, dict) and isinstance(item.get('name'), str)]
+        return sorted(valid, key=lambda item: int(item.get('size') or 0))
+    except (OSError, ValueError, TypeError, urllib.error.URLError):
+        return []
+
+
+def build_adaptive_models(
+    ollama_url: str | None = None,
+    max_triage_size_gb: float = 5.0,
+) -> list[ModelSpec]:
+    """Use the smallest available local Ollama model for triage, then approved Gemini IDs."""
+    from gemini_models import TEXT_MODELS
+
+    url = ollama_url or os.environ.get('OLLAMA_HOST') or 'http://localhost:11434'
+    local_models = sorted(
+        _detect_ollama_models(url), key=lambda item: int(item.get('size') or 0),
+    )
+    allowed = tuple(TEXT_MODELS)
+
+    def configured_model(env_name: str, default: str) -> str:
+        candidate = str(os.environ.get(env_name, '')).strip()
+        return candidate if candidate in allowed else default
+
+    triage_cloud = configured_model('ELO_CLOUD_TRIAGE_MODEL', allowed[0])
+    exec_primary = configured_model('ELO_CLOUD_EXEC_MODEL', allowed[0])
+    exec_fallback = configured_model(
+        'ELO_CLOUD_EXEC_FALLBACK', next((model for model in allowed if model != exec_primary), exec_primary),
+    )
+    local_triage = next(
+        (
+            item for item in local_models
+            if int(item.get('size') or 0) <= max(0.0, float(max_triage_size_gb)) * 1024 ** 3
+        ),
+        None,
+    )
+    specs: list[ModelSpec] = []
+    if local_triage:
+        specs.append(ModelSpec('ollama', local_triage['name'], 'triage', is_local=True))
+    specs.append(ModelSpec('gemini', triage_cloud, 'triage'))
+    execution_order = (
+        exec_primary, exec_fallback,
+        *(model for model in allowed if model not in {exec_primary, exec_fallback}),
+    )
+    specs.extend(ModelSpec('gemini', model, 'execution') for model in execution_order)
+    if local_models:
+        strongest_local = local_models[-1]['name']
+        if strongest_local != (local_triage or {}).get('name'):
+            specs.append(ModelSpec('ollama', strongest_local, 'execution', is_local=True))
+    return specs
+
+
+class AutonomousQuotaSentinel:
+    """SQLite-backed token budget and model cooldowns dedicated to unattended work."""
+
+    def __init__(
+        self,
+        db_path: str | Path | None = None,
+        daily_autonomous_token_cap: int = 300_000,
+        models: list[ModelSpec] | None = None,
+    ):
+        self.db_path = Path(db_path) if db_path else get_data_dir() / 'telemetry' / 'quota' / 'autonomous.sqlite3'
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.daily_autonomous_token_cap = max(0, int(daily_autonomous_token_cap))
+        self.models = list(models if models is not None else build_adaptive_models())
+        self._init_db()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path, timeout=10.0)
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA busy_timeout = 10000')
+        return conn
+
+    def _init_db(self) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute('PRAGMA journal_mode = WAL')
+            conn.execute('''CREATE TABLE IF NOT EXISTS daily_usage (
+                usage_date TEXT NOT NULL, provider TEXT NOT NULL, model_name TEXT NOT NULL,
+                is_local INTEGER NOT NULL, input_tokens INTEGER NOT NULL DEFAULT 0,
+                output_tokens INTEGER NOT NULL DEFAULT 0, calls INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (usage_date, provider, model_name))''')
+            conn.execute('''CREATE TABLE IF NOT EXISTS model_cooldowns (
+                model_name TEXT PRIMARY KEY, until_ts REAL NOT NULL)''')
+            conn.execute('''CREATE TABLE IF NOT EXISTS budget_reservations (
+                id TEXT PRIMARY KEY, usage_date TEXT NOT NULL, reserved_tokens INTEGER NOT NULL,
+                expires_at REAL NOT NULL)''')
+
+    @staticmethod
+    def _today() -> str:
+        return datetime.date.today().isoformat()
+
+    def get_today_cloud_tokens(self) -> int:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                'SELECT COALESCE(SUM(input_tokens + output_tokens), 0) AS total FROM daily_usage WHERE usage_date = ? AND is_local = 0',
+                (self._today(),),
+            ).fetchone()
+        return int(row['total'])
+
+    def record_usage(self, spec: ModelSpec, input_tokens: int, output_tokens: int) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute('''INSERT INTO daily_usage
+                (usage_date, provider, model_name, is_local, input_tokens, output_tokens, calls)
+                VALUES (?, ?, ?, ?, ?, ?, 1)
+                ON CONFLICT(usage_date, provider, model_name) DO UPDATE SET
+                input_tokens = input_tokens + excluded.input_tokens,
+                output_tokens = output_tokens + excluded.output_tokens,
+                calls = calls + 1''', (
+                    self._today(), spec.provider, spec.model_name, int(spec.is_local),
+                    max(0, int(input_tokens)), max(0, int(output_tokens)),
+                ))
+
+    def _reserve_budget(self, estimated_tokens: int) -> str | None:
+        reservation_id = uuid.uuid4().hex
+        now = time.time()
+        with closing(self._connect()) as conn, conn:
+            conn.execute('BEGIN IMMEDIATE')
+            conn.execute('DELETE FROM budget_reservations WHERE expires_at <= ?', (now,))
+            row = conn.execute(
+                'SELECT COALESCE(SUM(input_tokens + output_tokens), 0) AS used FROM daily_usage WHERE usage_date = ? AND is_local = 0',
+                (self._today(),),
+            ).fetchone()
+            reserved = conn.execute(
+                'SELECT COALESCE(SUM(reserved_tokens), 0) AS total FROM budget_reservations WHERE usage_date = ?',
+                (self._today(),),
+            ).fetchone()
+            if int(row['used']) + int(reserved['total']) + max(1, int(estimated_tokens)) > self.daily_autonomous_token_cap:
+                return None
+            conn.execute(
+                'INSERT INTO budget_reservations(id, usage_date, reserved_tokens, expires_at) VALUES (?, ?, ?, ?)',
+                (reservation_id, self._today(), max(1, int(estimated_tokens)), now + 10 * 60),
+            )
+        return reservation_id
+
+    def _record_reserved_usage(self, spec: ModelSpec, input_tokens: int, output_tokens: int, reservation_id: str) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute('BEGIN IMMEDIATE')
+            conn.execute('''INSERT INTO daily_usage
+                (usage_date, provider, model_name, is_local, input_tokens, output_tokens, calls)
+                VALUES (?, ?, ?, 0, ?, ?, 1)
+                ON CONFLICT(usage_date, provider, model_name) DO UPDATE SET
+                input_tokens = input_tokens + excluded.input_tokens,
+                output_tokens = output_tokens + excluded.output_tokens,
+                calls = calls + 1''', (
+                    self._today(), spec.provider, spec.model_name,
+                    max(0, int(input_tokens)), max(0, int(output_tokens)),
+                ))
+            conn.execute('DELETE FROM budget_reservations WHERE id = ?', (reservation_id,))
+
+    def _release_reservation(self, reservation_id: str) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute('DELETE FROM budget_reservations WHERE id = ?', (reservation_id,))
+
+    def report_failure(self, model_name: str, cooldown_seconds: int = 300) -> None:
+        until_ts = time.time() + max(1, min(int(cooldown_seconds), 3600))
+        with closing(self._connect()) as conn, conn:
+            conn.execute('''INSERT INTO model_cooldowns(model_name, until_ts) VALUES (?, ?)
+                ON CONFLICT(model_name) DO UPDATE SET until_ts = excluded.until_ts''', (model_name, until_ts))
+
+    def _is_cooled_down(self, model_name: str) -> bool:
+        with closing(self._connect()) as conn:
+            row = conn.execute('SELECT until_ts FROM model_cooldowns WHERE model_name = ?', (model_name,)).fetchone()
+        return bool(row and float(row['until_ts']) > time.time())
+
+    def get_candidates(self, tier: str, mode: str = 'autonomous_24h') -> list[ModelSpec]:
+        under_cap = mode != 'autonomous_24h' or self.get_today_cloud_tokens() < self.daily_autonomous_token_cap
+        return [
+            spec for spec in self.models
+            if spec.tier == tier and not self._is_cooled_down(spec.model_name)
+            and (spec.is_local or under_cap)
+        ]
+
+    def can_spend(self, tier: str, mode: str = 'autonomous_24h') -> bool:
+        return bool(self.get_candidates(tier, mode))
+
+    def pick_model(self, tier: str, mode: str = 'autonomous_24h') -> ModelSpec:
+        candidates = self.get_candidates(tier, mode)
+        if not candidates:
+            raise QuotaExceededError(f'Nenhum modelo disponível para o nível {tier}; cota esgotada ou modelos em cooldown.')
+        return candidates[0]
+
+    async def execute_with_fallback(
+        self,
+        tier: str,
+        call_fn,
+        mode: str = 'autonomous_24h',
+        estimated_tokens: int = 16000,
+    ) -> Any:
+        candidates = self.get_candidates(tier, mode)
+        if not candidates:
+            raise QuotaExceededError(f'Sem modelos disponíveis para o nível {tier}.')
+        last_error: Exception | None = None
+        for spec in candidates:
+            reservation = None
+            if not spec.is_local and mode == 'autonomous_24h':
+                reservation = self._reserve_budget(estimated_tokens)
+                if reservation is None:
+                    last_error = QuotaExceededError('O orçamento diário não comporta a próxima chamada estimada.')
+                    continue
+            try:
+                result, input_tokens, output_tokens = await call_fn(spec)
+                if reservation:
+                    self._record_reserved_usage(spec, input_tokens, output_tokens, reservation)
+                else:
+                    self.record_usage(spec, input_tokens, output_tokens)
+                return result
+            except Exception as exc:
+                if reservation:
+                    self._release_reservation(reservation)
+                last_error = exc
+                self.report_failure(spec.model_name)
+        raise QuotaExceededError(f'Todos os modelos disponíveis para o nível {tier} falharam.') from last_error
+
+    def daily_summary(self) -> dict[str, Any]:
+        used = self.get_today_cloud_tokens()
+        cap = self.daily_autonomous_token_cap
+        return {
+            'date': self._today(), 'cloud_tokens_used': used, 'cloud_token_cap': cap,
+            'remaining_pct': round(max(0.0, (1 - used / cap) * 100), 1) if cap else 0.0,
+        }

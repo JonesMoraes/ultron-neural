@@ -252,7 +252,7 @@ class ImageCurationTests(unittest.TestCase):
 
         self.assertIsNotNone(verdict)
         self.assertEqual(verdict["best_index"], 1)
-        self.assertEqual(called_models[:2], ["gemini-3.6-flash", "gemini-3.7-flash"])
+        self.assertEqual(called_models[:2], ["gemini-3.6-flash", "gemini-3.8-flash"])
 
     def test_search_and_project_image_embeds_validated_image_data_url_for_planet_photos(self):
         bing_html = (

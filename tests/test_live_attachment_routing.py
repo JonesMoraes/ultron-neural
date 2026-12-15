@@ -399,7 +399,7 @@ class LiveAttachmentRoutingTests(unittest.TestCase):
         port = self._start_http_server()
         for label in ("Principal", "Reserva"):
             elo_config.add_api_key(f"test-key-{label}", label=label, make_active=label == "Principal", status="available")
-        primary, backup, _ = elo_config.SUPPORTED_TEXT_MODELS
+        primary, backup = elo_config.SUPPORTED_TEXT_MODELS[:2]
         requests = []
 
         def gemini(request):

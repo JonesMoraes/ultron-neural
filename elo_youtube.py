@@ -10,7 +10,7 @@ import requests
 
 _VIDEO_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com"}
 _REQUEST_HOSTS = _VIDEO_HOSTS | {"consent.youtube.com"}
-_TEXT_MODELS = ("gemini-3.7-flash", "gemini-3.8-flash", "gemini-3.6-flash")
+from gemini_models import TEXT_MODELS
 _CAPTION_LIMIT = 32_000
 
 
@@ -130,7 +130,7 @@ def summarize_captions(captions: str) -> str:
     payload = json.dumps({"legendas": captions}, ensure_ascii=False)
     with genai.Client(api_key=key, http_options={"api_version": "v1beta", "timeout": 8500,
                                                 "retry_options": {"attempts": 1}}) as client:
-        for model in _TEXT_MODELS:
+        for model in TEXT_MODELS:
             try:
                 response = client.models.generate_content(model=model, contents=payload, config=config)
                 text = (response.text or "").strip()
