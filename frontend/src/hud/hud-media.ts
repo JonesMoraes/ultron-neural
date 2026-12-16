@@ -45,7 +45,7 @@ export interface LocalMediaHudData {
 }
 
 export function showHolographicImage(hud: HudCard, data: ImageHudData): void {
-  const { container: hudMediaContainer, timers, clearAllHuds, playSound, applyState, escapeText: escapeDiaryText } = hud;
+  const { container: hudMediaContainer, timers, clearAllHuds, playSound, applyState, escapeText } = hud;
   if (!hudMediaContainer) return;
   clearAllHuds();
   playSound("hud", 0.35);
@@ -69,14 +69,14 @@ export function showHolographicImage(hud: HudCard, data: ImageHudData): void {
         <span class="hud-image-badge-dot"></span>
         <span>PROJEÇÃO VISUAL EM TELA GRANDE</span>
       </div>
-      <span class="hud-image-source-tag">${escapeDiaryText(source)}</span>
+      <span class="hud-image-source-tag">${escapeText(source)}</span>
     </div>
     <div class="hud-image-content is-large">
       <img class="hud-image-element is-large" />
     </div>
     <div class="hud-image-footer">
-      <div class="hud-image-title" title="${escapeDiaryText(title)}">${escapeDiaryText(title)}</div>
-      <div class="hud-image-caption">${escapeDiaryText(caption)}</div>
+      <div class="hud-image-title" title="${escapeText(title)}">${escapeText(title)}</div>
+      <div class="hud-image-caption">${escapeText(caption)}</div>
     </div>
   `;
 
@@ -96,7 +96,7 @@ export function showHolographicImage(hud: HudCard, data: ImageHudData): void {
 }
 
 export function showHolographicNews(hud: HudCard, data: NewsHudData): void {
-  const { container: hudMediaContainer, timers, clearAllHuds, playSound, applyState, escapeText: escapeDiaryText } = hud;
+  const { container: hudMediaContainer, timers, clearAllHuds, playSound, applyState, escapeText } = hud;
   if (!hudMediaContainer) return;
   clearAllHuds();
   playSound("hud", 0.32);
@@ -123,7 +123,7 @@ export function showHolographicNews(hud: HudCard, data: NewsHudData): void {
         <span>RADAR EDITORIAL • ${articles.length} NOTÍCIAS</span>
       </div>
       <div class="hud-news-multi-controls">
-        <span class="hud-news-query-pill">${escapeDiaryText(queryLabel)}</span>
+        <span class="hud-news-query-pill">${escapeText(queryLabel)}</span>
         <button type="button" class="hud-news-close-btn" aria-label="Fechar notícias" title="Fechar notícias">×</button>
       </div>
     `;
@@ -155,16 +155,16 @@ export function showHolographicNews(hud: HudCard, data: NewsHudData): void {
         <div class="hud-news-header">
           <div class="hud-news-badge">
             <span class="hud-image-badge-dot"></span>
-            <span>MATÉRIA ${escapeDiaryText(numLabel)}</span>
+            <span>MATÉRIA ${escapeText(numLabel)}</span>
           </div>
-          <span class="hud-image-source-tag">${escapeDiaryText(source)} • ${escapeDiaryText(dateStr)}</span>
+          <span class="hud-image-source-tag">${escapeText(source)} • ${escapeText(dateStr)}</span>
         </div>
         <div class="hud-news-body-container">
           ${thumbImg}
           <div class="hud-news-content-col">
-            <div class="hud-news-headline" title="${escapeDiaryText(headline)}">${escapeDiaryText(headline)}</div>
+            <div class="hud-news-headline" title="${escapeText(headline)}">${escapeText(headline)}</div>
             <div class="hud-news-summary-box">
-              <p class="hud-news-snippet">${escapeDiaryText(snippet)}</p>
+              <p class="hud-news-snippet">${escapeText(snippet)}</p>
             </div>
           </div>
         </div>
@@ -253,18 +253,18 @@ export function showHolographicNews(hud: HudCard, data: NewsHudData): void {
         <span class="hud-image-badge-dot"></span>
         <span>LEITOR HOLOGRÁFICO • NOTÍCIA</span>
       </div>
-      <span class="hud-image-source-tag">${escapeDiaryText(source)} • ${escapeDiaryText(dateStr)}</span>
+      <span class="hud-image-source-tag">${escapeText(source)} • ${escapeText(dateStr)}</span>
     </div>
     <div class="hud-news-body-container">
       ${thumbImg}
       <div class="hud-news-content-col">
-        <div class="hud-news-headline">${escapeDiaryText(headline)}</div>
+        <div class="hud-news-headline">${escapeText(headline)}</div>
         <div class="hud-news-summary-box">
           <div class="hud-news-summary-header">
             <span class="hud-news-summary-pill">RESUMO EXECUTIVO</span>
             <span class="hud-news-read-pill">RADAR EDITORIAL</span>
           </div>
-          <p class="hud-news-snippet">${escapeDiaryText(snippet)}</p>
+          <p class="hud-news-snippet">${escapeText(snippet)}</p>
         </div>
       </div>
     </div>
@@ -301,7 +301,7 @@ export function showHolographicNews(hud: HudCard, data: NewsHudData): void {
 }
 
 export function showHolographicLocalMedia(hud: HudCard, data: LocalMediaHudData): void {
-  const { container: hudMediaContainer, timers, clearAllHuds, playSound, applyState, escapeText: escapeDiaryText } = hud;
+  const { container: hudMediaContainer, timers, clearAllHuds, playSound, applyState, escapeText } = hud;
   if (!hudMediaContainer) return;
   clearAllHuds();
   playSound("hud", 0.32);
@@ -328,14 +328,14 @@ export function showHolographicLocalMedia(hud: HudCard, data: LocalMediaHudData)
           <span class="hud-image-badge-dot"></span>
           <span>FOTO DO COMPUTADOR • TELA GRANDE</span>
         </div>
-        <span class="hud-image-source-tag">${escapeDiaryText(specs)}</span>
+        <span class="hud-image-source-tag">${escapeText(specs)}</span>
       </div>
       <div class="hud-large-photo-content">
         <img class="hud-large-photo-element" />
       </div>
       <div class="hud-image-footer">
-        <div class="hud-image-title" title="${escapeDiaryText(filename)}">${escapeDiaryText(filename)}</div>
-        <div class="hud-image-caption">${escapeDiaryText(filepath)} • ${opened ? "Aberto no visualizador do Windows" : previewStatus}</div>
+        <div class="hud-image-title" title="${escapeText(filename)}">${escapeText(filename)}</div>
+        <div class="hud-image-caption">${escapeText(filepath)} • ${opened ? "Aberto no visualizador do Windows" : previewStatus}</div>
       </div>
     `;
   } else {
@@ -354,9 +354,9 @@ export function showHolographicLocalMedia(hud: HudCard, data: LocalMediaHudData)
           <img class="hud-local-thumb-img" />
         </div>
         <div class="hud-local-info">
-          <span class="hud-local-filename" title="${escapeDiaryText(filename)}">${escapeDiaryText(filename)}</span>
-          <span class="hud-local-specs">${escapeDiaryText(specs)}</span>
-          <span class="hud-local-path" title="${escapeDiaryText(filepath)}">${escapeDiaryText(filepath)}</span>
+          <span class="hud-local-filename" title="${escapeText(filename)}">${escapeText(filename)}</span>
+          <span class="hud-local-specs">${escapeText(specs)}</span>
+          <span class="hud-local-path" title="${escapeText(filepath)}">${escapeText(filepath)}</span>
           <div class="hud-local-status">
             <span class="hud-local-status-dot"></span>
             <span>${opened ? "Aberto no aplicativo padrão do Windows" : previewStatus}</span>

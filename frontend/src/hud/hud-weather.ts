@@ -142,7 +142,7 @@ function renderWeatherCelestialIcon(iconType: string, _isDay: boolean): string {
 }
 
 export function showHolographicWeather(hud: HudCard, data: WeatherHudData): void {
-  const { container: hudMediaContainer, timers, clearAllHuds, playSound, applyState, escapeText: escapeDiaryText } = hud;
+  const { container: hudMediaContainer, timers, clearAllHuds, playSound, applyState, escapeText } = hud;
   if (!hudMediaContainer) return;
   if (!data || typeof data !== "object" || Array.isArray(data)) data = {} as WeatherHudData;
   clearAllHuds();
@@ -150,7 +150,7 @@ export function showHolographicWeather(hud: HudCard, data: WeatherHudData): void
 
   clearCardTimers(timers);
 
-  const esc = (value: unknown, fallback = ""): string => escapeDiaryText(safeHudText(value, fallback));
+  const esc = (value: unknown, fallback = ""): string => escapeText(safeHudText(value, fallback));
   const reading = (value: unknown, digits: number | null = null, min = -Infinity, max = Infinity): string => {
     if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) return "—";
     return digits === null ? String(value) : value.toFixed(digits);

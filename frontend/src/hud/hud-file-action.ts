@@ -17,7 +17,7 @@ export function showHolographicFileAction(
   actionOrData: string | (FileActionData & { action?: string }),
   maybeData?: FileActionData
 ): void {
-  const { container: hudFileActionContainer, timers, clearAllHuds, playSound, applyState, escapeText: escapeDiaryText } = hud;
+  const { container: hudFileActionContainer, timers, clearAllHuds, playSound, applyState, escapeText } = hud;
   if (!hudFileActionContainer) return;
   clearAllHuds();
   playSound("hud", 0.32);
@@ -46,11 +46,11 @@ export function showHolographicFileAction(
           <line x1="16" y1="13" x2="8" y2="13"></line>
           <line x1="16" y1="17" x2="8" y2="17"></line>
         </svg>
-        <span class="hud-doc-icon-tag">${escapeDiaryText(ext)}</span>
+        <span class="hud-doc-icon-tag">${escapeText(ext)}</span>
       </div>
       <div class="hud-doc-info">
         <span class="hud-doc-action-kicker">DOCUMENTO GERADO</span>
-        <span class="hud-doc-name" title="${escapeDiaryText(rawName)}">${escapeDiaryText(rawName)}</span>
+        <span class="hud-doc-name" title="${escapeText(rawName)}">${escapeText(rawName)}</span>
         <span class="hud-doc-detail">Salvo na Área de Trabalho com sucesso</span>
       </div>
     `;
@@ -76,11 +76,11 @@ export function showHolographicFileAction(
           <line x1="14" y1="11" x2="14" y2="17"></line>
         </svg>
         <div class="hud-delete-laser-beam"></div>
-        <span class="hud-delete-icon-tag">${escapeDiaryText(ext || "DEL")}</span>
+        <span class="hud-delete-icon-tag">${escapeText(ext || "DEL")}</span>
       </div>
       <div class="hud-doc-info">
         <span class="hud-delete-action-kicker">${isFolder ? "PASTA EXCLUÍDA" : "ARQUIVO EXCLUÍDO"}</span>
-        <span class="hud-doc-name" title="${escapeDiaryText(itemName)}">${escapeDiaryText(itemName)}</span>
+        <span class="hud-doc-name" title="${escapeText(itemName)}">${escapeText(itemName)}</span>
         <span class="hud-delete-detail">Item desintegrado e removido com segurança</span>
       </div>
       <div class="hud-delete-particles" aria-hidden="true">
@@ -108,7 +108,7 @@ export function showHolographicFileAction(
       </div>
       <div class="hud-doc-info">
         <span class="hud-doc-action-kicker">${isFile ? "ARQUIVO ABERTO" : "APLICATIVO INICIADO"}</span>
-        <span class="hud-doc-name" title="${escapeDiaryText(appName)}">${escapeDiaryText(appName)}</span>
+        <span class="hud-doc-name" title="${escapeText(appName)}">${escapeText(appName)}</span>
         <span class="hud-doc-detail">${isFile ? "Abertura informada pelo sistema" : "Executado com sucesso no Windows"}</span>
       </div>
     `;
@@ -129,7 +129,7 @@ export function showHolographicFileAction(
       </div>
       <div class="hud-doc-info">
         <span class="hud-doc-action-kicker">NAVEGADOR PESSOAL</span>
-        <span class="hud-doc-name" title="${escapeDiaryText(rawUrl)}">${escapeDiaryText(displayTitle)}</span>
+        <span class="hud-doc-name" title="${escapeText(rawUrl)}">${escapeText(displayTitle)}</span>
         <span class="hud-doc-detail">Aberto no seu navegador com seu perfil e credenciais</span>
       </div>
     `;
@@ -149,7 +149,7 @@ export function showHolographicFileAction(
       </div>
       <div class="hud-doc-info">
         <span class="hud-doc-action-kicker">${isOrganize ? "ORGANIZAÇÃO DE PASTAS" : "PASTA CRIADA"}</span>
-        <span class="hud-doc-name" title="${escapeDiaryText(folderName)}">${escapeDiaryText(folderName)}</span>
+        <span class="hud-doc-name" title="${escapeText(folderName)}">${escapeText(folderName)}</span>
         <span class="hud-doc-detail">${detail}</span>
       </div>
     `;

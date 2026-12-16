@@ -8,7 +8,7 @@ export interface WebSearchResultItem {
 }
 
 export function showHolographicWebSearch(hud: HudCard, query: string, results: WebSearchResultItem[]): void {
-  const { container: hudSearchContainer, timers, clearAllHuds, playSound, applyState, escapeText: escapeDiaryText } = hud;
+  const { container: hudSearchContainer, timers, clearAllHuds, playSound, applyState, escapeText } = hud;
   if (!hudSearchContainer) return;
   clearAllHuds();
 
@@ -70,7 +70,7 @@ export function showHolographicWebSearch(hud: HudCard, query: string, results: W
       }</span>
       <div class="hud-search-banner-main">
         <span class="hud-search-banner-label">ESCANEANDO:</span>
-        <span class="hud-search-banner-query">"${escapeDiaryText(cleanQuery)}"</span>
+        <span class="hud-search-banner-query">"${escapeText(cleanQuery)}"</span>
       </div>
     </div>
     <div class="hud-search-banner-metrics">
@@ -113,17 +113,17 @@ export function showHolographicWebSearch(hud: HudCard, query: string, results: W
         </div>
         <div class="hud-single-urlbar">
           <span aria-hidden="true">🔒</span>
-          <span class="hud-card-domain">${escapeDiaryText(domain)}</span>
+          <span class="hud-card-domain">${escapeText(domain)}</span>
         </div>
         <span class="hud-single-badge">FOCO ÚNICO</span>
       </div>
       <div class="hud-card-body">
         <div class="hud-single-spotlight">
           <span class="hud-single-spotlight-label">FONTE PRINCIPAL • EXTRAÇÃO DIRETA</span>
-          <span class="hud-single-spotlight-value">${escapeDiaryText(cleanQuery || title)}</span>
+          <span class="hud-single-spotlight-value">${escapeText(cleanQuery || title)}</span>
         </div>
-        <a target="_blank" rel="noopener noreferrer" class="hud-card-title">${escapeDiaryText(title)}</a>
-        <p class="hud-card-snippet">${escapeDiaryText(snippet)}</p>
+        <a target="_blank" rel="noopener noreferrer" class="hud-card-title">${escapeText(title)}</a>
+        <p class="hud-card-snippet">${escapeText(snippet)}</p>
       </div>
       <div class="hud-card-footer">
         <div class="hud-card-footer-status">
@@ -172,7 +172,7 @@ export function showHolographicWebSearch(hud: HudCard, query: string, results: W
           ghost.innerHTML = `
             <div class="hud-flytab-top">
               <span>PÁG 0${i + 1}</span>
-              <span class="hud-flytab-url">${escapeDiaryText(ghostUrl)}</span>
+              <span class="hud-flytab-url">${escapeText(ghostUrl)}</span>
               <span class="hud-flytab-spinner"></span>
             </div>
             <div class="hud-flytab-lines">
@@ -199,7 +199,7 @@ export function showHolographicWebSearch(hud: HudCard, query: string, results: W
         tabPill.innerHTML = `
           <span class="hud-tab-pulse"></span>
           <span class="hud-tab-index">ABA ${tabNum}</span>
-          <span class="hud-tab-domain">${escapeDiaryText(d)}</span>
+          <span class="hud-tab-domain">${escapeText(d)}</span>
         `;
         tabsStrip.appendChild(tabPill);
         tabPills.push(tabPill);
@@ -241,7 +241,7 @@ export function showHolographicWebSearch(hud: HudCard, query: string, results: W
           </div>
           <div class="hud-card-header-center">
             <span class="hud-card-page-badge">ABA ${pageIndex}/${totalPages}</span>
-            <span class="hud-card-domain">${escapeDiaryText(domain)}</span>
+            <span class="hud-card-domain">${escapeText(domain)}</span>
           </div>
           <svg class="hud-card-link-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
@@ -251,8 +251,8 @@ export function showHolographicWebSearch(hud: HudCard, query: string, results: W
         </div>
         <div class="hud-card-body">
           <div class="hud-card-scan-laser-line"></div>
-          <a target="_blank" rel="noopener noreferrer" class="hud-card-title">${escapeDiaryText(title)}</a>
-          <p class="hud-card-snippet">${escapeDiaryText(snippet)}</p>
+          <a target="_blank" rel="noopener noreferrer" class="hud-card-title">${escapeText(title)}</a>
+          <p class="hud-card-snippet">${escapeText(snippet)}</p>
         </div>
         <div class="hud-card-footer">
           <div class="hud-card-footer-status">

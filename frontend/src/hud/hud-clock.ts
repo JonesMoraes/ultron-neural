@@ -8,7 +8,7 @@ export function showHolographicClock(
   secondsInput?: string,
   dateInput?: string
 ): void {
-  const { container: hudClockContainer, timers, clearAllHuds, playSound, applyState, escapeText: escapeDiaryText } = hud;
+  const { container: hudClockContainer, timers, clearAllHuds, playSound, applyState, escapeText } = hud;
   if (!hudClockContainer) return;
   clearAllHuds();
   playSound("hud", 0.30);
@@ -47,7 +47,7 @@ export function showHolographicClock(
       </div>
     </div>
     <div class="hud-clock-footer">
-      <div class="hud-clock-date">${escapeDiaryText(date)}</div>
+      <div class="hud-clock-date">${escapeText(date)}</div>
       <span class="hud-clock-sync-detail">HORÁRIO LOCAL</span>
     </div>
   `;

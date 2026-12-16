@@ -38,7 +38,7 @@ export interface SportsScoreboardPayload {
 }
 
 export function showHolographicScoreboard(hud: HudCard, payload: SportsScoreboardPayload): void {
-  const { container: hudSportsContainer, timers, clearAllHuds, playSound, applyState, escapeText: escapeDiaryText } = hud;
+  const { container: hudSportsContainer, timers, clearAllHuds, playSound, applyState, escapeText } = hud;
   if (!hudSportsContainer) return;
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) payload = {};
   clearAllHuds();
@@ -48,7 +48,7 @@ export function showHolographicScoreboard(hud: HudCard, payload: SportsScoreboar
 
   const matches = Array.isArray(payload.matches) ? payload.matches.filter(m =>
     m && typeof m === "object" && !Array.isArray(m)).slice(0, 3) : [];
-  const esc = (value: unknown): string => escapeDiaryText(safeHudText(value));
+  const esc = (value: unknown): string => escapeText(safeHudText(value));
   const score = (value: unknown): string => {
     const text = typeof value === "number" && Number.isFinite(value) && value >= 0 ? String(value) : safeHudText(value);
     return /^\d+(?:\.\d+)?$/.test(text) ? text : "-";
