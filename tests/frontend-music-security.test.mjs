@@ -94,7 +94,7 @@ test('word projection treats accessibility label and animated characters as text
 });
 
 test('music HUD supports free screen dragging, preserves position across re-renders, ignores buttons, and resets on dblclick', t => {
-  const w = setup(t, { title: 'Consciência Digital', artist: 'Jones Moraes' });
+  const w = setup(t, { title: 'Consciência Digital', artist: 'Artista de teste' });
   Object.defineProperty(w, 'innerWidth', { value: 1280, configurable: true });
   Object.defineProperty(w, 'innerHeight', { value: 720, configurable: true });
   const hud = w.hudMusicContainer;
@@ -216,7 +216,7 @@ test('clicking close X stops and unloads audio in both Player and Browser views 
   const track2 = {
     filename: 'Consciência Digital.mp3',
     title: 'Consciência Digital',
-    artist: 'Jones Moraes',
+    artist: 'Artista de teste',
     path: 'C:/musicas/Consciência Digital.mp3',
   };
   const { w, mockAudio, fetchCalls } = setupPlaybackEngine(t, { tracksList: [track2] });
@@ -276,7 +276,7 @@ test('idle tab unload does not wipe backend playback state, whereas active tab a
   const track2 = {
     filename: 'Consciência Digital.mp3',
     title: 'Consciência Digital',
-    artist: 'Jones Moraes',
+    artist: 'Artista de teste',
     path: 'C:/musicas/Consciência Digital.mp3',
   };
   w.playMusicTrack(track2, '/api/music/stream?file=cd.mp3');
@@ -292,3 +292,21 @@ test('idle tab unload does not wipe backend playback state, whereas active tab a
   assert.equal(unloadPayload.from_unload, true);
   assert.equal(unloadPayload.client_id, playPayload.client_id);
 });
+
+for (const [command, endpoint] of [['skipToNextTrack', 'next'], ['skipToPreviousTrack', 'prev']]) {
+  test(command + ' respects end of queue and never replays a socket update', async t => {
+    const first = {filename:'first.mp3', title:'First', artist:'Test'};
+    const second = {filename:'second.mp3', title:'Second', artist:'Test'};
+    const response = {track:second, url:'/api/music/stream?file=second.mp3'};
+    const {w, mockAudio, fetchCalls} = setupPlaybackEngine(t, {track:first, nextResponse:response});
+    const pending = w[command]();
+    w.currentMusicTrack = second;
+    await pending;
+    assert.equal(fetchCalls[0].url, '/api/music/' + endpoint);
+    assert.equal(mockAudio.playCount, 0);
+    response.track = null;
+    await w[command]();
+    assert.equal(w.currentMusicTrack, null);
+    assert.ok(mockAudio.pauseCount > 0);
+  });
+}
