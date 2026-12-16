@@ -1,10 +1,36 @@
 export function createPcmQueue(playLivePcmSamples: (samples: Int16Array, audible: number) => void) {
-  let livePcmQueue: Int16Array[] = [];
+  const livePcmQueue: Int16Array[] = [];
   let liveQueuedSamples = 0;
   let liveTurnStartedSpeech = false;
   let liveFlushTimer: ReturnType<typeof setTimeout> | null = null;
   const LIVE_MIN_BUFFER_SAMPLES = 1920;
   const LIVE_INITIAL_PREROLL_SAMPLES = 3840;
+
+  function takeSamples(padEnd: boolean): Int16Array {
+    // Playback reads synchronously. Never fade or pad the caller's buffer in place.
+    if (!padEnd && livePcmQueue.length === 1) return livePcmQueue[0];
+
+    // Quando padEnd = true (turn_complete), adicionamos 1440 amostras (~60ms) de silêncio
+    // no final para garantir que o hardware de áudio e a Web Audio não cortem o último fonema
+    const paddingSamples = padEnd ? 1440 : 0;
+    const merged = new Int16Array(liveQueuedSamples + paddingSamples);
+    let offset = 0;
+    for (const chunk of livePcmQueue) {
+      merged.set(chunk, offset);
+      offset += chunk.length;
+    }
+
+    // Se é final de fala (padEnd=true), aplica fade out suave nos últimos 64 samples
+    if (padEnd && liveQueuedSamples >= 64 && merged.length > 1500) {
+      const fadeOutStart = liveQueuedSamples - 64;
+      for (let i = 0; i < 64; i += 1) {
+        const factor = 0.5 * (1 + Math.cos((Math.PI * i) / 64));
+        merged[fadeOutStart + i] = Math.round(merged[fadeOutStart + i] * factor);
+      }
+    }
+
+    return merged;
+  }
 
   function flushLivePcmQueue(force = false, padEnd = force): void {
     if (liveFlushTimer !== null) {
@@ -29,27 +55,9 @@ export function createPcmQueue(playLivePcmSamples: (samples: Int16Array, audible
     }
     if (liveQueuedSamples <= 0) return;
 
-    // Quando padEnd = true (turn_complete), adicionamos 1440 amostras (~60ms) de silêncio
-    // no final para garantir que o hardware de áudio e a Web Audio não cortem o último fonema
-    const paddingSamples = padEnd ? 1440 : 0;
-    const merged = new Int16Array(liveQueuedSamples + paddingSamples);
-    let offset = 0;
-    for (const chunk of livePcmQueue) {
-      merged.set(chunk, offset);
-      offset += chunk.length;
-    }
-
-    // Se é final de fala (padEnd=true), aplica fade out suave nos últimos 64 samples
-    if (padEnd && liveQueuedSamples >= 64 && merged.length > 1500) {
-      const fadeOutStart = liveQueuedSamples - 64;
-      for (let i = 0; i < 64; i += 1) {
-        const factor = 0.5 * (1 + Math.cos((Math.PI * i) / 64));
-        merged[fadeOutStart + i] = Math.round(merged[fadeOutStart + i] * factor);
-      }
-    }
-
+    const merged = takeSamples(padEnd);
     const audibleSamples = liveQueuedSamples;
-    livePcmQueue = [];
+    livePcmQueue.length = 0;
     liveQueuedSamples = 0;
     liveTurnStartedSpeech = true;
     playLivePcmSamples(merged, audibleSamples);
@@ -67,7 +75,7 @@ export function createPcmQueue(playLivePcmSamples: (samples: Int16Array, audible
     if (liveFlushTimer !== null) clearTimeout(liveFlushTimer);
     liveFlushTimer = null;
     liveTurnStartedSpeech = false;
-    livePcmQueue = [];
+    livePcmQueue.length = 0;
     liveQueuedSamples = 0;
   }
 

@@ -40,3 +40,23 @@ test('mic monitor excludes protected frames and resets each reporting window', (
   assert.equal(window(16000, true, 1).clipping_rate, 1);
   assert.equal(window(24000, true, 0.2), null);
 });
+
+test('PCM reuses single blocks, merges in order and never fades the input in place', () => {
+  const played = [];
+  const {createPcmQueue} = loadModule('live-pcm-queue', {setTimeout, clearTimeout});
+  const queue = createPcmQueue(pcm => played.push(pcm));
+  const first = new Int16Array(1920).fill(1);
+  const second = new Int16Array(1920).fill(2);
+  queue.enqueue(first);
+  queue.enqueue(second);
+  assert.deepEqual([...played[0]], [...first, ...second]);
+  queue.enqueue(second);
+  assert.equal(played[1], second);
+  const tail = first.subarray(10, 110);
+  queue.enqueue(tail);
+  queue.finishTurn();
+  assert.equal(played[2].length, tail.length + 1440);
+  assert.equal(played[2][99], 0);
+  assert.ok(played[2].subarray(100).every(value => value === 0));
+  assert.ok(first.every(value => value === 1));
+});

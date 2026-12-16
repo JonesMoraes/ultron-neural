@@ -98,3 +98,19 @@ test('superseded morph sounds cannot start a late fallback, and teardown release
   assert.equal(played[1].paused, true);
   assert.equal(closed, 1);
 });
+
+test('Base64 encoding preserves exact bytes with native and legacy WebView implementations', () => {
+  class LegacyBytes extends Uint8Array {}
+  Object.defineProperty(LegacyBytes.prototype, 'toBase64', {value: undefined});
+  class NativeBytes extends Uint8Array {
+    toBase64() { return Buffer.from(this).toString('base64'); }
+  }
+  const legacy = load('live-audio-codec', {Uint8Array: LegacyBytes, btoa});
+  const native = load('live-audio-codec', {Uint8Array: NativeBytes});
+  for (const length of [0, 1, 2, 3, 8191, 8192, 8193, 65537]) {
+    const bytes = Uint8Array.from({length}, (_, i) => i % 256);
+    const expected = Buffer.from(bytes).toString('base64');
+    assert.equal(legacy.arrayBufferToBase64(bytes.buffer), expected);
+    assert.equal(native.arrayBufferToBase64(bytes.buffer), expected);
+  }
+});

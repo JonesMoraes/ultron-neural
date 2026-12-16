@@ -1,10 +1,13 @@
 export function arrayBufferToBase64(buffer: ArrayBufferLike): string {
-  const bytes = new Uint8Array(buffer);
+  const bytes = new Uint8Array(buffer) as Uint8Array & { toBase64?: () => string };
+  if (typeof bytes.toBase64 === "function") return bytes.toBase64();
+
+  // Older WebViews still need a binary string. Bound the argument count.
   const chunkSize = 8192;
   const parts: string[] = [];
   for (let i = 0; i < bytes.byteLength; i += chunkSize) {
     const slice = bytes.subarray(i, Math.min(i + chunkSize, bytes.byteLength));
-    parts.push(String.fromCharCode.apply(null, Array.from(slice)));
+    parts.push(Reflect.apply(String.fromCharCode, null, slice));
   }
   return btoa(parts.join(""));
 }
