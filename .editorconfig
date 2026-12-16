@@ -1,0 +1,13 @@
+root = true
+
+[*.{py,ts,mjs}]
+charset = utf-8
+insert_final_newline = true
+indent_style = space
+trim_trailing_whitespace = true
+
+[*.py]
+indent_size = 4
+
+[*.{ts,mjs}]
+indent_size = 2
