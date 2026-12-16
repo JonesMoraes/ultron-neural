@@ -1,0 +1,61 @@
+name: Windows candidate smoke test
+on:
+  push:
+    branches: ["stage/fase2-30-33"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Prepare clean build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          choco install innosetup --yes --no-progress
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller
+          npm.cmd --prefix frontend ci
+          .\.venv\Scripts\python.exe -m unittest discover -s tests -p test_packaging_privacy.py
+      - name: Build without publishing
+        shell: pwsh
+        run: .\GERAR-ULTRON.ps1 -Instalador
+      - name: Verify install, reinstall and uninstall on disposable runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Invoke-TestInstaller([string]$Path) {
+            $process = Start-Process -FilePath $Path -WindowStyle Hidden -PassThru -Wait -ArgumentList '/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES'
+            if ($process.ExitCode -ne 0) { throw "Installer exit code $($process.ExitCode)" }
+          }
+          $files = @(Get-ChildItem dist/ULTRON/instaladores -Filter '*.exe' -File)
+          if ($files.Count -ne 1) { throw 'Expected one installer' }
+          $app = Join-Path $env:LOCALAPPDATA 'Programs/UltronNeural'
+          if (Test-Path $app) { throw 'Expected clean runner' }
+          foreach ($pass in 1..2) {
+            Invoke-TestInstaller $files[0].FullName
+            foreach ($asset in 'ULTRON.exe','_internal/frontend/dist/index.html','_internal/certifi/cacert.pem') {
+              if (!(Test-Path (Join-Path $app $asset) -PathType Leaf)) { throw "Missing $asset" }
+            }
+            $private = Get-ChildItem -LiteralPath $app -Recurse -Force |
+              Where-Object { $_.Name -match '^(CADERNO_DO_ELO|HANDOFF\.md|CHANGELOG_AGENTES\.md|\.agent-backup|\.env|.*\.(log|dpapi|sqlite3?))$' }
+            if ($private) { throw 'Unexpected local data in installation' }
+          }
+          $uninstallers = @(Get-ChildItem $app -Filter 'unins*.exe' -File)
+          if ($uninstallers.Count -ne 1) { throw 'Expected one uninstaller' }
+          Invoke-TestInstaller $uninstallers[0].FullName
+          if (Test-Path (Join-Path $app 'ULTRON.exe')) { throw 'Application still installed' }
