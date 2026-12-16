@@ -72,6 +72,8 @@ foreach ($s in 'handoff','retomar') {
 if ((Test-Path 'AGENTS.md') -and ((Get-Item 'AGENTS.md').Length -gt 30000)) { $erros.Add('AGENTS.md próximo/acima de 32 KiB.') }
 
 if ($Lembrete) {
+  # JSON is consumed as UTF-8 even on systems using an OEM console code page.
+  [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
   if ($erros.Count -gt 0 -or $avisos.Count -gt 0) {
     @{ systemMessage = (@($erros) + @($avisos) -join '; ') } | ConvertTo-Json -Compress
     exit 0

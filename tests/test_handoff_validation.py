@@ -89,7 +89,7 @@ class HandoffValidationTests(unittest.TestCase):
         self.replace(r"^- \*\*Agente:\*\*.*$", "- **Agente:**")
         result = subprocess.run(self.commands[-1] + ["-Lembrete"], cwd=self.root,
                                 env=self.env,
-                                capture_output=True, text=True, timeout=30)
+                                capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("systemMessage", json.loads(result.stdout))
 
