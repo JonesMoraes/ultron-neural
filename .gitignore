@@ -104,3 +104,12 @@ CLAUDE.local.md
 AGENTS.override.md
 .claude/settings.local.json
 /.agent-backup/
+
+# Machine-local runtime data and diagnostics
+/CADERNO_DO_ELO/
+/Ultron/
+/diff_check.txt
+/merge_out.txt
+/unittest_merge.txt
+/musicas/*
+!/musicas/Consciência Digital.mp3
