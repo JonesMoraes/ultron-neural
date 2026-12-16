@@ -42,7 +42,7 @@ import { arrayBufferToBase64, base64ToArrayBuffer, downsampleBuffer, floatTo16Bi
 import { createOrb, type OrbState } from "./orb";
 import { detectSpeechHeadGesture } from "./head-motion.ts";
 import {personaCommand, personaName, configurePersonaNames, type Persona} from './persona-commands.ts';
-import { planDuoTurn, type DuoTarget } from "./duo-conversation";
+import { createDuoConversation, type DuoTarget } from "./duo-conversation";
 import "./style.css";
 import "./persona-theme.css";
 import "./settings.css";
@@ -5209,7 +5209,7 @@ let activeChatProvider = 'gemini';
 let personaSwitching=false;
 let duoTarget: DuoTarget = "both";
 let duoRequest: AbortController | null = null;
-let duoHistory: string[] = [];
+const duoConversation = createDuoConversation();
 let personaHandoffAudio: HTMLAudioElement | null = null;
 let personaHandoffAudioUrl: string | null = null;
 let personaHandoffRequest: AbortController | null = null;
@@ -5383,6 +5383,7 @@ async function activatePersona(persona:Persona, handoffFrom: Persona | null = nu
   personaSwitching=true;
   try {
     stopPersonaHandoffPlayback();
+    cancelDuoTurn();
     const requestedHandoffFrom = handoffFrom && handoffFrom !== persona ? handoffFrom : null;
     if (requestedHandoffFrom) duoCallActive = true;
     const handoffGreeting = requestedHandoffFrom ? personaHandoffGreeting(persona, requestedHandoffFrom) : null;
@@ -5459,7 +5460,7 @@ function setDuoCall(open: boolean): void {
   cancelDuoTurn();
   duoCallActive = open;
   duoTarget = "both";
-  duoHistory = [];
+  duoConversation.reset();
   if (!currentAttachment) {
     chatInputEl.placeholder = open ? "Digite ou fale na sala…" : `Digite ou fale com ${personaName(activePersona)}...`;
   }
@@ -5836,41 +5837,30 @@ async function sendDuoMessage(message: string, attachment: ChatAttachment | null
     clearAttachment();
   }
   const label = message || "Arquivo anexado";
-  const transcript = [`Usuário: ${label}`];
-  let playback = Promise.resolve();
   try {
-    const turns = planDuoTurn(message, duoTarget, activePersona);
-    for (const { persona, role } of turns) {
-      if (request.signal.aborted) return;
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: label, persona, attachment,
-          duo: { role, context: [...duoHistory, ...transcript.slice(1)].join("\n").slice(-12000) },
-        }),
-        signal: request.signal,
-      });
-      const result = interpretChatApiResponse(response.ok, await response.json());
-      if (request.signal.aborted) return;
-      if (!result.ok || !result.reply?.trim()) {
-        throw new Error(result.ok ? `${personaName(persona)} enviou uma resposta vazia.` : result.error);
-      }
-      transcript.push(`${personaName(persona)}: ${result.reply}`);
-      appendMessage("assistant", result.reply, null, false, persona);
-      if (speak) {
-        const reply = result.reply;
-        playback = playback.then(async () => {
-          if (!request.signal.aborted) await speakPersonaHandoffGreeting(reply, persona);
+    await duoConversation.run({
+      message: label, target: duoTarget, active: activePersona, signal: request.signal,
+      name: personaName,
+      display: (persona, reply) => appendMessage("assistant", reply, null, false, persona),
+      speak: speak ? speakPersonaHandoffGreeting : undefined,
+      async ask(persona, role, context) {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: label, persona, attachment, duo: { role, context } }),
+          signal: request.signal,
         });
-      }
-    }
+        const result = interpretChatApiResponse(response.ok, await response.json());
+        if (!result.ok || !result.reply?.trim()) {
+          throw new Error(result.ok ? `${personaName(persona)} enviou uma resposta vazia.` : result.error);
+        }
+        return result.reply;
+      },
+    });
   } catch (error) {
     if (!request.signal.aborted) showError(error instanceof Error ? error.message : "Falha na conversa em dupla.");
   } finally {
-    await playback;
     if (duoRequest === request) {
-      duoHistory = [...duoHistory, ...transcript].slice(-18);
       duoRequest = null;
       sendButtonEl.disabled = false;
       if (liveActive) applyState("listening");

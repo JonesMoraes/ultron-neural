@@ -24,3 +24,44 @@ export function planDuoTurn(message: string, target: DuoTarget, active: Persona)
   if (recipients === "both") turns.push({ persona: first === "elo" ? "jinx" : "elo", role: "reply" });
   return turns;
 }
+
+interface DuoTurn {
+  message: string;
+  target: DuoTarget;
+  active: Persona;
+  signal: AbortSignal;
+  name: (persona: Persona) => string;
+  ask: (persona: Persona, role: DuoRole, context: string) => Promise<string>;
+  display: (persona: Persona, reply: string) => void;
+  speak?: (reply: string, persona: Persona) => Promise<void>;
+}
+
+export function createDuoConversation() {
+  let history: string[] = [];
+
+  async function run(turn: DuoTurn) {
+    const { signal, message, target, active, speak } = turn;
+    const transcript = [`Usuário: ${message}`];
+    let playback = Promise.resolve();
+    try {
+      for (const { persona, role } of planDuoTurn(message, target, active)) {
+        if (signal.aborted) return;
+        const context = [...history, ...transcript.slice(1)].join("\n").slice(-12000);
+        const reply = await turn.ask(persona, role, context);
+        if (signal.aborted) return;
+        transcript.push(`${turn.name(persona)}: ${reply}`);
+        turn.display(persona, reply);
+        if (speak) {
+          playback = playback.then(async () => {
+            if (!signal.aborted) await speak(reply, persona);
+          });
+        }
+      }
+    } finally {
+      await playback;
+      if (!signal.aborted) history = [...history, ...transcript].slice(-18);
+    }
+  }
+
+  return { run, reset() { history = []; } };
+}

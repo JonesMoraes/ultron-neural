@@ -147,10 +147,9 @@ test('Dupla generates the next turn during the first voice and plays voices in o
   let releaseFirstVoice;
   const firstVoice = new Promise(resolve => { releaseFirstVoice = resolve; });
   const ctx = vm.createContext({
-    AbortController, activePersona: 'elo', duoTarget: 'both', duoRequest: null, duoHistory: [],
+    AbortController, activePersona: 'elo', duoTarget: 'both', duoRequest: null, duoConversation: loadModule('duo-conversation').createDuoConversation(),
     sendButtonEl: {}, renderDuoCallPanel() {}, applyState() {}, liveActive: true,
     personaName: persona => persona, showError: error => assert.fail(error),
-    planDuoTurn: () => [{ persona: 'jinx', role: 'ask' }, { persona: 'elo', role: 'answer' }],
     appendMessage: (...args) => messages.push(args),
     interpretChatApiResponse: (ok, result) => ({ ok, reply: result.reply }),
     async fetch(url, options) {
@@ -175,4 +174,22 @@ test('Dupla generates the next turn during the first voice and plays voices in o
   assert.deepEqual(playback, ['jinx', 'elo']);
   assert.deepEqual(messages.map(message => message[4]), [undefined, 'jinx', 'elo']);
   assert.equal(ctx.duoRequest, null);
+});
+
+test('an aborted duo turn cannot display a late reply or seed the next context', async () => {
+  const duo = loadModule('duo-conversation').createDuoConversation();
+  const controller = new AbortController();
+  const base = {message:'test', target:'both', active:'elo', name: p => p};
+  await duo.run({...base, signal:controller.signal, display:() => assert.fail(),
+    ask:async () => { controller.abort(); return 'late'; }});
+  const contexts = [];
+  const next = {...base, target:'elo', signal:new AbortController().signal,
+    display() {}, ask:async (p,r,ctx) => { contexts.push(ctx); return 'ok'; }};
+  await duo.run(next);
+  await duo.run(next);
+  duo.reset();
+  await duo.run(next);
+  assert.equal(contexts[0], '');
+  assert.match(contexts[1], /elo: ok/);
+  assert.equal(contexts[2], '');
 });
