@@ -15,28 +15,28 @@ import { createMicrophoneMonitor } from "./microphone-monitor";
 import {
   type SmartHomeHudData,
   showHolographicSmartHome as renderSmartHome
-} from "./hud-smart-home";
+} from "./hud/hud-smart-home";
 import {
   type ServerTelemetryHudData,
   createTelemetryHud
-} from "./hud-telemetry";
+} from "./hud/hud-telemetry";
 import {
   type TopRamHudData,
   showHolographicTopRam as renderTopRam
-} from "./hud-ram";
+} from "./hud/hud-ram";
 import {
   type AgentsHealthHudData,
   type GuardianSecurityHudData,
   showHolographicAgentsHealth as renderAgentsHealth,
   showHolographicGuardianSecurity as renderGuardianSecurity
-} from "./hud-agents";
-import { clearCardTimers, type HudCard, type HudTimers } from "./hud-card";
-import { type WebSearchResultItem, showHolographicWebSearch as renderWebSearch } from "./hud-search";
-import { showHolographicClock as renderClock } from "./hud-clock";
-import { type FileActionData, showHolographicFileAction as renderFileAction } from "./hud-file-action";
-import { type SportsMatchItem, type SportsScoreboardPayload, showHolographicScoreboard as renderScoreboard } from "./hud-sports";
-import { type ImageHudData, type NewsHudData, type LocalMediaHudData, showHolographicImage as renderImage, showHolographicNews as renderNews, showHolographicLocalMedia as renderLocalMedia } from "./hud-media";
-import { type WeatherHudData, showHolographicWeather as renderWeather } from "./hud-weather";
+} from "./hud/hud-agents";
+import { clearCardTimers, type HudCard, type HudTimers } from "./hud/hud-card";
+import { type WebSearchResultItem, showHolographicWebSearch as renderWebSearch } from "./hud/hud-search";
+import { showHolographicClock as renderClock } from "./hud/hud-clock";
+import { type FileActionData, showHolographicFileAction as renderFileAction } from "./hud/hud-file-action";
+import { type SportsMatchItem, type SportsScoreboardPayload, showHolographicScoreboard as renderScoreboard } from "./hud/hud-sports";
+import { type ImageHudData, type NewsHudData, type LocalMediaHudData, showHolographicImage as renderImage, showHolographicNews as renderNews, showHolographicLocalMedia as renderLocalMedia } from "./hud/hud-media";
+import { type WeatherHudData, showHolographicWeather as renderWeather } from "./hud/hud-weather";
 import { createDampedSpring } from "./damped-spring";
 import { createHudEventFilter } from "./hud-event-filter";
 import { installUiSounds } from "./ui-sounds";

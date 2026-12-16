@@ -32,7 +32,7 @@ export function setupHud(t, start, end, containerName, extras = '') {
 export function setupCard(t, name) {
   const {w, hud} = createDom(t);
   function loadModule(file, shared) {
-    const src = readFileSync(new URL('../frontend/src/hud-' + file + '.ts', import.meta.url), 'utf8');
+    const src = readFileSync(new URL('../frontend/src/hud/hud-' + file + '.ts', import.meta.url), 'utf8');
     const {outputText} = ts.transpileModule(src, {compilerOptions:{target, module:ts.ModuleKind.CommonJS}});
     const exports = {};
     w.eval('(function(exports, require){' + outputText + '\n})')(exports, id => {
