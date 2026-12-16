@@ -4,6 +4,8 @@ import ctypes
 import hashlib
 import json
 import os
+import tempfile
+import time
 from commercial_paths import get_data_dir
 
 def _dpapi(raw: bytes, decrypt: bool = False) -> bytes:
@@ -44,13 +46,32 @@ def read_secrets() -> dict:
     raw = keyring.get_password('EloCommercial', _identity())
     return json.loads(raw) if raw else {}
 
+def _replace_encrypted(path, payload: bytes) -> None:
+    # A scanner can briefly hold a newly written file open on Windows.
+    fd, temporary = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as output:
+            output.write(payload)
+        for delay in (0.025, 0.05, 0.1, None):
+            try:
+                os.replace(temporary, path)
+                return
+            except PermissionError:
+                if delay is None:
+                    raise
+                time.sleep(delay)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
 def write_secrets(values: dict) -> None:
     raw = json.dumps(values, ensure_ascii=False).encode('utf-8')
     if os.name == 'nt':
         path = get_data_dir() / 'secrets.dpapi'
-        temporary = path.with_suffix('.tmp')
-        temporary.write_bytes(base64.b64encode(_dpapi(raw)))
-        os.replace(temporary, path)
+        _replace_encrypted(path, base64.b64encode(_dpapi(raw)))
     else:
         import keyring
         keyring.set_password('EloCommercial', _identity(), raw.decode('utf-8'))
