@@ -6906,6 +6906,7 @@ function showScreenPickerPrompt(): void {
   }, 14000);
 }
 
+let visionRequest = 0;
 async function startVisionMode(): Promise<void> {
   if (visionActive || visionStarting) return;
   if (cameraActive || cameraStarting) {
@@ -6916,10 +6917,11 @@ async function startVisionMode(): Promise<void> {
     return;
   }
 
+  const request = ++visionRequest;
   visionStarting = true;
   try {
     // Solicita a tela diretamente para aproveitar o gesto do clique do usuário
-    visionStream = await navigator.mediaDevices.getDisplayMedia({
+    const stream = await navigator.mediaDevices.getDisplayMedia({
       video: {
         frameRate: { ideal: 1, max: 2 },
         width: { max: 1280 },
@@ -6927,6 +6929,11 @@ async function startVisionMode(): Promise<void> {
       },
       audio: false,
     });
+    if (request !== visionRequest) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    visionStream = stream;
 
     // Se o modo Live de voz não estiver ativo, inicia para abrir o canal Live
     if (!liveActive) {
@@ -6941,6 +6948,7 @@ async function startVisionMode(): Promise<void> {
     visionVideoEl.muted = true;
     visionVideoEl.srcObject = visionStream;
     await visionVideoEl.play();
+    if (request !== visionRequest) return;
 
     visionCanvasEl = document.createElement("canvas");
     const ctx = visionCanvasEl.getContext("2d");
@@ -6988,6 +6996,7 @@ async function startVisionMode(): Promise<void> {
       };
     }
   } catch (err: unknown) {
+    if (request !== visionRequest) return;
     console.warn("Compartilhamento de tela cancelado ou requer ativação:", err);
     const errStr = String(err);
     if (
@@ -7001,11 +7010,12 @@ async function startVisionMode(): Promise<void> {
       stopVisionMode();
     }
   } finally {
-    visionStarting = false;
+    if (request === visionRequest) visionStarting = false;
   }
 }
 
 function stopVisionMode(): void {
+  ++visionRequest;
   document.getElementById("screen-picker-prompt")?.remove();
   visionActive = false;
   visionStarting = false;
@@ -7042,7 +7052,7 @@ function stopVisionMode(): void {
 }
 
 function toggleVisionMode(): void {
-  if (visionActive) {
+  if (visionActive || visionStarting) {
     stopVisionMode();
   } else {
     void startVisionMode();
@@ -7072,6 +7082,7 @@ let cameraCanvasEl: HTMLCanvasElement | null = null;
 let cameraActive = false;
 let cameraStarting = false;
 
+let cameraRequest = 0;
 async function startCameraMode(): Promise<void> {
   if (cameraActive || cameraStarting) return;
   if (visionActive || visionStarting) {
@@ -7082,9 +7093,10 @@ async function startCameraMode(): Promise<void> {
     return;
   }
 
+  const request = ++cameraRequest;
   cameraStarting = true;
   try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       video: {
         width: { ideal: 640 },
         height: { ideal: 480 },
@@ -7092,6 +7104,11 @@ async function startCameraMode(): Promise<void> {
       },
       audio: false,
     });
+    if (request !== cameraRequest) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    cameraStream = stream;
 
     if (!liveActive) {
       void startLiveConversation();
@@ -7101,6 +7118,7 @@ async function startCameraMode(): Promise<void> {
       cameraPipVideoEl.muted = true;
       cameraPipVideoEl.srcObject = cameraStream;
       await cameraPipVideoEl.play();
+      if (request !== cameraRequest) return;
     }
 
     cameraCanvasEl = document.createElement("canvas");
@@ -7150,15 +7168,17 @@ async function startCameraMode(): Promise<void> {
       };
     }
   } catch (err) {
+    if (request !== cameraRequest) return;
     console.warn("Acesso à câmera cancelado ou negado:", err);
     showError("câmera indisponível ou permissão negada");
     stopCameraMode();
   } finally {
-    cameraStarting = false;
+    if (request === cameraRequest) cameraStarting = false;
   }
 }
 
 function stopCameraMode(): void {
+  ++cameraRequest;
   cameraActive = false;
   cameraStarting = false;
   if (liveWs && liveWs.readyState === WebSocket.OPEN) {
@@ -7192,7 +7212,7 @@ function stopCameraMode(): void {
 }
 
 function toggleCameraMode(): void {
-  if (cameraActive) {
+  if (cameraActive || cameraStarting) {
     stopCameraMode();
   } else {
     void startCameraMode();
