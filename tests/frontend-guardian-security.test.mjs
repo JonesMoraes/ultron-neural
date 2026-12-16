@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {setupHud} from './hud-test-utils.mjs';
+import {setupCard} from './hud-test-utils.mjs';
 
 function setup(t, data) {
-  const {w, hud} = setupHud(t, 'function showHolographicGuardianSecurity(', '(window as unknown as {', 'hudMediaContainer');
+  const {w, hud} = setupCard(t, 'agents');
   w.showHolographicGuardianSecurity(data);
   return hud;
 }

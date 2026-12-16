@@ -47,6 +47,11 @@ export function setupCard(t, name) {
     escapeText:w.eval(ts.transpileModule(escape, {compilerOptions:{target}}).outputText + '\nescapeDiaryText'),
   };
   const renderers = loadModule(name, loadModule('card'));
+  if (renderers.createTelemetryHud) {
+    const telemetry = renderers.createTelemetryHud(card);
+    Object.assign(w, telemetry, {requestAnimationFrame: fn => fn()});
+    return {w, hud};
+  }
   for (const [key, render] of Object.entries(renderers)) w[key] = render.bind(null, card);
   return {w, hud};
 }

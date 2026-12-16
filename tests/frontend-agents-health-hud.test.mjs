@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {setupHud} from './hud-test-utils.mjs';
-const setup = t => setupHud(t, 'function showHolographicAgentsHealth(', 'function showHolographicGuardianSecurity(',
-  'hudMediaContainer', 'const agentsHealthMarkup = new WeakMap<Element, string>();\n');
+import {setupCard} from './hud-test-utils.mjs';
+const setup = t => setupCard(t, 'agents');
 test('agents health names and malformed counters remain inert', t => {
   const {w,hud} = setup(t);
   const bad = '<img src=x onerror="bad()">';
