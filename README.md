@@ -54,6 +54,11 @@ O inicializador preserva os dados do perfil. Sobras do pacote anterior que podem
 - **Clone do Git.** Atualize a branch ativa com `git pull --ff-only` e abra novamente o inicializador.
 - **MCPs da instalação anterior.** Com o app fechado e o ambiente Python já preparado, execute `.\.venv\Scripts\python.exe scripts\restaurar_mcps.py`. O script importa conectores ausentes e preserva os já cadastrados.
 
+## Desenvolvimento
+
+Consulte o [mapa de módulos e guia de validação](docs/FASE-2.md) para preparar
+o ambiente, testar alterações, diagnosticar dependências e reverter uma mudança.
+
 ## Documentação
 
 | Assunto | Guia |

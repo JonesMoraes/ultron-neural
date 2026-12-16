@@ -39,3 +39,42 @@ específica antes de remover um módulo.
 - Validar o empacotamento com PyInstaller e Inno Setup em uma cópia limpa.
   O manifesto nativo é gerado na máquina de destino. O certificado público
   de certifi precisa permanecer no pacote para as conexões HTTPS.
+
+## Módulos e validação
+
+O servidor importa a fachada `elo_integration_tools.py`. As implementações em
+`ultron_core/integrations` não devem importar o registro de ferramentas.
+Na interface, `frontend/src/main.ts` conecta eventos aos cartões de `hud/`.
+Navegação musical, preferências do microfone e avisos ficam em
+`music-navigation.ts`, `mic-preferences.ts` e `notice.ts`.
+O controlador em `planetary-map-hud.ts` libera o renderizador e os eventos
+quando o cartão fecha ou sai do DOM.
+
+Em um clone limpo no Windows, com Python 3.12 e Node 22, execute os comandos
+na raiz em uma sessão PowerShell dedicada. Pare na primeira falha.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+npm.cmd --prefix frontend ci
+$env:ELO_DATA_DIR = Join-Path $env:TEMP ("ultron-qa-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $env:ELO_DATA_DIR | Out-Null
+npm.cmd --prefix frontend run build
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py'
+node --test --test-concurrency=1 tests/*.test.mjs
+git diff --check
+```
+
+Use dados de teste e provedores simulados. A pasta temporária não bloqueia
+a rede. Não rode o build Android simultaneamente aos testes Node.
+Confira as duas personas, reconexão, permissões e áudio em 1280 × 720 e
+390 × 844. Antes da distribuição, valide a instalação e a atualização em
+Windows limpo. Confira se as preferências permanecem após a atualização.
+
+## Reversão
+
+Em uma árvore limpa, crie uma branch de correção com `git switch -c fix/retorno`.
+Use `git revert <hash>` no commit causador. Se várias alterações dependerem
+umas das outras, reverta primeiro a mais recente. Repita a validação acima.
+Para voltar ao aplicativo anterior, preserve os dados locais separadamente
+e use o último instalador validado. Não envie o perfil junto com o código.
