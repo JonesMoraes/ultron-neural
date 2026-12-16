@@ -1,17 +1,50 @@
 """Opt-in stdio MCP, short-lived sessions; never starts a server at import."""
 import asyncio
 import hashlib
+import json
 import os
 import re
 import shutil
 import tempfile
 import threading
+import urllib.error
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
 
 NOTION_MCP_URL = 'https://mcp.notion.com/mcp'
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Nunca segue redirecionamentos: o token só pode ir para o endereço salvo."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def probe_remote_endpoint(url, token='', timeout=10):
+    """Descobre o status HTTP real de um MCP remoto.
+
+    O SDK MCP esconde 401/404/5xx atrás de um erro genérico; esta sonda faz o
+    mesmo POST de inicialização para o ULTRON poder explicar a causa verdadeira.
+    Retorna o código HTTP ou None quando não há resposta (DNS, rede, TLS).
+    """
+    body = json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {
+        'protocolVersion': '2025-03-26', 'capabilities': {},
+        'clientInfo': {'name': 'ultron-probe', 'version': '1'}}}).encode('utf-8')
+    headers = {'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream'}
+    if token:
+        headers['Authorization'] = f'Bearer {token}'
+    request = urllib.request.Request(url, data=body, headers=headers, method='POST')
+    try:
+        with urllib.request.build_opener(_NoRedirect).open(request, timeout=timeout) as response:
+            return response.status
+    except urllib.error.HTTPError as exc:
+        return exc.code
+    except Exception:
+        return None
 
 
 def mcp_process_dirs(ident: str) -> tuple[Path, Path]:
@@ -212,12 +245,40 @@ class MCPRuntime:
                     if isinstance(failure, BaseExceptionGroup):
                         pending.extend(failure.exceptions)
                 if not details:
-                    return {'ok': False, 'code': 'connection_failed',
-                            'error': 'O servidor MCP remoto não respondeu. Confira o endereço HTTPS e a conexão.'}
+                    return self._classify_remote_failure(server)
             return self._connection_error(details)
         finally:
             if stderr is not None:
                 stderr.close()
+
+    @staticmethod
+    def _classify_remote_failure(server):
+        """Troca o erro genérico do SDK pela causa real, medida com uma sonda HTTP."""
+        url = str(server.get('url') or '').strip()
+        env = server.get('env') if isinstance(server.get('env'), dict) else {}
+        auth_env = str(server.get('auth_header_env') or '')
+        token = env.get(auth_env, '') if auth_env else ''
+        status = probe_remote_endpoint(url, token if isinstance(token, str) else '')
+        if status in (401, 403):
+            if token:
+                error = (f'O servidor recusou a credencial salva (HTTP {status}). '
+                         'Atualize o token no cofre do ULTRON.')
+            else:
+                error = (f'Este servidor remoto exige login (HTTP {status}) e não há credencial configurada. '
+                         'O ULTRON só faz login automático (OAuth) no Notion. Use a versão local deste MCP '
+                         'ou informe um token de acesso na engrenagem do cartão.')
+            return {'ok': False, 'code': 'authentication_failed', 'error': error}
+        if status in (404, 405, 410):
+            return {'ok': False, 'code': 'endpoint_not_found',
+                    'error': f'O endereço respondeu HTTP {status}: o caminho MCP parece incorreto ou o servidor foi desativado.'}
+        if status is None:
+            return {'ok': False, 'code': 'unreachable',
+                    'error': 'Não foi possível alcançar o servidor remoto (rede, DNS ou certificado). Confira a conexão e o endereço HTTPS.'}
+        if status >= 500:
+            return {'ok': False, 'code': 'connection_failed',
+                    'error': f'O servidor remoto está com erro interno (HTTP {status}). Tente novamente mais tarde.'}
+        return {'ok': False, 'code': 'connection_failed',
+                'error': 'O servidor MCP remoto não respondeu. Confira o endereço HTTPS e a conexão.'}
 
     @staticmethod
     def _connection_error(details):
@@ -333,6 +394,72 @@ class MCPRuntime:
             self._closed = True
 
 
+def _remote_url_candidates(server) -> list[str]:
+    """Endereços alternativos plausíveis: barra final e URL atual do diretório oficial."""
+    current = str(server.get("url") or "").strip()
+    found: list[str] = []
+
+    def add(value):
+        value = str(value or "").strip()
+        if value and value != current and value not in found:
+            found.append(value)
+
+    add(current.rstrip("/") if current.endswith("/") else current + "/")
+    ident = str(server.get("id") or "")
+    name = str(server.get("name") or "")
+    if ident.startswith("mcp-registry-") and len(name) >= 3:
+        try:
+            import mcp_registry
+            for entry in mcp_registry.search_servers(name).get("servers", []):
+                if entry.get("name") == name and entry.get("transport") == "streamable-http":
+                    add(entry.get("url"))
+        except Exception:
+            pass  # Sem rede ou diretório indisponível: segue só com as variações locais.
+    return found[:4]
+
+
+def _repair_remote_connection(ident: str, server: dict, result: dict) -> dict:
+    """Repara um MCP remoto: testa endereços alternativos e só salva o que responder."""
+    import elo_config
+
+    if result.get("ok") or result.get("code") not in {
+        "connection_failed", "endpoint_not_found", "unreachable", "timeout",
+    }:
+        return result  # Falhas de login/credencial não se resolvem trocando o endereço.
+    env = server.get("env") if isinstance(server.get("env"), dict) else {}
+    if any(isinstance(value, str) and value for value in env.values()):
+        return {**result, "repair_error": "Este MCP usa credenciais salvas; por segurança o ULTRON não troca o "
+                                          "endereço sozinho. Revise o endereço na engrenagem do cartão."}
+    candidates = []
+    for url in _remote_url_candidates(server):
+        try:
+            validate_mcp_endpoint(ident, url, server.get("auth_mode") or "", server.get("auth_header_env"))
+        except ValueError:
+            continue
+        candidates.append(url)
+    for url in candidates:
+        candidate = {**server, "url": url}
+        tested = MCPRuntime(lambda: [candidate]).test_connection(ident)
+        if not tested.get("ok"):
+            continue
+        with elo_config.LOCK:
+            latest = next((item for item in elo_config.get_runtime_mcp_servers() if item.get("id") == ident), None)
+            if latest != server:
+                return {"ok": False, "code": "configuration_changed",
+                        "error": "A configuração mudou durante o reparo. Teste novamente."}
+            public = elo_config.get_config()["mcp_servers"]
+            for item in public:
+                if item.get("id") == ident:
+                    item["url"] = url
+                    break
+            saved = elo_config.save_config({"mcp_servers": public})
+        return {**tested, "repaired": True, "config": saved}
+    tried = len(candidates)
+    return {**result, "repair_error": (
+        f"Testei o endereço salvo e {tried} alternativa{'s' if tried != 1 else ''} conhecida{'s' if tried != 1 else ''}; "
+        "nenhuma respondeu. O problema parece estar no servidor ou na sua conexão.")}
+
+
 def repair_mcp_connection(ident: str) -> dict:
     """Diagnose, try a known launcher repair, and save only after it responds."""
     import elo_config
@@ -342,7 +469,9 @@ def repair_mcp_connection(ident: str) -> dict:
     server = next((item for item in servers if item.get("id") == ident and item.get("enabled")), None)
     result = MCPRuntime(lambda: servers).test_connection(ident)
     code = result.get("code")
-    if server is None or server.get("url") or code not in {
+    if server is not None and server.get("url"):
+        return _repair_remote_connection(ident, server, result)
+    if server is None or code not in {
         "command_missing", "dependency_missing", "dependency_install_failed", "package_unavailable",
     }:
         return result

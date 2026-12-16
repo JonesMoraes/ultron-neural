@@ -1693,6 +1693,7 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
           if (saved && current) {
             current.command = saved.command;
             current.args = saved.args;
+            if (typeof saved.url === "string") current.url = saved.url;
             if (mcpInput) mcpInput.value = JSON.stringify(mcpList, null, 2);
           }
         }
@@ -1869,6 +1870,7 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
   let registryNextCursor = "";
   let registryQuery = "";
   let registryRequestId = 0;
+  let registryAutoLoading = false;
   let registrySearchTimer: ReturnType<typeof setTimeout> | null = null;
 
   async function loadOfficialMcpPresets(): Promise<void> {
@@ -1939,9 +1941,17 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
     const categoryFilter = mcpRegistryCategory?.value || "";
     const visible = registryResults.filter((entry) => (!transportFilter ||
       (transportFilter === "unsupported" ? !entry.install_supported : entry.transport === transportFilter)) &&
-      (!categoryFilter || entry.category === categoryFilter));
+      (!categoryFilter || entry.category === categoryFilter) &&
+      !mcpList.some((server) => server.id === entry.id));
     if (mcpRegistryEmpty) mcpRegistryEmpty.hidden = visible.length > 0 || registryResults.length === 0;
     if (mcpRegistryNext) mcpRegistryNext.hidden = !registryNextCursor;
+    // Se tudo o que a página trouxe já está instalado, busca a próxima para mostrar opções novas.
+    if (!visible.length && registryResults.length && registryNextCursor && !registryAutoLoading) {
+      registryAutoLoading = true;
+      setTimeout(() => {
+        void searchMcpRegistry(registryNextCursor, true).finally(() => { registryAutoLoading = false; });
+      }, 0);
+    }
     visible.forEach((entry) => {
       const alreadyAdded = mcpList.some((server) => server.id === entry.id);
       const card = document.createElement("article");
@@ -2003,6 +2013,11 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
     const query = (mcpMarketplaceSearch?.value || "").trim().toLowerCase();
     const category = mcpMarketplaceCategory?.value || "";
     const visible = OFFICIAL_MCP_PRESETS.filter((repo) => {
+      // Quem já está instalado sai do catálogo; a lista de instalados cuida de ativar, testar e reparar.
+      const installed = mcpList.some(
+        (s) => s.id === repo.id || s.name.toLowerCase() === repo.name.toLowerCase()
+      );
+      if (installed) return false;
       if (category && repo.category !== category) return false;
       if (!query) return true;
       const haystack = [repo.name, repo.description, repo.category, repo.package, repo.id]
@@ -2012,7 +2027,12 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
       return haystack.includes(query);
     });
 
-    if (mcpMarketplaceEmpty) mcpMarketplaceEmpty.hidden = visible.length > 0;
+    if (mcpMarketplaceEmpty) {
+      mcpMarketplaceEmpty.hidden = visible.length > 0;
+      mcpMarketplaceEmpty.textContent = !query && !category && OFFICIAL_MCP_PRESETS.length
+        ? "Todos os servidores do catálogo já estão instalados."
+        : "Nenhum servidor MCP corresponde à sua busca.";
+    }
 
     visible.forEach((repo) => {
       const existing = mcpList.find(
