@@ -98,6 +98,7 @@ test('appendMessage in main.ts renders formatted assistant markdown and toggles 
     conversationLogEl: logEl,
     chatPanelEl,
     activePersona: 'elo',
+    recentHistory: {cancel() {}},
     finalizeLiveStreaming: () => {},
     maybeTriggerAssistantHeadGesture: () => {},
     personaName: () => 'ULTRON',

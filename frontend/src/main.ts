@@ -7,6 +7,7 @@
  * States: "idle" | "listening" | "thinking" | "speaking"
  */
 
+import { createRecentHistory } from "./recent-history";
 import { createEventConnection } from "./event-connection";
 import { createPcmQueue } from "./live-pcm-queue";
 import { createMicrophoneMonitor } from "./microphone-monitor";
@@ -5205,6 +5206,11 @@ installParticleProjections();
 const actionEffects = installActionEffectsLayer();
 (window as unknown as { actionEffects: typeof actionEffects }).actionEffects = actionEffects;
 let activePersona:Persona=getStartupPersona();
+const recentHistory = createRecentHistory(() => activePersona, turns => {
+  conversationLogEl.replaceChildren();
+  for (const turn of turns) appendMessage(turn.role, turn.text, null, true);
+});
+const loadRecentMemory = recentHistory.load;
 let activeChatProvider = 'gemini';
 let personaSwitching=false;
 let duoTarget: DuoTarget = "both";
@@ -5287,6 +5293,7 @@ function showPersona(persona:Persona) {
   activePersona=persona;orb.setPersona(persona);isFaceActive=false;
   if (typeof actionEffects !== 'undefined') actionEffects.setFaceMode(false);
   if (changed) {
+    recentHistory.cancel();
     clearAllHuds();
     if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent !== "undefined") {
       window.dispatchEvent(new CustomEvent("elo:close-all-huds", { detail: { target: "all", reason: "persona_switch" } }));
@@ -5460,6 +5467,7 @@ function setDuoCall(open: boolean): void {
   cancelDuoTurn();
   duoCallActive = open;
   duoTarget = "both";
+  recentHistory.cancel();
   duoConversation.reset();
   if (!currentAttachment) {
     chatInputEl.placeholder = open ? "Digite ou fale na sala…" : `Digite ou fale com ${personaName(activePersona)}...`;
@@ -5665,6 +5673,7 @@ function finalizeLiveStreaming(finalUserText?: string, finalAssistantText?: stri
 
 function streamLiveChunk(role: "user" | "assistant", chunk: string, replaceText?: string): void {
   if (!chunk && !replaceText) return;
+  recentHistory.cancel();
 
   if (role === "user") {
     // If assistant was streaming previously, finalize it
@@ -5726,6 +5735,7 @@ function appendMessage(
   fromHistory = false,
   speaker: Persona = activePersona
 ): void {
+  if (!fromHistory) recentHistory.cancel();
   finalizeLiveStreaming();
   if (role === "assistant" && text) {
     maybeTriggerAssistantHeadGesture(text, true);
@@ -7659,6 +7669,7 @@ let isClientUnloading = false;
 function teardownEloClient(): void {
   if (isClientUnloading) return;
   isClientUnloading = true;
+  recentHistory.cancel();
   stopPersonaHandoffPlayback();
   try {
     if (navigator.sendBeacon) {
@@ -7691,26 +7702,6 @@ function teardownEloClient(): void {
 
 window.addEventListener("pagehide", teardownEloClient);
 window.addEventListener("beforeunload", teardownEloClient);
-
-let memoryLoadId = 0;
-async function loadRecentMemory(): Promise<void> {
-  const requestedPersona = activePersona;
-  const loadId = ++memoryLoadId;
-  try {
-    const res = await fetch(`/api/memory/recent?persona=${requestedPersona}`);
-    if (!res.ok) return;
-    const data = (await res.json()) as { turns?: { role: "user" | "assistant"; text: string }[] };
-    if (requestedPersona !== activePersona || loadId !== memoryLoadId) return;
-    if (Array.isArray(data.turns)) {
-      conversationLogEl.innerHTML = "";
-      for (const turn of data.turns) {
-        appendMessage(turn.role, turn.text, null, true);
-      }
-    }
-  } catch {
-    // ignora silenciosamente se o endpoint não estiver pronto
-  }
-}
 
 // ── Boot ───────────────────────────────────────────────────────────────────
 setConnected(false);

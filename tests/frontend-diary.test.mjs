@@ -23,6 +23,7 @@ function context(fetch) {
     renderDiaryList(){}, updateDiaryNotificationBadge(){}, refreshDiaryBadgeSilently(){}, renderMarkdown: text => text, personaName: name => name,
     document:{documentElement:{dataset:{}},getElementById:()=>null,querySelector:()=>null},
     orb:{setPersona(){}},isFaceActive:false,chatInputEl:{placeholder:''},diaryDrawerEl:null,duoCallActive:false,
+    recentHistory: {cancel() {}},
     telemetry:{resetScan(){}},clearCardTimers(){},hudSearchCard:{},hudClockCard:{},hudFileActionCard:{},hudSportsCard:{},
     hudSearchContainer:null,hudClockContainer:null,hudFileActionContainer:null,hudSportsContainer:null,
     hudMediaContainer:{innerHTML:'old-persona-private-HUD',classList:{remove(){}}},
