@@ -7,6 +7,7 @@
  * States: "idle" | "listening" | "thinking" | "speaking"
  */
 
+import { readMicProtection, saveMicProtection } from "./mic-preferences";
 import { navigateTrack, type MusicTrack } from "./music-navigation";
 import { createCaptureHandler } from "./capture-events";
 import { createRecentHistory } from "./recent-history";
@@ -5528,7 +5529,7 @@ async function toggleMuted(): Promise<void> {
   }
 }
 
-let isMicProtectedMode = localStorage.getItem("elo_mic_mode") === "protected";
+let isMicProtectedMode = readMicProtection();
 
 function updateMicModeUI(): void {
   if (!micModeButtonEl || !micModeLabelEl) return;
@@ -5556,7 +5557,7 @@ function applyMicProtectedMode(protectedMode: boolean, notifySound = true): void
   const next = Boolean(protectedMode);
   if (isMicProtectedMode !== next) {
     isMicProtectedMode = next;
-    localStorage.setItem("elo_mic_mode", isMicProtectedMode ? "protected" : "open");
+    saveMicProtection(isMicProtectedMode);
   }
   updateMicModeUI();
   if (liveWs && liveWs.readyState === WebSocket.OPEN) {
