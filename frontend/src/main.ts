@@ -7,6 +7,7 @@
  * States: "idle" | "listening" | "thinking" | "speaking"
  */
 
+import { createEventConnection } from "./event-connection";
 import { createPcmQueue } from "./live-pcm-queue";
 import { createMicrophoneMonitor } from "./microphone-monitor";
 import {
@@ -7330,30 +7331,14 @@ function toggleCameraMode(): void {
 }).toggleCameraMode = toggleCameraMode;
 
 // ── WebSocket with auto-reconnect ──────────────────────────────────────────
-let ws: WebSocket | null = null;
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-
-function connect(): void {
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
-
-  const previousSocket = ws;
-  const socket = new WebSocket(`${WS_URL}?persona=${activePersona}`);
-  ws = socket;
-  previousSocket?.close();
-
-  socket.addEventListener("open", () => {
-    if (ws !== socket) return;
+const eventConnection = createEventConnection({
+  open: () => new WebSocket(`${WS_URL}?persona=${activePersona}`),
+  retryMs: RECONNECT_INTERVAL_MS,
+  onOpen() {
     setConnected(true);
-    if (typeof currentMusicTrack !== "undefined" && currentMusicTrack && typeof syncMusicStateToBackend === "function") {
-      syncMusicStateToBackend(isMusicPlaying, currentMusicTrack);
-    }
-  });
-
-  socket.addEventListener("message", (event: MessageEvent) => {
-    if (ws !== socket) return;
+    if (currentMusicTrack) syncMusicStateToBackend(isMusicPlaying, currentMusicTrack);
+  },
+  onMessage(event: MessageEvent) {
     try {
       const data = JSON.parse(event.data as string) as {
         persona?: Persona;
@@ -7671,44 +7656,20 @@ function connect(): void {
     } catch {
       // ignore malformed messages
     }
-  });
-
-  socket.addEventListener("close", () => {
-    if (ws !== socket) return;
+  },
+  onClose() {
     setConnected(false);
-    if (!liveActive) {
-      applyState("idle");
-    }
-    scheduleReconnect();
-  });
-
-  socket.addEventListener("error", () => {
-    if (ws !== socket) return;
-    // error is always followed by close â€” handled there
-    setConnected(false);
-  });
-}
-
+    if (!liveActive) applyState("idle");
+  },
+  onError() { setConnected(false); },
+});
+const { connect } = eventConnection;
 let isClientUnloading = false;
-
-function scheduleReconnect(): void {
-  if (isClientUnloading || reconnectTimer) return;
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = null;
-    if (!isClientUnloading) {
-      connect();
-    }
-  }, RECONNECT_INTERVAL_MS);
-}
 
 function teardownEloClient(): void {
   if (isClientUnloading) return;
   isClientUnloading = true;
   stopPersonaHandoffPlayback();
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
   try {
     if (navigator.sendBeacon) {
       const payload = new Blob([JSON.stringify({ closed: true })], { type: "application/json" });
@@ -7728,8 +7689,7 @@ function teardownEloClient(): void {
     stopMusic(true);
   } catch {}
   try {
-    ws?.close();
-    ws = null;
+    eventConnection.dispose();
   } catch {}
   try {
     closeUiSounds();

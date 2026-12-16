@@ -1,3 +1,4 @@
+import {loadModule} from './frontend-module.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -25,13 +26,37 @@ function fixture() {
     close(){this.listeners.close?.();}
     emit(data){this.listeners.message({data:JSON.stringify(data)});}
   }
-  const ctx=vm.createContext({WebSocket:Socket,WS_URL:'ws://127.0.0.1:18765/',activePersona:'jinx',
-    setConnected:value=>status.push(value),applyState(){},scheduleReconnect:()=>status.push('reconnect'),
+  const pending = new Map();
+  const {createEventConnection} = loadModule('event-connection', {
+    setTimeout(fn) { pending.set(fn, true); return fn; },
+    clearTimeout(fn) { pending.delete(fn); },
+  });
+  const ctx=vm.createContext({createEventConnection, RECONNECT_INTERVAL_MS:2000,
+    liveActive:false, currentMusicTrack:null, WebSocket:Socket,WS_URL:'ws://127.0.0.1:18765/',activePersona:'jinx',
+    setConnected:value=>status.push(value),applyState(){},
     clearTimeout(){},holoWorkspace:{message:data=>events.push(data)},
     hudEvents:createHudEventFilter(()=>0),showHolographicDiaryHud:data=>events.push(data),diaryDrawerEl:null});
-  vm.runInContext('let ws=null;let reconnectTimer=null;\n'+extract('function connect():','function scheduleReconnect()'),ctx);
-  return {ctx,sockets,events,status};
+  vm.runInContext(extract('const eventConnection =', 'function teardownEloClient') +
+    'globalThis.connection = eventConnection;', ctx);
+  ctx.connect = ctx.connection.connect;
+  return {ctx,sockets,events,status,pending};
 }
+
+test('closing twice schedules a single retry and shutdown cancels it', () => {
+  const {ctx,sockets,pending} = fixture();
+  ctx.connect();
+  sockets[0].close();
+  sockets[0].close();
+  assert.equal(pending.size, 1);
+  const [retry] = pending.keys();
+  retry();
+  assert.equal(sockets.length, 2);
+  sockets[1].close();
+  ctx.connection.dispose();
+  assert.equal(pending.size, 0);
+  retry();
+  assert.equal(sockets.length, 2);
+});
 test('HUD suppresses repeats across sockets but retains distinct updates and resets on persona change',()=>{
   let now = 0;
   const hud = createHudEventFilter(()=>now);
