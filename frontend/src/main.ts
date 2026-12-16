@@ -7,6 +7,8 @@
  * States: "idle" | "listening" | "thinking" | "speaking"
  */
 
+import { createPcmQueue } from "./live-pcm-queue";
+import { createMicrophoneMonitor } from "./microphone-monitor";
 import {
   type SmartHomeHudData,
   showHolographicSmartHome as renderSmartHome
@@ -5977,18 +5979,13 @@ let livePlaybackTime = 0;
 let liveActive = false;
 let liveServerReady = false;
 const connectPreRollPcm: string[] = [];
-let livePcmQueue: Int16Array[] = [];
-let liveQueuedSamples = 0;
+const pcmQueue = createPcmQueue(playLivePcmSamples);
 let liveActiveSources: AudioBufferSourceNode[] = [];
 let liveEndCallPending = false;
 let liveEndCallTimer: number | null = null;
-let liveTurnStartedSpeech = false;
-let liveFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let liveLastUserSpeechAt = 0;
 
 const LIVE_OUTPUT_RATE = 24_000;
-const LIVE_MIN_BUFFER_SAMPLES = 1920;
-const LIVE_INITIAL_PREROLL_SAMPLES = 3840;
 
 function measureLiveAssistantOutputRms(): number {
   if (!liveAnalyser || liveActiveSources.length === 0) return 0;
@@ -6009,11 +6006,7 @@ function measureLiveAssistantOutputRms(): number {
 }
 
 function interruptLivePlayback(): void {
-  if (liveFlushTimer !== null) {
-    clearTimeout(liveFlushTimer);
-    liveFlushTimer = null;
-  }
-  liveTurnStartedSpeech = false;
+  pcmQueue.reset();
   liveCaptureGuard?.notifyAssistantInterrupted();
   for (const s of liveActiveSources) {
     try {
@@ -6024,8 +6017,6 @@ function interruptLivePlayback(): void {
   }
   liveActiveSources = [];
   liveSpeechAudioEndTime = 0;
-  livePcmQueue = [];
-  liveQueuedSamples = 0;
   if (liveOutputAudioContext) {
     livePlaybackTime = liveOutputAudioContext.currentTime;
   }
@@ -6151,7 +6142,7 @@ function scheduleGracefulEndCall(): void {
   const checkFinish = () => {
     liveEndCallCheckTimer = null;
     if (!liveActive || !liveEndCallPending) return;
-    if (liveActiveSources.length === 0 && liveQueuedSamples === 0) {
+    if (liveActiveSources.length === 0 && pcmQueue.pending === 0) {
       performClose();
     } else {
       liveEndCallCheckTimer = setTimeout(checkFinish, 200);
@@ -6178,7 +6169,7 @@ function scheduleGracefulPersonaSwitch(next: Persona, handoffFrom: Persona = act
   if (pendingPersonaSwitch === next) return;
   pendingPersonaSwitch = next;
 
-  flushLivePcmQueue(true);
+  pcmQueue.flush();
 
   const performSwitch = () => {
     if (personaSwitchTimer !== null) {
@@ -6200,8 +6191,8 @@ function scheduleGracefulPersonaSwitch(next: Persona, handoffFrom: Persona = act
     personaSwitchCheckTimer = null;
     if (!liveActive || !pendingPersonaSwitch) return;
 
-    if (liveQueuedSamples > 0) {
-      flushLivePcmQueue(true);
+    if (pcmQueue.pending > 0) {
+      pcmQueue.flush();
     }
 
     const audioCtx = liveOutputAudioContext;
@@ -6210,7 +6201,7 @@ function scheduleGracefulPersonaSwitch(next: Persona, handoffFrom: Persona = act
       liveActiveSources.length > 0 &&
       (liveSpeechAudioEndTime <= 0 || audioClockNow < liveSpeechAudioEndTime + 0.05);
 
-    if (!isPlaying && liveQueuedSamples === 0) {
+    if (!isPlaying && pcmQueue.pending === 0) {
       setTimeout(performSwitch, 350);
     } else {
       personaSwitchCheckTimer = setTimeout(checkFinish, 100);
@@ -6223,73 +6214,10 @@ function scheduleGracefulPersonaSwitch(next: Persona, handoffFrom: Persona = act
   personaSwitchTimer = window.setTimeout(performSwitch, 8000);
 }
 
-function flushLivePcmQueue(force = false, padEnd = force): void {
-  if (liveFlushTimer !== null) {
-    clearTimeout(liveFlushTimer);
-    liveFlushTimer = null;
-  }
-
-  // Só exige o pre-roll inicial no começo real do turno; se o áudio oscilar no meio da fala,
-  // mantém o limiar contínuo menor para não re-engatilhar pausa artificial.
-  const requiredSamples = !liveTurnStartedSpeech
-    ? LIVE_INITIAL_PREROLL_SAMPLES
-    : LIVE_MIN_BUFFER_SAMPLES;
-
-  if (!force && liveQueuedSamples < requiredSamples) {
-    if (liveQueuedSamples > 0) {
-      liveFlushTimer = setTimeout(() => {
-        liveFlushTimer = null;
-        flushLivePcmQueue(true, false);
-      }, 90);
-    }
-    return;
-  }
-  if (liveQueuedSamples <= 0) return;
-
-  // Quando padEnd = true (turn_complete), adicionamos 1440 amostras (~60ms) de silêncio
-  // no final para garantir que o hardware de áudio e a Web Audio não cortem o último fonema
-  const paddingSamples = padEnd ? 1440 : 0;
-  const merged = new Int16Array(liveQueuedSamples + paddingSamples);
-  let offset = 0;
-  for (const chunk of livePcmQueue) {
-    merged.set(chunk, offset);
-    offset += chunk.length;
-  }
-
-  // Se é final de fala (padEnd=true), aplica fade out suave nos últimos 64 samples
-  if (padEnd && liveQueuedSamples >= 64 && merged.length > 1500) {
-    const fadeOutStart = liveQueuedSamples - 64;
-    for (let i = 0; i < 64; i += 1) {
-      const factor = 0.5 * (1 + Math.cos((Math.PI * i) / 64));
-      merged[fadeOutStart + i] = Math.round(merged[fadeOutStart + i] * factor);
-    }
-  }
-
-  const audibleSamples = liveQueuedSamples;
-  livePcmQueue = [];
-  liveQueuedSamples = 0;
-  liveTurnStartedSpeech = true;
-  playLivePcmSamples(merged, audibleSamples);
-}
-
-function queueLivePcm(base64Pcm: string): void {
-  const raw = base64ToArrayBuffer(base64Pcm);
-  const pcm = new Int16Array(raw);
-  if (pcm.length < 64) return;
-
-  livePcmQueue.push(pcm);
-  liveQueuedSamples += pcm.length;
-  flushLivePcmQueue();
-}
-
 function stopLiveConversation(): void {
   cancelDuoTurn();
   liveConnectSeq += 1;
-  if (liveFlushTimer !== null) {
-    clearTimeout(liveFlushTimer);
-    liveFlushTimer = null;
-  }
-  liveTurnStartedSpeech = false;
+  pcmQueue.reset();
   if (liveEndCallTimer !== null) {
     clearTimeout(liveEndCallTimer);
     liveEndCallTimer = null;
@@ -6379,8 +6307,6 @@ function stopLiveConversation(): void {
   liveOutputAudioContext = null;
   livePlaybackTime = 0;
   liveSpeechAudioEndTime = 0;
-  livePcmQueue = [];
-  liveQueuedSamples = 0;
   liveActiveSources = [];
 
   orb.setAnalyser(null);
@@ -6447,11 +6373,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         }, 1200);
       });
     }
-    let micTotalFrames = 0;
-    let micClipFrames = 0;
-    let micEchoFrames = 0;
-    let micAssistantFrames = 0;
-    let micLastTelemetryAt = performance.now();
+    const monitorMic = createMicrophoneMonitor(performance.now());
 
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     liveOutputAudioContext = new AudioCtx();
@@ -6609,7 +6531,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
           return;
         }
       } else if (data.type === "audio" && data.data) {
-        queueLivePcm(data.data);
+        pcmQueue.enqueue(new Int16Array(base64ToArrayBuffer(data.data)));
       } else if (data.type === "text" && data.text) {
         streamLiveChunk("assistant", data.text);
       } else if (data.type === "user_transcription" && data.text) {
@@ -6877,8 +6799,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         playSound("hud", 0.35);
       } else if (data.type === "turn_complete") {
         if(data.full_user)holoWorkspace.dismissCommand(String(data.full_user));
-        flushLivePcmQueue(true, true);
-        liveTurnStartedSpeech = false;
+        pcmQueue.finishTurn();
         finalizeLiveStreaming(data.full_user, data.full_assistant);
       } else if (data.type === "error") {
         liveFatalErrorReceived = true;
@@ -6965,37 +6886,20 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         liveLastUserSpeechAt = nowPerf;
       }
 
-      micTotalFrames += 1;
-      if (peak >= 0.98) micClipFrames += 1;
-      // Apenas computa vazamento de eco se NÃO estiver em Modo Protegido (Anti Retorno Mic),
-      // pois no modo protegido o áudio é zerado digitalmente (pcm=0) e não atinge o Gemini.
-      const isPhysicallySuppressed = isMicProtectedMode || Boolean(decision?.suppressed);
-      if (assistantSpeaking && !decision?.bargeInActive && !isPhysicallySuppressed) {
-        micAssistantFrames += 1;
-        if (rms > 0.080) micEchoFrames += 1;
-      }
-      if (nowPerf - micLastTelemetryAt >= 8000 && micTotalFrames >= 12) {
-        const clipRate = micClipFrames / micTotalFrames;
-        const echoLeak = !isPhysicallySuppressed && micAssistantFrames >= 20 && (micEchoFrames / micAssistantFrames) >= 0.60;
-        if (clipRate >= 0.12 || echoLeak) {
-          try {
-            liveWs.send(
-              JSON.stringify({
-                type: "audio_telemetry",
-                device_label: micLabel,
-                clipping_rate: Number(clipRate.toFixed(3)),
-                echo_leakage: echoLeak,
-                mic_protected: isMicProtectedMode,
-                sample_rate: liveInputAudioContext.sampleRate,
-              })
-            );
-          } catch {}
-        }
-        micTotalFrames = 0;
-        micClipFrames = 0;
-        micEchoFrames = 0;
-        micAssistantFrames = 0;
-        micLastTelemetryAt = nowPerf;
+      const report = monitorMic(nowPerf, {
+        peak, rms, assistantSpeaking, bargeIn: Boolean(decision?.bargeInActive),
+        suppressed: isMicProtectedMode || Boolean(decision?.suppressed),
+      });
+      if (report) {
+        try {
+          liveWs.send(JSON.stringify({
+            type: "audio_telemetry",
+            device_label: micLabel,
+            ...report,
+            mic_protected: isMicProtectedMode,
+            sample_rate: liveInputAudioContext.sampleRate,
+          }));
+        } catch {}
       }
 
       const inputRate = liveInputAudioContext.sampleRate;
