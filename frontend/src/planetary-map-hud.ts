@@ -1,6 +1,6 @@
 /**
  * 3D Holographic Planetary Map HUD
- * Jones Moraes - ULTRON Neural
+ * ULTRON Neural
  * 
  * Features:
  * - Interactive 3D Earth Globe rendered natively via Three.js WebGL.
@@ -41,7 +41,6 @@ export interface PlanetaryMapHudData {
 const GLOBE_RADIUS = 2.5;
 
 export class PlanetaryMapController {
-  private container: HTMLElement;
   private canvasWrap: HTMLElement;
   private streetWrap: HTMLElement;
   private googleWrap: HTMLElement;
@@ -60,16 +59,12 @@ export class PlanetaryMapController {
   private nightTexture: THREE.Texture | null = null;
   private dayTexture: THREE.Texture | null = null;
   private isNightView: boolean = false;
-  private isStreetView: boolean = false;
   private currentZoomLevel: number = 12; // Calibrado matematicamente para visão da cidade inteira em 1060x580
   
   private leafletMap: any = null;
   private leafletMarker: any = null;
-  private esriLayer: any = null;
-  private osmLayer: any = null;
   
   private animFrameId: number | null = null;
-  private lastTime: number = performance.now();
   
   // Navigation / Slerp animation
   private isTransitioning: boolean = false;
@@ -82,8 +77,6 @@ export class PlanetaryMapController {
   
   // Interaction
   private isPointerDown: boolean = false;
-  private pointerStartX: number = 0;
-  private pointerStartY: number = 0;
   private lastPointerX: number = 0;
   private lastPointerY: number = 0;
   private userInteracting: boolean = false;
@@ -100,7 +93,6 @@ export class PlanetaryMapController {
   constructor(card: HTMLElement, initialData: PlanetaryMapHudData) {
     this.card = card;
     this.currentLocation = initialData;
-    this.container = card.querySelector('.hud-planetary-canvas-container') as HTMLElement;
     this.canvasWrap = card.querySelector('.hud-planetary-canvas-wrap') as HTMLElement;
     this.streetWrap = card.querySelector('.hud-planetary-street-wrap') as HTMLElement;
     this.googleWrap = card.querySelector('.hud-planetary-google-wrap') as HTMLElement;
@@ -604,7 +596,7 @@ export class PlanetaryMapController {
 
     // 1. Esri World Imagery (High-Resolution Satellite Orthophoto)
     // 100% free, zero API key required, public CORS
-    this.esriLayer = L.tileLayer(
+    L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       {
         maxZoom: 19,
@@ -613,7 +605,7 @@ export class PlanetaryMapController {
     ).addTo(this.leafletMap);
 
     // 2. OpenStreetMap Street Reference / Labels Layer (Overlay for roads, street names, borders)
-    this.osmLayer = L.tileLayer(
+    L.tileLayer(
       'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',
       {
         maxZoom: 19,
@@ -675,8 +667,6 @@ export class PlanetaryMapController {
 
       const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
       const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-      this.pointerStartX = clientX;
-      this.pointerStartY = clientY;
       this.lastPointerX = clientX;
       this.lastPointerY = clientY;
     };
@@ -740,8 +730,6 @@ export class PlanetaryMapController {
 
   private startLoop(): void {
     const loop = (now: number) => {
-      const dt = (now - this.lastTime) / 1000;
-      this.lastTime = now;
 
       // 1. Handle Slerp Transition
       if (this.isTransitioning) {

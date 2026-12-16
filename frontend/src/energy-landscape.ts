@@ -397,7 +397,7 @@ export function createEnergyLandscape(scene:THREE.Scene) {
       motion=.82,
       camera?: THREE.PerspectiveCamera,
       headMotionPose?: { yaw: number; tilt: number; pitch: number },
-      speechKick?: number,
+      _speechKick?: number, // Retained for callers of the shared animation interface.
     ) {
       const vis = clamp01(visibility);
       const targetWaveWeight = backdropMode === 'waves' ? 1.0 : 0.0;
