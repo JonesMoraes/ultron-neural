@@ -7,6 +7,7 @@
  * States: "idle" | "listening" | "thinking" | "speaking"
  */
 
+import { createCaptureHandler } from "./capture-events";
 import { createRecentHistory } from "./recent-history";
 import { createEventConnection } from "./event-connection";
 import { createPcmQueue } from "./live-pcm-queue";
@@ -449,6 +450,12 @@ function clearAllHuds(options?: { preserveCelestial?: boolean }): void {
 // ── HUD Event Deduplication Guard ──────────────────────────────────────────
 const hudEvents = createHudEventFilter();
 const { isDuplicateHudEvent } = hudEvents;
+const handleCaptureEvent = createCaptureHandler({
+  isDuplicate: isDuplicateHudEvent,
+  camera: { start: startCameraMode, stop: stopCameraMode, toggle: toggleCameraMode },
+  screen: { start: startVisionMode, stop: stopVisionMode, toggle: toggleVisionMode },
+  microphone: enabled => applyMicProtectedMode(enabled ?? !isMicProtectedMode, true),
+});
 
 // ── Sound Effects Manager (Efeitos Sonoros Customizados de usuário) ───
 let isMutedGlobally = false;
@@ -2387,7 +2394,6 @@ interface SubagentHudData {
   output_tail?: string;
 }
 
-let activeSubagentTaskId: string | null = null;
 
 function _renderSubagentCardContent(card: HTMLElement, data: SubagentHudData): void {
   const percent = Math.max(0, Math.min(100, Number(data.percent) || 0));
@@ -2582,7 +2588,6 @@ function showHolographicSubagent(data: SubagentHudData): void {
     hudMediaExitTimer = null;
   }
 
-  activeSubagentTaskId = data.task_id;
   const card = document.createElement("div");
   card.className = "hud-subagent-card";
   card.setAttribute("data-task-id", data.task_id);
@@ -5984,7 +5989,6 @@ const pcmQueue = createPcmQueue(playLivePcmSamples);
 let liveActiveSources: AudioBufferSourceNode[] = [];
 let liveEndCallPending = false;
 let liveEndCallTimer: number | null = null;
-let liveLastUserSpeechAt = 0;
 
 const LIVE_OUTPUT_RATE = 24_000;
 
@@ -6686,41 +6690,8 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
       } else if (data.type === "song_title_hud") {
         const sData = data as unknown as { title?: string; artist?: string; duration?: number };
         showHolographicSongTitle(sData.title || "", sData.artist || "", sData.duration || 7);
-      } else if (data.type === "camera_toggle") {
-        const dObj = data as { action?: string; active?: boolean };
-        const act = dObj.action || (dObj.active !== undefined ? (dObj.active ? "enable" : "disable") : "toggle");
-        if (!isDuplicateHudEvent("camera_toggle", `camera_toggle:${act}`)) {
-          if (act === "enable" || act === "open" || act === "start") {
-            void startCameraMode();
-          } else if (act === "disable" || act === "close" || act === "stop") {
-            stopCameraMode();
-          } else {
-            toggleCameraMode();
-          }
-        }
-      } else if (data.type === "screen_vision_toggle" || data.type === "vision_toggle") {
-        const act = (data as { action?: string }).action || ((data as { active?: boolean }).active ? "start" : "stop");
-        if (!isDuplicateHudEvent("screen_vision_toggle", `screen_vision_toggle:${act}`)) {
-          if (act === "enable" || act === "open" || act === "start") {
-            void startVisionMode();
-          } else if (act === "disable" || act === "close" || act === "stop") {
-            stopVisionMode();
-          } else {
-            toggleVisionMode();
-          }
-        }
-      } else if (data.type === "mic_mode_toggle") {
-        const rawProtected = (data as { protected?: boolean; active?: boolean }).protected ?? (data as { active?: boolean }).active;
-        const act = (data as { action?: string }).action || (rawProtected === undefined ? "toggle" : (rawProtected ? "protected" : "open"));
-        if (!isDuplicateHudEvent("mic_mode_toggle", `mic_mode_toggle:${act}`)) {
-          if (act === "protected" || act === "enable" || act === "on") {
-            applyMicProtectedMode(true, true);
-          } else if (act === "open" || act === "disable" || act === "off") {
-            applyMicProtectedMode(false, true);
-          } else {
-            applyMicProtectedMode(!isMicProtectedMode, true);
-          }
-        }
+      } else if (handleCaptureEvent(data)) {
+        return;
       } else if (data.type === "face_morph") {
         const active = Boolean((data as { active?: boolean; enable?: boolean }).active ?? (data as { enable?: boolean }).enable);
         (window as unknown as { setFaceMorph: (active: boolean) => void }).setFaceMorph(active);
@@ -6881,10 +6852,6 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
       // Alexa-style Smart Ducking: atenua a música instantaneamente quando o usuário fala
       if (isMusicPlaying && musicAudioEl && !musicAudioEl.paused && decision?.isUserSpeech) {
         triggerUserSpeechDucking();
-      }
-
-      if (decision?.isUserSpeech) {
-        liveLastUserSpeechAt = nowPerf;
       }
 
       const report = monitorMic(nowPerf, {
@@ -7582,47 +7549,7 @@ const eventConnection = createEventConnection({
         showHolographicSongTitle(sData.title || "", sData.artist || "", sData.duration || 7);
         return;
       }
-      if (data.type === "camera_toggle") {
-        const camPayload = data as { action?: string; active?: boolean };
-        const act = camPayload.action || (camPayload.active === true ? "enable" : camPayload.active === false ? "disable" : "toggle");
-        if (!isDuplicateHudEvent("camera_toggle", `camera_toggle:${act}`)) {
-          if (act === "enable" || act === "open" || act === "start") {
-            void startCameraMode();
-          } else if (act === "disable" || act === "close" || act === "stop") {
-            stopCameraMode();
-          } else {
-            toggleCameraMode();
-          }
-        }
-        return;
-      }
-      if (data.type === "screen_vision_toggle" || data.type === "vision_toggle") {
-        const act = (data as { action?: string }).action || ((data as { active?: boolean }).active ? "start" : "stop");
-        if (!isDuplicateHudEvent("screen_vision_toggle", `screen_vision_toggle:${act}`)) {
-          if (act === "enable" || act === "open" || act === "start") {
-            void startVisionMode();
-          } else if (act === "disable" || act === "close" || act === "stop") {
-            stopVisionMode();
-          } else {
-            toggleVisionMode();
-          }
-        }
-        return;
-      }
-      if (data.type === "mic_mode_toggle") {
-        const rawProtected = (data as { protected?: boolean; active?: boolean }).protected ?? (data as { active?: boolean }).active;
-        const act = (data as { action?: string }).action || (rawProtected === undefined ? "toggle" : (rawProtected ? "protected" : "open"));
-        if (!isDuplicateHudEvent("mic_mode_toggle", `mic_mode_toggle:${act}`)) {
-          if (act === "protected" || act === "enable" || act === "on") {
-            applyMicProtectedMode(true, true);
-          } else if (act === "open" || act === "disable" || act === "off") {
-            applyMicProtectedMode(false, true);
-          } else {
-            applyMicProtectedMode(!isMicProtectedMode, true);
-          }
-        }
-        return;
-      }
+      if (handleCaptureEvent(data)) return;
       if (data.type === "face_morph") {
         const active = Boolean((data as { active?: boolean; enable?: boolean }).active ?? (data as { enable?: boolean }).enable);
         (window as unknown as { setFaceMorph: (active: boolean) => void }).setFaceMorph(active);
@@ -7902,15 +7829,6 @@ diaryFilterChipsEl?.addEventListener("click", (e) => {
   const cat = target.dataset.category || "all";
   switchDiaryCategory(cat);
 });
-
-function triggerEloVisualShockwave(targetEl: HTMLElement): void {
-  const wave = document.createElement("div");
-  wave.className = "elo-digital-shockwave";
-  targetEl.appendChild(wave);
-  setTimeout(() => {
-    wave.remove();
-  }, 550);
-}
 
 function setChatPanelCollapsed(collapsed: boolean, playSound = true): void {
   chatPanelEl.classList.toggle("is-collapsed", collapsed);

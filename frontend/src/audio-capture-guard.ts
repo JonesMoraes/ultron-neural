@@ -134,7 +134,6 @@ export function createAudioCaptureGuard(options: AudioCaptureGuardOptions = {}):
   let assistantPeakEnvelope = 0;
 
   let prevAssistantSpeaking = false;
-  let assistantSpeechStartedAt = 0;
   let assistantSpeechEndedAt = -10_000;
 
   let candidateStreakMs = 0;
@@ -151,7 +150,6 @@ export function createAudioCaptureGuard(options: AudioCaptureGuardOptions = {}):
   let speechHangoverUntil = 0;
   const speechHangoverMs = 780;
 
-  const onsetGuardMs = isWebcam ? 140 : 80;
   const echoTailMs = isWebcam ? 95 : 50;
   const strictEchoTailMs = 20;
   const sustainRequiredMs = isWebcam ? 130 : 75;
@@ -163,7 +161,6 @@ export function createAudioCaptureGuard(options: AudioCaptureGuardOptions = {}):
     couplingRatio = isWebcam ? 0.38 : 0.14;
     assistantPeakEnvelope = 0;
     prevAssistantSpeaking = false;
-    assistantSpeechStartedAt = 0;
     assistantSpeechEndedAt = -10_000;
     candidateStreakMs = 0;
     bargeInActive = false;
@@ -198,7 +195,6 @@ export function createAudioCaptureGuard(options: AudioCaptureGuardOptions = {}):
 
     // Detect assistant speaking edges
     if (assistantSpeaking && !prevAssistantSpeaking) {
-      assistantSpeechStartedAt = nowMs;
       candidateStreakMs = 0;
       speechActive = false;
       userPreRollBuffer = [];
