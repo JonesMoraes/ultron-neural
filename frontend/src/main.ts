@@ -7,6 +7,7 @@
  * States: "idle" | "listening" | "thinking" | "speaking"
  */
 
+import { createNotice } from "./notice";
 import { readMicProtection, saveMicProtection } from "./mic-preferences";
 import { navigateTrack, type MusicTrack } from "./music-navigation";
 import { createCaptureHandler } from "./capture-events";
@@ -4142,11 +4143,7 @@ function handleAgendaAndMuteWsEvent(data: Record<string, unknown>): boolean {
     const note = muted
       ? "Microfone silenciado — clique em Desmutar quando quiser falar"
       : "Microfone reativado";
-    errorEl.classList.add("is-info");
-    errorEl.textContent = note;
-    errorEl.style.opacity = "1";
-    if (errorTimer) clearTimeout(errorTimer);
-    errorTimer = setTimeout(() => { errorEl.style.opacity = "0"; }, 4000);
+    showNotice(note, 4000, true);
     return true;
   }
   return false;
@@ -5464,16 +5461,10 @@ function setMuted(muted: boolean): void {
 }
 
 // â”€â”€ Error toast â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-let errorTimer: ReturnType<typeof setTimeout> | null = null;
+const showNotice = createNotice(errorEl);
 
 function showError(msg: string): void {
-  errorEl.classList.remove("is-info");
-  errorEl.textContent = msg;
-  errorEl.style.opacity = "1";
-  if (errorTimer) clearTimeout(errorTimer);
-  errorTimer = setTimeout(() => {
-    errorEl.style.opacity = "0";
-  }, 4_000);
+  showNotice(msg, 4_000);
   if (msg.toLowerCase().includes("chave gemini") || msg.toLowerCase().includes("chave api") || msg.toLowerCase().includes("api key")) {
     window.dispatchEvent(new CustomEvent("elo:open-settings"));
   }
@@ -6637,15 +6628,9 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
       } else if (data.type === "weather_hud") {
         showHolographicWeather(data as unknown as WeatherHudData);
       } else if (data.type === "api_key_failover" && data.message) {
-        errorEl.textContent = String(data.message);
-        errorEl.style.opacity = "1";
-        if (errorTimer) clearTimeout(errorTimer);
-        errorTimer = setTimeout(() => { errorEl.style.opacity = "0"; }, 4_500);
+        showNotice(String(data.message), 4_500);
       } else if (data.type === "audio_quality_warning" && data.message) {
-        errorEl.textContent = String(data.message);
-        errorEl.style.opacity = "1";
-        if (errorTimer) clearTimeout(errorTimer);
-        errorTimer = setTimeout(() => { errorEl.style.opacity = "0"; }, 6_000);
+        showNotice(String(data.message), 6_000);
       } else if (data.type === "end_call") {
         scheduleGracefulEndCall();
       } else if (data.type === "tool_start") {
@@ -6659,12 +6644,9 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
         connectPreRollPcm.length = 0;
         const nextModel = String((data as { model?: string }).model || "");
         const fallbackFrom = String((data as { fallback_from?: string }).fallback_from || "");
-        errorEl.textContent = fallbackFrom && nextModel
+        showNotice(fallbackFrom && nextModel
           ? `Alternando voz Live para ${nextModel}...`
-          : "Reconectando canal de voz silenciosamente...";
-        errorEl.style.opacity = "1";
-        if (errorTimer) clearTimeout(errorTimer);
-        errorTimer = setTimeout(() => { errorEl.style.opacity = "0"; }, 3_500);
+          : "Reconectando canal de voz silenciosamente...", 3_500);
         orb.setState("thinking");
         statusEl.textContent = "reconectando...";
         statusEl.className = "state-connecting";
@@ -6736,10 +6718,7 @@ async function startLiveConversation(isAutoReconnect = false): Promise<void> {
           stopLiveConversation();
           liveAutoReconnectAttempts = attempt;
           const delayMs = attempt === 1 ? 1000 : 2200;
-          errorEl.textContent = `Conexão de voz oscilou; reconectando (${attempt}/2)...`;
-          errorEl.style.opacity = "1";
-          if (errorTimer) clearTimeout(errorTimer);
-          errorTimer = setTimeout(() => { errorEl.style.opacity = "0"; }, 3_000);
+          showNotice(`Conexão de voz oscilou; reconectando (${attempt}/2)...`, 3_000);
           liveReconnectTimer = setTimeout(() => {
             liveReconnectTimer = null;
             void startLiveConversation(true);
@@ -7499,10 +7478,7 @@ const eventConnection = createEventConnection({
         return;
       }
       if (data.type === "api_key_failover" && data.message) {
-        errorEl.textContent = String(data.message);
-        errorEl.style.opacity = "1";
-        if (errorTimer) clearTimeout(errorTimer);
-        errorTimer = setTimeout(() => { errorEl.style.opacity = "0"; }, 4_500);
+        showNotice(String(data.message), 4_500);
         return;
       }
       if (data.type === "end_call") {
@@ -7535,6 +7511,7 @@ let isClientUnloading = false;
 function teardownEloClient(): void {
   if (isClientUnloading) return;
   isClientUnloading = true;
+  showNotice.cancel();
   recentHistory.cancel();
   stopPersonaHandoffPlayback();
   try {
