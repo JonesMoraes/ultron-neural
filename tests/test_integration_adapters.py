@@ -1,3 +1,5 @@
+import ast
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -16,3 +18,16 @@ class IntegrationAdapters(unittest.TestCase):
         with patch.dict("sys.modules", {"elo_telegram_bot": None}):
             self.assertIn("internet", tools.start_telegram_gateway())
             self.assertIn("internet", tools.configure_telegram("test", "1"))
+
+    def test_adapters_do_not_import_registry_or_public_facade(self):
+        for module in (reasoning, telegram):
+            tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom):
+                    names = [node.module or ""]
+                elif isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                else:
+                    continue
+                for name in names:
+                    self.assertNotIn(name, {"elo_tools", "elo_integration_tools"})
