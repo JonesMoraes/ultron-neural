@@ -16,11 +16,16 @@ class PackagingPrivacy(unittest.TestCase):
     def test_rejects_private_sources_and_destinations(self):
         for path in ("CADERNO_DO_ELO/note.md", "tools/logs/test.txt", "config.dpapi",
                      "tools/native-host/com.openai.codexextension.json", ".env",
-                     "tools/local.sqlite", "docs/CHANGELOG_AGENTES.md"):
+                     "private.pem", "token.key", ".env.local", "state.db", "tools/local.sqlite", "docs/CHANGELOG_AGENTES.md"):
             with self.subTest(path=path):
                 self.assertFalse(self.keep((path, "safe")))
                 self.assertFalse(self.keep(("safe", path.replace("/", chr(92)))))
         self.assertTrue(self.keep(("frontend/dist/app.js", "frontend/dist/app.js")))
+
+    def test_only_certifi_bundle_can_ship_as_pem(self):
+        self.assertTrue(self.keep(("certifi/cacert.pem", "site-packages/certifi/cacert.pem")))
+        self.assertFalse(self.keep(("certifi/cacert.pem", "local/private.pem")))
+        self.assertFalse(self.keep(("tools/private.pem", "site-packages/certifi/cacert.pem")))
 
     def test_local_folders_are_not_collected_wholesale(self):
         for node in ast.walk(self.tree):

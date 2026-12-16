@@ -103,7 +103,13 @@ def _keep_runtime_toc_entry(entry):
         parts = set(path.split('/'))
         if parts.intersection({'caderno_do_elo', 'logs', '.agent-backup', '.git', 'node_modules'}):
             return False
-        if path.endswith(('.dpapi', '.log', '.sqlite', '.sqlite3', '.pem', '.pfx')):
+        if path.endswith(('.dpapi', '.log', '.sqlite', '.sqlite3', '.key', '.db', '.pfx')):
+            return False
+        if path.endswith('.pem') and not (
+            dest == 'certifi/cacert.pem' and src.endswith('/certifi/cacert.pem')
+        ):
+            return False
+        if path.split('/')[-1].startswith('.env.'):
             return False
         if path.split('/')[-1] in {'.env', 'com.openai.codexextension.json', 'handoff.md', 'changelog_agentes.md'}:
             return False
