@@ -55,6 +55,11 @@ export class PlanetaryMapController {
   private atmosphereMesh!: THREE.Mesh;
   private markerGroup!: THREE.Group;
   private flightArcGroup!: THREE.Group;
+  private readonly lifetime = new AbortController();
+  private readonly idleRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.0006);
+  private arcFrame?: number;
+  private arcTimer?: number;
+  private resizeTimer?: number;
   
   private nightTexture: THREE.Texture | null = null;
   private dayTexture: THREE.Texture | null = null;
@@ -340,15 +345,26 @@ export class PlanetaryMapController {
     }
   }
 
-  private drawFlightArc(p1: THREE.Vector3, p2: THREE.Vector3, rawP1: Vector3D, rawP2: Vector3D): void {
-    // Clear old arcs
-    while (this.flightArcGroup.children.length > 0) {
-      const child = this.flightArcGroup.children[0];
+  private clearFlightArc(): void {
+    if (this.arcFrame !== undefined) cancelAnimationFrame(this.arcFrame);
+    if (this.arcTimer !== undefined) clearTimeout(this.arcTimer);
+    this.arcFrame = this.arcTimer = undefined;
+    for (const child of [...this.flightArcGroup.children]) {
       this.flightArcGroup.remove(child);
-      if (child instanceof THREE.Mesh || child instanceof THREE.Line) {
-        child.geometry.dispose();
-      }
+      this.disposeObject(child);
     }
+  }
+
+  private disposeObject(child: THREE.Object3D): void {
+    if (child instanceof THREE.Mesh || child instanceof THREE.Line || child instanceof THREE.Points) {
+      child.geometry.dispose();
+      const materials = Array.isArray(child.material) ? child.material : [child.material];
+      for (const material of materials) material.dispose();
+    }
+  }
+
+  private drawFlightArc(p1: THREE.Vector3, p2: THREE.Vector3, rawP1: Vector3D, rawP2: Vector3D): void {
+    this.clearFlightArc();
 
     // Compute elevated midpoint
     const midPointRaw = computeFlightArcMidpoint(rawP1, rawP2, 1.38);
@@ -389,15 +405,9 @@ export class PlanetaryMapController {
       pulseMesh.position.copy(point);
 
       if (progress < 1 && this.flightArcGroup.children.includes(pulseMesh)) {
-        requestAnimationFrame(animatePhoton);
+        this.arcFrame = requestAnimationFrame(animatePhoton);
       } else {
-        // Fade out arc after arrival
-        setTimeout(() => {
-          if (this.flightArcGroup.children.includes(flightLine)) {
-            this.flightArcGroup.remove(flightLine);
-            this.flightArcGroup.remove(pulseMesh);
-          }
-        }, 3500);
+        this.arcTimer = window.setTimeout(() => this.clearFlightArc(), 3500);
       }
     };
     animatePhoton();
@@ -581,6 +591,7 @@ export class PlanetaryMapController {
     // Dynamically import Leaflet safely
     const L = (window as any).L || (await import('leaflet')).default || (await import('leaflet'));
 
+    if (this.lifetime.signal.aborted || this.leafletMap) return;
     this.streetWrap.innerHTML = '';
     const mapDiv = document.createElement('div');
     mapDiv.style.width = '100%';
@@ -625,7 +636,7 @@ export class PlanetaryMapController {
       icon,
     }).addTo(this.leafletMap);
 
-    setTimeout(() => {
+    this.resizeTimer = window.setTimeout(() => {
       if (this.leafletMap) {
         this.leafletMap.invalidateSize();
       }
@@ -697,25 +708,27 @@ export class PlanetaryMapController {
       }, 5000);
     };
 
-    canvas.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('mousemove', onPointerMove);
-    window.addEventListener('mouseup', onPointerUp);
+    const { signal } = this.lifetime;
+    canvas.addEventListener('mousedown', onPointerDown, { signal });
+    window.addEventListener('mousemove', onPointerMove, { signal });
+    window.addEventListener('mouseup', onPointerUp, { signal });
 
-    canvas.addEventListener('touchstart', onPointerDown, { passive: true });
-    window.addEventListener('touchmove', onPointerMove, { passive: true });
-    window.addEventListener('touchend', onPointerUp);
+    canvas.addEventListener('touchstart', onPointerDown, { signal, passive: true });
+    window.addEventListener('touchmove', onPointerMove, { signal, passive: true });
+    window.addEventListener('touchend', onPointerUp, { signal });
 
     // Wheel zoom
     canvas.addEventListener('wheel', (e: WheelEvent) => {
       e.preventDefault();
       this.zoomCamera(e.deltaY * 0.004);
-    }, { passive: false });
+    }, { signal, passive: false });
 
     // Window / Container resize
     const resizeObserver = new ResizeObserver(() => {
       this.handleResize();
     });
     resizeObserver.observe(this.canvasWrap);
+    signal.addEventListener("abort", () => resizeObserver.disconnect(), { once: true });
   }
 
   private handleResize(): void {
@@ -730,6 +743,15 @@ export class PlanetaryMapController {
 
   private startLoop(): void {
     const loop = (now: number) => {
+      if (!this.canvasWrap.isConnected) {
+        this.dispose();
+        if (activePlanetaryMapController === this) activePlanetaryMapController = null;
+        return;
+      }
+      if (this.canvasWrap.style.display === "none") {
+        this.animFrameId = requestAnimationFrame(loop);
+        return;
+      }
 
       // 1. Handle Slerp Transition
       if (this.isTransitioning) {
@@ -752,8 +774,7 @@ export class PlanetaryMapController {
         }
       } else if (!this.userInteracting) {
         // Subtle majestic idle rotation
-        const idleRot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.0006);
-        this.earthGroup.quaternion.multiplyQuaternions(idleRot, this.earthGroup.quaternion);
+        this.earthGroup.quaternion.multiplyQuaternions(this.idleRotation, this.earthGroup.quaternion);
       }
 
       // 2. Animate Marker Radar Pulse
@@ -778,7 +799,13 @@ export class PlanetaryMapController {
   }
 
   public dispose(): void {
-    if (this.animFrameId) {
+    if (this.lifetime.signal.aborted) return;
+    this.lifetime.abort();
+    if (this.userInteractTimeout !== null) clearTimeout(this.userInteractTimeout);
+    if (this.resizeTimer !== undefined) clearTimeout(this.resizeTimer);
+    this.clearFlightArc();
+    this.scene.traverse(child => this.disposeObject(child));
+    if (this.animFrameId !== null) {
       cancelAnimationFrame(this.animFrameId);
       this.animFrameId = null;
     }
