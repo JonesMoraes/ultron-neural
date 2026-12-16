@@ -7,6 +7,7 @@
  * States: "idle" | "listening" | "thinking" | "speaking"
  */
 
+import { navigateTrack, type MusicTrack } from "./music-navigation";
 import { createCaptureHandler } from "./capture-events";
 import { createRecentHistory } from "./recent-history";
 import { createEventConnection } from "./event-connection";
@@ -4159,15 +4160,6 @@ function handleAgendaAndMuteWsEvent(data: Record<string, unknown>): boolean {
 (window as unknown as { toggleAgendaDrawer: typeof toggleAgendaDrawer }).toggleAgendaDrawer = toggleAgendaDrawer;
 
 // ── Holographic Cyber Music Player Engine ──────────────────────────────────
-interface MusicTrack {
-  filename: string;
-  title: string;
-  artist: string;
-  size_mb?: number;
-  path?: string;
-  source_folder?: string;
-}
-
 interface MusicHudData {
   type?: "music_hud";
   action?:
@@ -4668,58 +4660,18 @@ function resumeMusic(): void {
   if (btn) btn.innerHTML = "⏸ Pausar";
 }
 
-async function skipToNextTrack(): Promise<void> {
-  const prevTrackKey = currentMusicTrack ? (currentMusicTrack.path || currentMusicTrack.filename) : "";
-  try {
-    const res = await fetch("/api/music/next", { method: "POST" });
-    if (res.ok) {
-      const data = await res.json() as { track?: MusicTrack | null; url?: string };
-      if (data.track) {
-        const nextKey = data.track.path || data.track.filename;
-        const wsAlreadySwitched = Boolean(
-          currentMusicTrack &&
-          (currentMusicTrack.path || currentMusicTrack.filename) === nextKey &&
-          nextKey !== prevTrackKey
-        );
-        if (!wsAlreadySwitched) {
-          playMusicTrack(data.track, data.url);
-        }
-        return;
-      }
-      if (data.track === null) {
-        stopMusic();
-      }
-    }
-  } catch (err) {
-    console.warn("Erro ao avançar faixa:", err);
-  }
+const musicPlayer = {
+  current: () => currentMusicTrack,
+  play: playMusicTrack,
+  stop: stopMusic,
+};
+
+function skipToNextTrack(): Promise<void> {
+  return navigateTrack("next", musicPlayer);
 }
 
-async function skipToPreviousTrack(): Promise<void> {
-  const prevTrackKey = currentMusicTrack ? (currentMusicTrack.path || currentMusicTrack.filename) : "";
-  try {
-    const res = await fetch("/api/music/prev", { method: "POST" });
-    if (res.ok) {
-      const data = await res.json() as { track?: MusicTrack | null; url?: string };
-      if (data.track) {
-        const nextKey = data.track.path || data.track.filename;
-        const wsAlreadySwitched = Boolean(
-          currentMusicTrack &&
-          (currentMusicTrack.path || currentMusicTrack.filename) === nextKey &&
-          nextKey !== prevTrackKey
-        );
-        if (!wsAlreadySwitched) {
-          playMusicTrack(data.track, data.url);
-        }
-        return;
-      }
-      if (data.track === null) {
-        stopMusic();
-      }
-    }
-  } catch (err) {
-    console.warn("Erro ao retroceder faixa:", err);
-  }
+function skipToPreviousTrack(): Promise<void> {
+  return navigateTrack("prev", musicPlayer);
 }
 
 function repeatCurrentTrack(): void {
@@ -4732,21 +4684,7 @@ function repeatCurrentTrack(): void {
   syncMusicStateToBackend(true, currentMusicTrack);
 }
 
-(window as unknown as {
-  skipToNextTrack: typeof skipToNextTrack;
-  skipToPreviousTrack: typeof skipToPreviousTrack;
-  repeatCurrentTrack: typeof repeatCurrentTrack;
-}).skipToNextTrack = skipToNextTrack;
-(window as unknown as {
-  skipToNextTrack: typeof skipToNextTrack;
-  skipToPreviousTrack: typeof skipToPreviousTrack;
-  repeatCurrentTrack: typeof repeatCurrentTrack;
-}).skipToPreviousTrack = skipToPreviousTrack;
-(window as unknown as {
-  skipToNextTrack: typeof skipToNextTrack;
-  skipToPreviousTrack: typeof skipToPreviousTrack;
-  repeatCurrentTrack: typeof repeatCurrentTrack;
-}).repeatCurrentTrack = repeatCurrentTrack;
+Object.assign(window, { skipToNextTrack, skipToPreviousTrack, repeatCurrentTrack });
 
 function stopMusic(fromUnload = false): void {
   const hadTrackOrAudio = Boolean(

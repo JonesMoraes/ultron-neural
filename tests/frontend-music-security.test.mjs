@@ -1,3 +1,4 @@
+import {loadModule} from './frontend-module.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
@@ -208,6 +209,7 @@ function setupPlaybackEngine(t, { track = null, tracksList = [], nextResponse = 
     },
   });
 
+  w.navigateTrack = loadModule('music-navigation', {fetch: w.fetch}).navigateTrack;
   w.eval(block);
   return { w, mockAudio, fetchCalls };
 }
@@ -310,3 +312,14 @@ for (const [command, endpoint] of [['skipToNextTrack', 'next'], ['skipToPrevious
     assert.ok(mockAudio.pauseCount > 0);
   });
 }
+
+test('navigation plays the selected track directly and tolerates a failed request', async () => {
+  const played = [];
+  const player = {current: () => null, play: track => played.push(track.filename), stop: () => assert.fail()};
+  const {navigateTrack} = loadModule('music-navigation', {
+    fetch: async url => ({ok:url.endsWith('/prev'), json:async () => ({track:{filename:'previous.mp3'}})}),
+  });
+  await navigateTrack('next', player);
+  await navigateTrack('prev', player);
+  assert.deepEqual(played, ['previous.mp3']);
+});
