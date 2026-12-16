@@ -31,10 +31,28 @@ jobs:
           .\.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller
           npm.cmd --prefix frontend ci
           .\.venv\Scripts\python.exe -m unittest discover -s tests -p test_packaging_privacy.py
+      - name: Download baseline and verify release checksum
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $baseline = Join-Path $env:RUNNER_TEMP 'baseline'
+          $asset = 'Instalar_ULTRON_Neural-2.8.1.57.exe'
+          gh release download v2.8.1.57 --dir $baseline --pattern $asset --pattern ultron-update.json
+          if ($LASTEXITCODE) { throw 'Baseline download failed' }
+          $manifest = Get-Content "$baseline/ultron-update.json" -Raw | ConvertFrom-Json
+          $digest = (Get-FileHash "$baseline/$asset" -Algorithm SHA256).Hash
+          if ($manifest.version -ne '2.8.1.57' -or $manifest.asset -ne $asset -or $manifest.sha256 -ne $digest) {
+            throw 'Baseline release mismatch'
+          }
       - name: Build without publishing
         shell: pwsh
-        run: .\GERAR-ULTRON.ps1 -Instalador
-      - name: Verify install, reinstall and uninstall on disposable runner
+        run: |
+          $env:ULTRON_APP_VERSION = '2.8.1.65534'
+          @{ version = $env:ULTRON_APP_VERSION } | ConvertTo-Json | Set-Content ultron_version.json -Encoding utf8
+          .\GERAR-ULTRON.ps1 -Instalador
+      - name: Verify upgrade, preferences, startup, reinstall and uninstall on disposable runner
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -46,14 +64,49 @@ jobs:
           if ($files.Count -ne 1) { throw 'Expected one installer' }
           $app = Join-Path $env:LOCALAPPDATA 'Programs/UltronNeural'
           if (Test-Path $app) { throw 'Expected clean runner' }
+          Invoke-TestInstaller "$env:RUNNER_TEMP/baseline/Instalar_ULTRON_Neural-2.8.1.57.exe"
+          $versionFile = Join-Path $app '_internal/ultron_version.json'
+          if ((Get-Content $versionFile -Raw | ConvertFrom-Json).version -ne '2.8.1.57') { throw 'Baseline not installed' }
+          $profileDir = Join-Path $env:LOCALAPPDATA 'EloCommercial'
+          New-Item -ItemType Directory -Force $profileDir | Out-Null
+          $settings = Join-Path $profileDir 'config.json'
+          @{ app_settings = @{ voice = 'Kore'; thinking_level = 'LOW' }; permissions = @{ terminal = $false } } |
+            ConvertTo-Json -Depth 4 | Set-Content $settings -Encoding utf8
+          function Assert-TestPreferences {
+            $saved = Get-Content $settings -Raw | ConvertFrom-Json
+            if ($saved.app_settings.voice -ne 'Kore' -or $saved.app_settings.thinking_level -ne 'LOW' -or $saved.permissions.terminal -isnot [bool] -or $saved.permissions.terminal) {
+              throw 'Synthetic preferences changed'
+            }
+          }
           foreach ($pass in 1..2) {
             Invoke-TestInstaller $files[0].FullName
+            Assert-TestPreferences
+            if ((Get-Content $versionFile -Raw | ConvertFrom-Json).version -ne '2.8.1.65534') { throw 'Candidate not installed' }
             foreach ($asset in 'ULTRON.exe','_internal/frontend/dist/index.html','_internal/certifi/cacert.pem') {
               if (!(Test-Path (Join-Path $app $asset) -PathType Leaf)) { throw "Missing $asset" }
             }
             $private = Get-ChildItem -LiteralPath $app -Recurse -Force |
               Where-Object { $_.Name -match '^(CADERNO_DO_ELO|HANDOFF\.md|CHANGELOG_AGENTES\.md|\.agent-backup|\.env|.*\.(log|dpapi|sqlite3?))$' }
             if ($private) { throw 'Unexpected local data in installation' }
+          }
+          $desktop = Start-Process -FilePath "$app/ULTRON.exe" -WorkingDirectory $app -WindowStyle Hidden -PassThru
+          try {
+            $ready = $false
+            foreach ($attempt in 1..45) {
+              if ($desktop.HasExited) { throw "Desktop exited early ($($desktop.ExitCode))" }
+              try {
+                $page = Invoke-WebRequest 'http://127.0.0.1:13000/' -TimeoutSec 2 -NoProxy
+                if ($page.StatusCode -eq 200 -and $page.Content -match 'chat-input') {
+                  $ready = $true
+                  break
+                }
+              } catch { }
+              Start-Sleep -Seconds 1
+            }
+            if (!$ready) { throw 'Installed HUD did not respond' }
+            Assert-TestPreferences
+          } finally {
+            if (!$desktop.HasExited) { $desktop.Kill($true); $desktop.WaitForExit() }
           }
           $uninstallers = @(Get-ChildItem $app -Filter 'unins*.exe' -File)
           if ($uninstallers.Count -ne 1) { throw 'Expected one uninstaller' }
