@@ -5,7 +5,35 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import elo_memory
 import ws_server as server
-from ws_sessions import ClientSessions, PendingPersonaSwitch
+from ws_sessions import ClientSessions, LiveTurnLatency, PendingPersonaSwitch
+
+
+class LatencyTests(unittest.TestCase):
+    def test_last_transcript_to_first_audio(self):
+        timer = LiveTurnLatency()
+        with patch('ws_sessions.time.monotonic', side_effect=[1, 2, 2.25]):
+            timer.mark_input('voice')
+            timer.mark_input('voice')
+            timer.mark_audio()
+            timer.mark_audio()
+        self.assertEqual(timer.finish(), ('voice', 250))
+        self.assertEqual(timer.finish(), ('', 0))
+
+    def test_welcome_interruption_and_missing_audio_do_not_leak_between_turns(self):
+        timer = LiveTurnLatency()
+        timer.mark_audio()
+        timer.mark_input('voice')
+        self.assertEqual(timer.finish(), ('', 0))
+        timer.mark_input('voice')
+        timer.reset()
+        timer.mark_audio()
+        self.assertEqual(timer.finish(), ('', 0))
+        timer.mark_input('live_text')
+        self.assertEqual(timer.finish()[1], 0)
+        with patch('ws_sessions.time.monotonic', side_effect=[7, 7.5]):
+            timer.mark_input('live_text')
+            timer.mark_audio()
+        self.assertEqual(timer.finish(), ('live_text', 500))
 
 
 class SessionContracts(unittest.TestCase):

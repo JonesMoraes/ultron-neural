@@ -51,7 +51,7 @@ import { createDuoConversation, type DuoTarget } from "./duo-conversation";
 import "./style.css";
 import "./persona-theme.css";
 import "./settings.css";
-import { initSettings } from "./settings.ts";
+import { formatQuotaLatency, initSettings } from "./settings.ts";
 import { initFileActionApproval } from "./file-action-approval.ts";
 import "./second-brain.js";
 import { ultronSocketAddress } from "./ultron-remote-panel.js";
@@ -2259,7 +2259,7 @@ interface QuotaTelemetryHudData {
   };
   cost_usd?: number;
   cost_brl?: number;
-  avg_latency_ms?: number;
+  latency_by_source_ms?: Record<string, number>;
   active_key_preview?: string;
   formatted_report?: string;
 }
@@ -2293,7 +2293,7 @@ function showHolographicQuotaTelemetry(data: QuotaTelemetryHudData): void {
   const requests = data.daily?.total_requests || 0;
   const costUsd = typeof data.cost_usd === "number" ? data.cost_usd.toFixed(4) : "0.0000";
   const costBrl = typeof data.cost_brl === "number" ? data.cost_brl.toFixed(2) : "0.00";
-  const latency = data.avg_latency_ms ? `${data.avg_latency_ms} ms` : "Instantâneo";
+  const latency = formatQuotaLatency(data.latency_by_source_ms);
   const keyPreview = data.active_key_preview || "Configurada";
 
   const card = document.createElement("div");
@@ -2341,7 +2341,7 @@ function showHolographicQuotaTelemetry(data: QuotaTelemetryHudData): void {
         <div class="hud-quota-stat-box">
           <div class="hud-quota-stat-label">CHAVE ATIVA &amp; LATÊNCIA</div>
           <div class="hud-quota-stat-val is-key">${keyPreview}</div>
-          <div class="hud-quota-stat-sub">${requests} chamadas · Latência média: ${latency}</div>
+          <div class="hud-quota-stat-sub" title="Texto até a resposta completa. Live até o primeiro áudio, a partir do envio do texto ou da última transcrição de voz.">${requests} chamadas · Média em 5 min<br>${latency}</div>
         </div>
       </div>
     </div>
@@ -5310,7 +5310,7 @@ window.addEventListener('elo:config-updated', (event) => {
   applyPerformanceConfig(detail);
   showPersona(activePersona);
 });
-fetch('/api/config').then(response => response.ok ? response.json() : null).then(cfg => {
+const startupConfig = fetch('/api/config').then(response => response.ok ? response.json() : null).then(cfg => {
   if (cfg) {
     refreshExternalKeySummaries(cfg);
     if (typeof cfg?.reasoning?.chat_provider === 'string') {
@@ -5323,8 +5323,10 @@ fetch('/api/config').then(response => response.ok ? response.json() : null).then
   } else {
     syncGraphicsProfileToUiState();
   }
+  return cfg?.has_api_key === true;
 }).catch(() => {
   syncGraphicsProfileToUiState();
+  return false;
 });
 async function activatePersona(persona:Persona, handoffFrom: Persona | null = null) {
   if (personaSwitching || persona===activePersona) return;
@@ -5479,23 +5481,26 @@ function setConnected(ok: boolean): void {
   muteButtonEl.disabled = !ok;
 }
 
-async function refreshStatus(): Promise<void> {
+async function refreshStatus(): Promise<boolean> {
   try {
     const res = await fetch("/api/status");
-    if (!res.ok) return;
+    if (!res.ok) return false;
     const data = (await res.json()) as { state?: string; muted?: boolean };
     if (data.state) {
       applyState(data.state as OrbState);
     }
     if (typeof data.muted === "boolean") {
       setMuted(data.muted);
+      return !data.muted;
     }
   } catch {
-    // backend offline, keep UI defaults
+    // Keep the UI available when the backend is offline.
   }
+  return false;
 }
 
 async function toggleMuted(): Promise<void> {
+  startupVoiceCancelled = true;
   const nextMuted = muteButtonEl.getAttribute("aria-pressed") !== "true";
   try {
     const res = await fetch("/api/mute", {
@@ -7570,7 +7575,16 @@ window.addEventListener("beforeunload", teardownEloClient);
 setConnected(false);
 applyState("idle");
 setMuted(false);
-void refreshStatus();
+let startupVoiceCancelled = false;
+async function startDesktopVoice(): Promise<void> {
+  const [hasKey, unmuted] = await Promise.all([startupConfig, refreshStatus()]);
+  if (location.hash !== "#voice" || location.protocol !== "http:" ||
+      location.hostname !== "127.0.0.1" || window.top !== window || window.opener) return;
+  if (!hasKey || !unmuted || isMutedGlobally || startupVoiceCancelled ||
+      isClientUnloading || liveConnectSeq !== 0) return;
+  await startLiveConversation();
+}
+void startDesktopVoice();
 void loadRecentMemory();
 void fetchAgendaOverview();
 void refreshDiaryBadgeSilently();

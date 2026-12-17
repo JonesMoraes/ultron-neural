@@ -26,6 +26,7 @@ from commercial_paths import get_data_dir, persona_data_path
 _active_persona = ContextVar('memory_persona', default='elo')
 _locks = {}
 _locks_guard = threading.Lock()
+_operation = threading.local()
 
 
 def current_persona() -> str:
@@ -46,7 +47,10 @@ def persona_scope(persona: str):
 
 
 def _path(name: str) -> Path:
-    root = persona_data_path(get_data_dir() / 'memory', current_persona())
+    base = getattr(_operation, 'base', None)
+    if base is None:
+        base = get_data_dir() / 'memory'
+    root = persona_data_path(base, current_persona())
     return root / name if name else root
 
 
@@ -167,8 +171,16 @@ def _serialized(func):
     """Protege leitura/gravação concorrente da mesma persona neste processo."""
     @wraps(func)
     def wrapped(*args, **kwargs):
-        with _get_persona_lock():
-            return func(*args, **kwargs)
+        # Nested reads and writes must use the same data directory as the lock.
+        outermost = not hasattr(_operation, 'base')
+        if outermost:
+            _operation.base = get_data_dir() / 'memory'
+        try:
+            with _get_persona_lock():
+                return func(*args, **kwargs)
+        finally:
+            if outermost:
+                del _operation.base
     return wrapped
 
 # Limite de compactação automática balanceado (evita compactar toda hora e evita acúmulo/alucinação):
@@ -319,7 +331,6 @@ def calculate_active_context_tokens() -> int:
 @_serialized
 def record_turn(role: str, content: str, tool_calls: Optional[List[Dict[str, Any]]] = None) -> None:
     """Registra um turno de mensagem de forma contínua no vault de memória."""
-    ensure_dirs()
     turns = get_current_session_turns()
     timestamp = datetime.datetime.now().isoformat()
     tokens = estimate_tokens(content)

@@ -57,6 +57,35 @@ class ClientSessions:
         )
 
 
+class LiveTurnLatency:
+    """Track the last input and first audio in one Live session, without storing content."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.source = ""
+        self.started = None
+        self.first_audio = None
+
+    def mark_input(self, source: str):
+        if self.first_audio is None:
+            self.source = source
+            self.started = time.monotonic()
+
+    def mark_audio(self):
+        if self.first_audio is None:
+            self.first_audio = time.monotonic()
+
+    def finish(self) -> tuple[str, float]:
+        source = self.source
+        elapsed = 0.0
+        if self.started is not None and self.first_audio is not None:
+            elapsed = (self.first_audio - self.started) * 1000
+        self.reset()
+        return source, elapsed
+
+
 class PendingPersonaSwitch:
     """Uma solicitação por sessão, consumida no fim do turno, interrupção ou timeout."""
 

@@ -162,6 +162,7 @@ def record_request(
     latency_ms: float = 0.0,
     success: bool = True,
     error_code: str = "",
+    latency_source: str = "text",
 ) -> None:
     """Registra uma chamada de API nos contadores rolantes e no acumulador diário."""
     clean_model = str(model or "unknown").strip()
@@ -179,6 +180,7 @@ def record_request(
             "output": out,
             "total": tot,
             "latency": float(latency_ms or 0.0),
+            "latency_source": latency_source,
             "success": bool(success),
             "error": str(error_code or ""),
         })
@@ -341,7 +343,18 @@ def get_telemetry_summary() -> Dict[str, Any]:
             total_cost_usd = (inp * 0.00000010) + (out * 0.00000040)
         total_cost_brl = total_cost_usd * 5.75
 
-        recent_latencies = [item["latency"] for item in _rolling_history if item.get("latency", 0) > 0]
+        cutoff = time.time() - 300
+        samples = {"text": [], "live_text": [], "voice": []}
+        for item in _rolling_history:
+            source = item.get("latency_source")
+            if (source in samples and item["ts"] >= cutoff and item["success"]
+                    and item["latency"] > 0):
+                samples[source].append(item["latency"])
+        latency_by_source = {
+            source: round(sum(values) / len(values), 1)
+            for source, values in samples.items() if values
+        }
+        recent_latencies = [value for values in samples.values() for value in values]
         avg_latency_ms = round(sum(recent_latencies) / len(recent_latencies), 1) if recent_latencies else 0.0
 
         active_key_preview = "Não configurada"
@@ -364,6 +377,7 @@ def get_telemetry_summary() -> Dict[str, Any]:
             "cost_usd": round(total_cost_usd, 4),
             "cost_brl": round(total_cost_brl, 2),
             "avg_latency_ms": avg_latency_ms,
+            "latency_by_source_ms": latency_by_source,
             "active_key_preview": active_key_preview,
             "formatted_report": format_quota_report(),
         }

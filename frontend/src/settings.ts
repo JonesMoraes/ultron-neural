@@ -163,6 +163,18 @@ export async function openExternalUrlInBrowser(url: string): Promise<void> {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
+export function formatQuotaLatency(samples?: Record<string, number>): string {
+  const labels = {text: "Texto", live_text: "Texto no Live", voice: "Voz"};
+  const parts: string[] = [];
+  for (const [key, label] of Object.entries(labels)) {
+    const ms = samples?.[key];
+    if (typeof ms === "number" && Number.isFinite(ms) && ms > 0) {
+      parts.push(label + " " + ms.toLocaleString("pt-BR") + " ms");
+    }
+  }
+  return parts.length ? parts.join(" · ") : "Sem medições";
+}
+
 export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promise<SavedKeyTestResult[]>) {
   const settingsBtn = document.getElementById("settings-button") as HTMLButtonElement | null;
   const settingsDrawer = document.getElementById("settings-drawer") as HTMLDivElement | null;
@@ -910,7 +922,7 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
     const requests = data.daily?.total_requests || 0;
     const costUsd = typeof data.cost_usd === "number" ? data.cost_usd.toFixed(4) : "0.0000";
     const costBrl = typeof data.cost_brl === "number" ? data.cost_brl.toFixed(2) : "0.00";
-    const latency = data.avg_latency_ms ? `${data.avg_latency_ms} ms` : "Instantâneo";
+    const latency = formatQuotaLatency(data.latency_by_source_ms);
     const keyPreview = data.active_key_preview || "Configurada";
 
     const modelsList = Object.entries(data.daily?.by_model || {}).map(([modelName, mdata]: [string, any]) => {
@@ -949,7 +961,7 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
           <div class="telemetry-card">
             <div class="telemetry-card-label">CHAVE ATIVA &amp; LATÊNCIA</div>
             <div class="telemetry-card-val is-key">${keyPreview}</div>
-            <div class="telemetry-card-sub">${requests} chamadas · Latência média: ${latency}</div>
+            <div class="telemetry-card-sub" title="Texto até a resposta completa. Live até o primeiro áudio, a partir do envio do texto ou da última transcrição de voz.">${requests} chamadas · Média em 5 min<br>${latency}</div>
           </div>
         </div>
 

@@ -34,6 +34,18 @@ class MemoryTests(unittest.TestCase):
         self.addCleanup(_restore)
         self.memory = importlib.import_module('elo_memory')
 
+    def test_turn_resolves_data_directory_once_and_releases_it_on_error(self):
+        with patch.object(self.memory, 'get_data_dir', wraps=self.memory.get_data_dir) as resolve:
+            self.memory.record_turn('user', 'primeiro')
+            resolve.assert_called_once_with()
+        with patch.object(self.memory, '_save_current_session_turns', side_effect=OSError('test')):
+            with self.assertRaises(OSError):
+                self.memory.record_turn('user', 'falha')
+        with tempfile.TemporaryDirectory() as other, patch.dict(os.environ, {'ELO_DATA_DIR': other}):
+            self.assertEqual(self.memory.get_current_session_turns(), [])
+            self.memory.record_turn('user', 'outro')
+        self.assertEqual([t['content'] for t in self.memory.get_current_session_turns()], ['primeiro'])
+
     def test_personas_keep_distinct_persistent_turns(self):
         for persona in ('elo', 'jinx'):
             with self.memory.persona_scope(persona):

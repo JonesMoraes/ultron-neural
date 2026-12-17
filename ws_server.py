@@ -26,7 +26,7 @@ import sys
 
 import ws_http_routes
 import ws_hud
-from ws_sessions import ClientSessions, PendingPersonaSwitch
+from ws_sessions import ClientSessions, LiveTurnLatency, PendingPersonaSwitch
 import threading
 import time
 import unicodedata
@@ -300,6 +300,7 @@ class _ActiveLiveSession:
         self.loop = loop
         self.persona = 'jinx' if persona == 'jinx' else 'elo'
         self.send_lock = send_lock
+        self.latency = LiveTurnLatency()
 
     def inject_turns_threadsafe(self, turns: list[Any], turn_complete: bool = False) -> bool:
         if self.loop.is_closed():
@@ -307,11 +308,16 @@ class _ActiveLiveSession:
 
         async def _do() -> None:
             try:
+                async def send():
+                    if turn_complete:
+                        self.latency.mark_input("live_text")
+                    await self.session.send_client_content(turns=turns, turn_complete=turn_complete)
+
                 if self.send_lock is not None:
                     async with self.send_lock:
-                        await self.session.send_client_content(turns=turns, turn_complete=turn_complete)
+                        await send()
                 else:
-                    await self.session.send_client_content(turns=turns, turn_complete=turn_complete)
+                    await send()
                 logger.info(
                     "[live bridge] Injetados %d turnos (%s, turn_complete=%s) na sessão de voz ativa",
                     len(turns),
@@ -319,6 +325,8 @@ class _ActiveLiveSession:
                     turn_complete,
                 )
             except Exception as e:
+                if turn_complete:
+                    self.latency.reset()
                 logger.debug("[live bridge] Falha ao injetar turnos: %s", e)
 
         asyncio.run_coroutine_threadsafe(_do(), self.loop)
@@ -1792,6 +1800,7 @@ async def _run_live_session_once(
                                 _observe_memory_fact(text, persona)
                                 elo_memory.record_turn("user", "[Live] " + text)
                                 async with send_lock:
+                                    bridge.latency.mark_input("live_text")
                                     await session.send_realtime_input(text=text)
                         elif kind == "music_state":
                             try:
@@ -2073,6 +2082,7 @@ async def _run_live_session_once(
                             if msg.server_content:
                                 sc = msg.server_content
                                 if sc.interrupted:
+                                    bridge.latency.reset()
                                     typed_user_text = ''
                                     logger.info("[live gemini] ⚠️ INTERRUPTED recebido da Google (barge-in ou eco detectado)")
                                     set_state("listening")
@@ -2102,6 +2112,7 @@ async def _run_live_session_once(
                                 if getattr(sc, "input_transcription", None) and sc.input_transcription.text:
                                     u_text = normalize_live_user_transcription(sc.input_transcription.text)
                                     if u_text.strip():
+                                        bridge.latency.mark_input("voice")
                                         recent_turn_calls.clear()
                                     user_transcription_parts.append(u_text)
                                     last_user_utterance = normalize_live_user_transcription(''.join(user_transcription_parts).strip())
@@ -2123,6 +2134,7 @@ async def _run_live_session_once(
                                         if _is_live_thought_part(part):
                                             continue
                                         if part.inline_data and part.inline_data.data:
+                                            bridge.latency.mark_audio()
                                             if _current_state != "speaking":
                                                 set_state("speaking")
                                             audio_b64 = base64.b64encode(part.inline_data.data).decode("ascii")
@@ -2140,6 +2152,7 @@ async def _run_live_session_once(
                                             await ws.send(json.dumps({"type": "text", "text": part.text}))
 
                                 if sc.turn_complete:
+                                    latency_source, latency_ms = bridge.latency.finish()
                                     logger.info("[live gemini] ✅ Turno de fala concluído com sucesso")
                                     set_state("listening")
                                     full_u = ""
@@ -2192,7 +2205,8 @@ async def _run_live_session_once(
                                             model=model or "gemini-3.8-live",
                                             input_tokens=inp_tokens,
                                             output_tokens=out_tokens,
-                                            latency_ms=120.0,
+                                            latency_ms=latency_ms,
+                                            latency_source=latency_source,
                                             success=True,
                                         )
                                     except Exception as q_exc:

@@ -931,7 +931,7 @@ class GeminiTextChat:
 
         while True:
             try:
-                t0 = time.time()
+                t0 = time.monotonic()
                 response = self.chat.send_message(contents)
                 text = (response.text or "").strip()
                 active_model_name = getattr(self, "text_model", None) or getattr(self, "model", None) or TEXT_MODEL_FALLBACK_CHAIN[0]
@@ -941,7 +941,7 @@ class GeminiTextChat:
                     meta = getattr(response, "usage_metadata", None)
                     inp = getattr(meta, "prompt_token_count", 0) if meta else 0
                     out = getattr(meta, "candidates_token_count", 0) if meta else 0
-                    lat = (time.time() - t0) * 1000.0
+                    lat = (time.monotonic() - t0) * 1000.0
                     elo_quota_sentinel.record_request(
                         model=active_model_name,
                         input_tokens=inp,

@@ -83,6 +83,17 @@ class QuotaSentinelTests(unittest.TestCase):
         self.assertEqual(summary["avg_latency_ms"], 450.0)
         self.assertEqual(summary["daily"]["total_tokens"], 12000)
 
+    def test_recent_latency_separates_routes_and_excludes_missing_failed_and_stale(self):
+        with patch.object(self.sentinel.time, 'time', return_value=time.time() - 301):
+            self.sentinel.record_request("gemini-3.8-flash", latency_ms=8000)
+        for source, ms in [('text', 300), ('text', 500), ('voice', 0),
+                           ('voice', 250), ('live_text', 100)]:
+            self.sentinel.record_request("test", latency_source=source, latency_ms=ms)
+        self.sentinel.record_request("test", latency_ms=9500, success=False)
+        summary = self.sentinel.get_telemetry_summary()
+        self.assertEqual(summary['latency_by_source_ms'], {'text': 400, 'voice': 250, 'live_text': 100})
+        self.assertEqual(summary['avg_latency_ms'], 287.5)
+
     def test_tool_registration_and_aliases(self):
         """Verifica se as ferramentas de telemetria e projeção estão no registro oficial do Elo."""
         import elo_tools

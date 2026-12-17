@@ -946,6 +946,7 @@ def main(*, ports=None, hide_console: bool = False) -> int:
     else:
         local_app = Path.home() / '.config'
     profile_dir = local_app / 'EloCommercial' / 'app_profile'
+    url += "#voice"
     proc = None
     atexit.register(terminate_current_process_tree)
     atexit.register(remove_pid_file, os.getpid())
