@@ -1,16 +1,18 @@
 # HANDOFF - estado atual
 
-- **Data/hora:** 2026-12-15 19:41
-- **Agente:** Codex
+- **Data/hora:** 2026-12-18 17:05
+- **Agente:** Claude
 - **Dono da tarefa agora:** ninguém
-- **Branch / commit:** main / base remota 1992eea, HEAD local b89d62d
+- **Branch / commit:** chore/organizar-pasta / base main 7ef2e78 (tag backup-pre-organizacao-2026-12-18)
 
 ## Objetivo da tarefa
-Concluir os blocos do plano de refatoração do backend e verificar os contratos públicos.
+Organizar a pasta do projeto sem alterar código nem contratos. Antes: concluir os blocos do plano de refatoração do backend (Codex, 2026-12-15).
 
 ## Estado atual
 - Feito. Execução MCP e distribuição de eventos do HUD extraídas. As etapas estão descritas em docs/arquitetura/PLANO-REFATORACAO.md.
+- Feito (organização, fases 0 a 3). Caches removidos, previews do frontend em frontend/previews/, docs/ em subpastas (arquitetura, guias, operacao, historico) com índice em docs/README.md, AMBIENTE-ANDROID.txt em docs/guias/. Links de README.md, AGENTS.md e este arquivo ajustados.
 - Pendente. Acompanhar a CI da publicação, especialmente o teste de encerramento no Linux.
+- Pendente (organização). Fases 4 e 5 do plano: separar tests/ em py e js e mover módulos Python para ultron_core/. Exigem ajuste de CI, ultron.spec, instaladores e shims de reexport.
 
 ## Arquivos alterados
 - elo_tools.py e elo_mcp_tools.py preservam registro e encerramento do runtime. ws_server.py e ws_hud.py separam callbacks e distribuição.
