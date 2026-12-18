@@ -50,7 +50,7 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 
 - Dependências Python: `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` (Windows) ou `./.venv/bin/pip install -r requirements.txt` (Linux/macOS).
 - Build do frontend (`frontend/dist`): `cd frontend && npm run build && cd ..`
-- Iniciar o ULTRON: `.\.venv\Scripts\python.exe elo_desktop_app.py` (ou `INICIAR-ULTRON.cmd`).
+- Iniciar o ULTRON: `.\.venv\Scripts\python.exe elo_desktop_app.py` (ou `python ultron.py`).
 - Testes Python: `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"` (usar `ELO_DATA_DIR` temporário).
 - Testes Node: `node --test --test-concurrency=1 tests/js/*.test.mjs` (não rodar junto do build Android).
 - Android: `cd android && gradlew.bat assembleDebug` (JDK 17).

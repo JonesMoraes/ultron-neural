@@ -5,7 +5,7 @@
 ### Backend Python (Raiz do Projeto)
 | Arquivo | Responsabilidade |
 |---|---|
-| `web_gemini_server.py` | Ponto de entrada principal da aplicação (`ultron.spec` / `INICIAR-ULTRON.cmd`). Inicializa o backend, logging de falhas (`faulthandler`) e a janela dedicada da interface. |
+| `web_gemini_server.py` | Ponto de entrada principal da aplicação (`ultron.spec`). Inicializa o backend, logging de falhas (`faulthandler`) e a janela dedicada da interface. |
 | `elo_desktop_app.py` | Orquestrador desktop que gerencia os servidores locais, abre a janela dedicada do Chrome/Edge/Chromium em modo `--app` e encerra processos filhos ao fechar. |
 | `ws_server.py` | Coração da comunicação: servidor HTTP/REST (`13000` / `8765`), proxy WebSocket do Gemini Live (`18765` / `8766`) e barramento WebSocket de eventos holográficos (`18766` / `8767`). Conecta os callbacks de HUD de `elo_tools.py` para enviar eventos JSON em tempo real ao frontend. |
 | `elo_tools.py` | Registro central de mais de 150 ferramentas (`get_all_tools()`; o `TOOL_REGISTRY` também guarda aliases, como `navigate_diary`). A contagem atual sai de `tool_policy.get_capability_catalog()`. As ferramentas que o Elo e a Jinx podem chamar durante a conversa por voz ou texto (incluindo `computer_move_window`, previsão meteorológica multi-dias, Mapa Planetário 3D + Satélite e `open_chrome_chatgpt_extension`). |

@@ -31,10 +31,10 @@ Com o Git instalado, abra o PowerShell em uma pasta onde possa gravar os arquivo
 ```powershell
 git clone https://github.com/JonesMoraes/ultron-neural.git
 cd ultron-neural
-.\INICIAR-ULTRON.cmd
+python ultron.py
 ```
 
-Você também pode abrir `INICIAR-ULTRON.cmd` com dois cliques. O inicializador prepara o ambiente Python, instala as dependências do desktop e do reconhecimento facial, instala os pacotes do navegador e compila o HUD antes de abrir o app. Ele usa o WinGet quando precisa instalar Python, Node.js ou um navegador compatível. Não é necessário trocar de branch, ativar a `.venv`, executar comandos `pip`/`npm` ou configurar Java/Android para usar o desktop. Para a primeira preparação, use um Windows com acesso à internet.
+Você também pode abrir `ultron.py` com dois cliques; depois da primeira preparação, o atalho **ULTRON Neural** na Área de Trabalho abre o app sem janela de console. O `ultron.py` exige Python 3.12 ou superior (64-bit). O inicializador prepara o ambiente Python, instala as dependências do desktop e do reconhecimento facial, instala os pacotes do navegador e compila o HUD antes de abrir o app. Ele usa o WinGet quando precisa instalar Node.js ou um navegador compatível e só recompila o HUD quando o código da interface muda. Não é necessário trocar de branch, ativar a `.venv`, executar comandos `pip`/`npm` ou configurar Java/Android para usar o desktop. Para a primeira preparação, use um Windows com acesso à internet.
 
 Na primeira preparação do clone, o inicializador remove a edição anterior do ULTRON e recria os ambientes gerados do projeto. Nas próximas aberturas, reaproveita as dependências já instaladas.
 
@@ -43,10 +43,21 @@ Com o aplicativo aberto, vá a **Painel de Controle → IA & Provedores** e conf
 Para repetir a instalação limpa e acompanhar o progresso no PowerShell:
 
 ```powershell
-.\INICIAR-ULTRON.cmd --reinstalar
+python ultron.py --reinstalar
 ```
 
 O inicializador preserva os dados do perfil. Sobras do pacote anterior que podem conter sessões de MCP ficam em `%LOCALAPPDATA%\ULTRON-install-backup-*`.
+
+Comandos do inicializador:
+
+| Comando | O que faz |
+| --- | --- |
+| `python ultron.py` | Prepara o ambiente se preciso e abre o app. |
+| `python ultron.py setup` | Só prepara ambiente, dependências e HUD. Com `--check`, apenas informa as pendências. |
+| `python ultron.py build` | Recompila o HUD. |
+| `python ultron.py stop` | Encerra os serviços locais (portas 13000, 18765 e 18766). |
+| `python ultron.py daemon` | Executa o daemon 24h. |
+| `python ultron.py shortcut` | Recria o atalho na Área de Trabalho. |
 
 ## Atualizar e restaurar integrações
 

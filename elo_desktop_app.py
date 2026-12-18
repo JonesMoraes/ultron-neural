@@ -58,8 +58,14 @@ def create_desktop_shortcut() -> Path:
 
     frozen = getattr(sys, "frozen", False)
     root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-    target = Path(sys.executable) if frozen else root / "INICIAR-ULTRON.cmd"
-    if not target.is_file():
+    if frozen:
+        target, arguments, workdir = Path(sys.executable), "", Path(sys.executable).parent
+    else:
+        # Fonte: pythonw.exe (sem console) + ultron.py, o inicializador unico.
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        target = pythonw if pythonw.is_file() else Path(sys.executable)
+        arguments, workdir = f'"{root / "ultron.py"}"', root
+    if not target.is_file() or (not frozen and not (root / "ultron.py").is_file()):
         raise FileNotFoundError("Inicializador do ULTRON indisponível.")
 
     icon = _selected_jinx_icon(root / "frontend" / "dist")
@@ -74,7 +80,8 @@ def create_desktop_shortcut() -> Path:
             pending = Path(directory) / shortcut_path.name
             shortcut = automation.CreateShortcut(str(pending))
             shortcut.TargetPath = str(target)
-            shortcut.WorkingDirectory = str(target.parent)
+            shortcut.Arguments = arguments
+            shortcut.WorkingDirectory = str(workdir)
             shortcut.Description = "Abrir ULTRON Neural"
             if icon.is_file():
                 shortcut.IconLocation = f"{icon},0"
