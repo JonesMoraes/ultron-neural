@@ -12,7 +12,8 @@ Organizar a pasta do projeto sem alterar código nem contratos. Antes: concluir 
 - Feito. Execução MCP e distribuição de eventos do HUD extraídas. As etapas estão descritas em docs/arquitetura/PLANO-REFATORACAO.md.
 - Feito (organização, fases 0 a 3). Caches removidos, previews do frontend em frontend/previews/, docs/ em subpastas (arquitetura, guias, operacao, historico) com índice em docs/README.md, AMBIENTE-ANDROID.txt em docs/guias/. Links de README.md, AGENTS.md e este arquivo ajustados.
 - Pendente. Acompanhar a CI da publicação, especialmente o teste de encerramento no Linux.
-- Pendente (organização). Fases 4 e 5 do plano: separar tests/ em py e js e mover módulos Python para ultron_core/. Exigem ajuste de CI, ultron.spec, instaladores e shims de reexport.
+- Feito (organização, fechamento). GIT-SYNC.cmd, ATIVAR-HIPERVISOR.cmd e TESTAR-ANDROID.cmd foram para scripts/ (caminhos %~dp0 ajustados). docs/ESTRUTURA.md mapeia pastas e os 76 módulos Python por domínio.
+- Decisão (organização). Os módulos Python permanecem na raiz. Mover para ultron_core/ com shims manteria os 76 arquivos na raiz, e mover sem shims exige ajustar 13 módulos que usam __file__, launchers, ultron.spec, CI e 115 arquivos de teste. Tests/ também fica como está.
 
 ## Arquivos alterados
 - elo_tools.py e elo_mcp_tools.py preservam registro e encerramento do runtime. ws_server.py e ws_hud.py separam callbacks e distribuição.

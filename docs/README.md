@@ -2,6 +2,8 @@
 
 Organização atual de `docs/`. Os documentos de handoff ficam na raiz desta pasta porque scripts e testes dependem desses caminhos.
 
+Para o mapa de pastas e dos módulos Python, veja `ESTRUTURA.md`.
+
 ## Raiz de `docs/` (caminhos fixos)
 
 | Documento | Para que serve |
