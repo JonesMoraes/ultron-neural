@@ -30,7 +30,7 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 - HUDs: sanitize textos dinâmicos com `escapeHtml(...)` ou `textContent` contra XSS.
 - Após mudar código-fonte, execute na ordem: build do frontend se afetado, todos os testes Python e todos os testes Node; os comandos estão em `docs/DEVELOPMENT.md`.
 - Recompile o executável com PyInstaller somente quando o usuário pedir.
-- O daemon autônomo (`elo_daemon_24h.py`) é opt-in e separado do desktop; consulte [`docs/DAEMON-24H.md`](docs/DAEMON-24H.md) antes de habilitar serviços ou webhooks (`elo_whatsapp_bridge.py`, `elo_meta_bridge.py`). Não configure credenciais reais em arquivos versionados.
+- O daemon autônomo (`elo_daemon_24h.py`) é opt-in e separado do desktop; consulte [`docs/operacao/DAEMON-24H.md`](docs/operacao/DAEMON-24H.md) antes de habilitar serviços ou webhooks (`elo_whatsapp_bridge.py`, `elo_meta_bridge.py`). Não configure credenciais reais em arquivos versionados.
 
 ## Leitura condicional
 

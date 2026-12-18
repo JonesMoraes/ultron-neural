@@ -50,23 +50,23 @@ O inicializador preserva os dados do perfil. Sobras do pacote anterior que podem
 
 ## Atualizar e restaurar integrações
 
-- **Instalação por executável.** Consulte as [instruções de atualização](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/ATUALIZACOES.md) para localizar a opção disponível no seu app.
+- **Instalação por executável.** Consulte as [instruções de atualização](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/operacao/ATUALIZACOES.md) para localizar a opção disponível no seu app.
 - **Clone do Git.** Atualize a branch ativa com `git pull --ff-only` e abra novamente o inicializador.
 - **MCPs da instalação anterior.** Com o app fechado e o ambiente Python já preparado, execute `.\.venv\Scripts\python.exe scripts\restaurar_mcps.py`. O script importa conectores ausentes e preserva os já cadastrados.
 
 ## Desenvolvimento
 
-Consulte o [mapa de módulos e guia de validação](docs/FASE-2.md) para preparar
+Consulte o [mapa de módulos e guia de validação](docs/arquitetura/FASE-2.md) para preparar
 o ambiente, testar alterações, diagnosticar dependências e reverter uma mudança.
 
 ## Documentação
 
 | Assunto | Guia |
 | --- | --- |
-| Conectores e integrações | [MCPs](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/GUIA-MCP.md) |
-| Android e conexão com o Windows | [APK Android](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/ANDROID-APK.md) · [Acesso remoto](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/ACESSO-REMOTO.md) |
+| Conectores e integrações | [MCPs](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/guias/GUIA-MCP.md) |
+| Android e conexão com o Windows | [APK Android](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/ANDROID-APK.md) · [Acesso remoto](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/operacao/ACESSO-REMOTO.md) |
 | Código, build e testes | [Arquitetura](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/ARCHITECTURE.md) · [Desenvolvimento](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/DEVELOPMENT.md) |
 | Empacotamento e distribuição | [Gerar e verificar a distribuição](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/RECUPERACAO.md) |
-| Daemon autônomo opcional | [Daemon 24h](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/DAEMON-24H.md) |
+| Daemon autônomo opcional | [Daemon 24h](https://github.com/JonesMoraes/ultron-neural/blob/main/docs/operacao/DAEMON-24H.md) |
 
 O desktop usa `elo_desktop_app.py` e `ws_server.py`. O HUD fica em `frontend/src/`, o aplicativo Android em `android/` e os testes em `tests/`. Os identificadores `elo_*` e `ELO_*` preservam a compatibilidade com instalações anteriores.

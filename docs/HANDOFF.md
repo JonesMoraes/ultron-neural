@@ -9,7 +9,7 @@
 Concluir os blocos do plano de refatoração do backend e verificar os contratos públicos.
 
 ## Estado atual
-- Feito. Execução MCP e distribuição de eventos do HUD extraídas. As etapas estão descritas em docs/PLANO-REFATORACAO.md.
+- Feito. Execução MCP e distribuição de eventos do HUD extraídas. As etapas estão descritas em docs/arquitetura/PLANO-REFATORACAO.md.
 - Pendente. Acompanhar a CI da publicação, especialmente o teste de encerramento no Linux.
 
 ## Arquivos alterados
