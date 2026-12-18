@@ -11,7 +11,7 @@ O backend Python usa layout plano de propósito: os módulos ficam na raiz e se 
 | `tools/` | Ferramentas auxiliares: `browser-agent`, `codex-bridge`, `computer-use`, `remote-access`. |
 | `ultron_core/` | Camada de serviços compartilhada (`integrations/`). |
 | `skills/` | Skills do assistente. |
-| `tests/` | Testes Python (`test_*.py`) e Node (`*.test.mjs`). |
+| `tests/` | Testes Python (`test_*.py`) na raiz da pasta e testes Node (`*.test.mjs`) em `tests/js/`. |
 | `scripts/` | Scripts de apoio: handoff, Android, firewall, preparação do instalador, `GIT-SYNC.cmd`. |
 | `packaging/`, `Assets/` | Instalador e recursos de empacotamento. |
 | `docs/` | Documentação. Veja `docs/README.md`. |

@@ -61,7 +61,7 @@ $env:ELO_DATA_DIR = Join-Path $env:TEMP ("ultron-qa-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $env:ELO_DATA_DIR | Out-Null
 npm.cmd --prefix frontend run build
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py'
-node --test --test-concurrency=1 tests/*.test.mjs
+node --test --test-concurrency=1 tests/js/*.test.mjs
 git diff --check
 ```
 

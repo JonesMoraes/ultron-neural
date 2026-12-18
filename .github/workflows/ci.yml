@@ -122,7 +122,7 @@ jobs:
         working-directory: frontend
         run: npm run build
       - name: Run frontend security & UI tests
-        run: node --test tests/*.test.mjs
+        run: node --test tests/js/*.test.mjs
 
   publish-windows-release:
     name: Build and publish Windows installer

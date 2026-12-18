@@ -52,7 +52,7 @@ Este documento é a **fonte de verdade técnica** para qualquer assistente de IA
 - Build do frontend (`frontend/dist`): `cd frontend && npm run build && cd ..`
 - Iniciar o ULTRON: `.\.venv\Scripts\python.exe elo_desktop_app.py` (ou `INICIAR-ULTRON.cmd`).
 - Testes Python: `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"` (usar `ELO_DATA_DIR` temporário).
-- Testes Node: `node --test --test-concurrency=1 tests/*.test.mjs` (não rodar junto do build Android).
+- Testes Node: `node --test --test-concurrency=1 tests/js/*.test.mjs` (não rodar junto do build Android).
 - Android: `cd android && gradlew.bat assembleDebug` (JDK 17).
 - Executável: `.\.venv\Scripts\pyinstaller.exe --noconfirm --clean ultron.spec` (só quando o usuário pedir).
 - Lint: não há configurado neste projeto.

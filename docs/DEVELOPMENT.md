@@ -36,7 +36,7 @@
    - Você pode registrar um callback em `elo_tools.py` (seguindo o padrão de `_on_weather_hud`, `_on_music_hud`, `_on_blackboard_hud`) e conectá-lo em `ws_server.py`.
 2. **No Frontend ([`frontend/src/main.ts`](../frontend/src/main.ts) e [`frontend/src/style.css`](../frontend/src/style.css)):**
    - No listener do WebSocket de eventos em `frontend/src/main.ts`, adicione o tratamento para `msg.type === "meu_novo_hud"`.
-   - Sempre sanitize textos dinâmicos com `escapeHtml(...)` ou `textContent` para manter a segurança contra XSS (verifique os testes em `tests/frontend-*.test.mjs`).
+   - Sempre sanitize textos dinâmicos com `escapeHtml(...)` ou `textContent` para manter a segurança contra XSS (verifique os testes em `tests/js/frontend-*.test.mjs`).
    - Recompile o frontend:
      ```powershell
      cd frontend
@@ -65,7 +65,7 @@ cd ..
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
 
 # 3. Rode todos os testes de segurança e interface do Frontend:
-node --test tests/*.test.mjs
+node --test tests/js/*.test.mjs
 
 # 4. (Se o usuário pedir para atualizar o executável):
 .\.venv\Scripts\pyinstaller.exe --noconfirm --clean ultron.spec
