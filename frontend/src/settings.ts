@@ -1965,7 +1965,6 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
       }, 0);
     }
     visible.forEach((entry) => {
-      const alreadyAdded = mcpList.some((server) => server.id === entry.id);
       const card = document.createElement("article");
       card.className = "mcp-repo-card mcp-registry-card";
       card.setAttribute("data-registry-id", entry.id);
@@ -1986,8 +1985,8 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
         <div class="mcp-registry-meta"><strong>${escapeConatusHtml(entry.transport === "stdio" ? "Pacote" : "Endpoint")}</strong>: ${escapeConatusHtml(artifact)}
           ${credentials.length ? `<br/><strong>Variáveis exigidas</strong>: ${escapeConatusHtml(credentials.join(", "))}` : ""}</div>
         <p class="mcp-registry-support ${entry.install_supported ? "is-supported" : "is-unsupported"}">${escapeConatusHtml(entry.install_supported ? "Formato compatível; revise antes de instalar." : (entry.unsupported_reason || "Formato ainda não compatível."))}</p>
-        <div class="mcp-repo-footer"><span class="mcp-repo-tools">${alreadyAdded ? "Já adicionado ao ULTRON" : "Proveniência: Registry MCP"}</span>
-          <button class="mcp-btn-install" type="button" ${entry.install_supported ? "" : "disabled"} data-registry-install="${escapeConatusHtml(entry.id)}">${alreadyAdded ? "Reinstalar" : "Revisar e instalar"}</button></div>`;
+        <div class="mcp-repo-footer"><span class="mcp-repo-tools">Proveniência: Registry MCP</span>
+          <button class="mcp-btn-install" type="button" ${entry.install_supported ? "" : "disabled"} data-registry-install="${escapeConatusHtml(entry.id)}">Revisar e instalar</button></div>`;
       card.querySelector<HTMLButtonElement>("[data-registry-install]")?.addEventListener("click", () => openRegistryInstallDialog(entry));
       mcpRegistryGrid.appendChild(card);
     });
@@ -2047,11 +2046,7 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
     }
 
     visible.forEach((repo) => {
-      const existing = mcpList.find(
-        (s) => s.id === repo.id || s.name.toLowerCase() === repo.name.toLowerCase()
-      );
-      const isEnabled = Boolean(existing && existing.enabled);
-      const isInstalled = Boolean(existing);
+      // O catálogo só lista servidores ainda não instalados; ativar/reparar fica na lista de instalados.
       const shortVersion = String(repo.version || repo.detected_version || "")
         .replace(/^codex-cli\s+/i, "v")
         .trim();
@@ -2067,7 +2062,7 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
         : "contagem de ferramentas não verificada";
 
       const card = document.createElement("div");
-      card.className = `mcp-repo-card ${isEnabled ? "is-plugin-active" : ""}`;
+      card.className = "mcp-repo-card";
       card.setAttribute("data-preset-id", repo.id);
       card.innerHTML = `
         <div class="mcp-repo-header">
@@ -2078,10 +2073,6 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
           </div>
           <div class="mcp-repo-header-right">
             <span class="mcp-repo-badge">${escapeConatusHtml(repo.category)}</span>
-            <label class="mcp-toggle-switch" title="${isEnabled ? "Desativar" : "Ativar"} plugin ${escapeConatusHtml(repo.name)}">
-              <input type="checkbox" class="mcp-preset-toggle" ${isEnabled ? "checked" : ""} ${isInstalled ? "" : "disabled"} />
-              <span class="mcp-toggle-slider"></span>
-            </label>
           </div>
         </div>
         <p class="mcp-repo-desc">${escapeConatusHtml(repo.description)}</p>
@@ -2092,42 +2083,11 @@ export function initSettings(testLocalProviderKeys?: (repair?: boolean) => Promi
             </svg>
             ${toolsLabel}
           </span>
-          <button class="mcp-btn-install" type="button" data-install-preset="${escapeConatusHtml(repo.id)}" title="${isInstalled ? "Reinstalar ou reparar este servidor" : "Instalar este servidor"}">
-            ${isInstalled ? "Reinstalar" : "Instalar"}
+          <button class="mcp-btn-install" type="button" data-install-preset="${escapeConatusHtml(repo.id)}" title="Instalar este servidor">
+            Instalar
           </button>
         </div>
       `;
-
-      const toggleEl = card.querySelector<HTMLInputElement>(".mcp-preset-toggle");
-      toggleEl?.addEventListener("change", async () => {
-        const wantEnabled = toggleEl.checked;
-        const idx = mcpList.findIndex(
-          (s) => s.id === repo.id || s.name.toLowerCase() === repo.name.toLowerCase()
-        );
-        if (idx >= 0) {
-          mcpList[idx] = {
-            ...mcpList[idx],
-            command: repo.command,
-            args: [...repo.args],
-            enabled: wantEnabled,
-            tools_count: repo.tools_count,
-          };
-        } else if (wantEnabled) {
-          mcpList.push({
-            id: repo.id,
-            name: repo.name,
-            enabled: true,
-            url: repo.url || "",
-            auth_header_env: repo.auth_header_env || "",
-            command: repo.command,
-            args: [...repo.args],
-            env: repo.env ? { ...repo.env } : {},
-            tools_count: repo.tools_count,
-          });
-        }
-        renderMcpList();
-        await persistMcpListNow();
-      });
 
       const installBtn = card.querySelector<HTMLButtonElement>("[data-install-preset]");
       installBtn?.addEventListener("click", () => {
