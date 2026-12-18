@@ -1,9 +1,9 @@
 # HANDOFF - estado atual
 
-- **Data/hora:** 2026-12-18 17:05
+- **Data/hora:** 2026-12-18 18:05
 - **Agente:** Claude
 - **Dono da tarefa agora:** ninguém
-- **Branch / commit:** chore/organizar-pasta / base main 7ef2e78 (tag backup-pre-organizacao-2026-12-18)
+- **Branch / commit:** main / base 2c19198 (organização já mesclada; tag de backup backup-pre-organizacao-2026-12-18 aponta para 7ef2e78)
 
 ## Objetivo da tarefa
 Organizar a pasta do projeto sem alterar código nem contratos. Antes: concluir os blocos do plano de refatoração do backend (Codex, 2026-12-15).
