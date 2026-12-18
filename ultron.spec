@@ -90,6 +90,10 @@ a = Analysis(
         'torch', 'torchvision', 'torchaudio',
         'transformers', 'scipy', 'pandas',
         'pyarrow', 'bitsandbytes', 'accelerate', 'peft',
+        # Reconhecimento facial e opcional (dlib, fora do requirements.txt).
+        # Sem excluir, o PyInstaller importa o pacote e o build quebra quando
+        # face_recognition_models nao esta instalado.
+        'face_recognition', 'face_recognition_models', 'dlib',
     ],
     noarchive=False,
     optimize=0,
