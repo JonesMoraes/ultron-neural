@@ -15,9 +15,9 @@ Para o mapa de pastas e dos módulos Python, veja `ESTRUTURA.md`.
 | `CAPACIDADES.md` | Capacidades do produto. |
 | `ARCHITECTURE.md`, `DEVELOPMENT.md` | Arquitetura e guia de desenvolvimento. |
 | `PROMPT_TEMPLATE.md`, `CODEX_ECONOMY.md` | Apoio a agentes. |
-| `RECUPERACAO.md` | Recuperação do ambiente e build. |
+| `operacao/RECUPERACAO.md` | Recuperação do ambiente e build. |
 | `REQUISITOS_MINIMOS_SISTEMA.md` | Requisitos mínimos. |
-| `RECONHECIMENTO-FACIAL.md` | Reconhecimento facial. |
+| `guias/RECONHECIMENTO-FACIAL.md` | Reconhecimento facial. |
 | `ANDROID-APK.md` | App Android. |
 
 ## Subpastas

@@ -8,7 +8,7 @@ números por rosto, mais o nome da pessoa.
 Dependência opcional: `face_recognition` (dlib). Sem ela, detectar/cadastrar
 levanta `FaceDependencyError` com a instrução de instalação; o restante
 (listar, remover, sincronizar, status) continua funcionando.
-Veja docs/RECONHECIMENTO-FACIAL.md (SQL do Supabase e passo a passo).
+Veja docs/guias/RECONHECIMENTO-FACIAL.md (SQL do Supabase e passo a passo).
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ MAX_NAME = 80
 UNKNOWN = 'Desconhecido'
 INSTALL_HINT = (
     'O reconhecimento facial precisa do pacote opcional face_recognition (dlib). '
-    'Veja docs/RECONHECIMENTO-FACIAL.md para instalar.'
+    'Veja docs/guias/RECONHECIMENTO-FACIAL.md para instalar.'
 )
 
 
@@ -333,7 +333,7 @@ class FaceDB:
     # ---------- nuvem (Supabase REST) ----------
     def _request(self, method: str, path: str, **kwargs: Any) -> Any:
         if not self.configured:
-            raise FaceCloudError('Supabase não configurado (veja docs/RECONHECIMENTO-FACIAL.md).')
+            raise FaceCloudError('Supabase não configurado (veja docs/guias/RECONHECIMENTO-FACIAL.md).')
         headers = {'apikey': self._key, 'Authorization': f'Bearer {self._key}',
                    'Content-Type': 'application/json'}
         headers.update(kwargs.pop('headers', {}))

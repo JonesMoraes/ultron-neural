@@ -7,7 +7,7 @@ $buildDir = Join-Path $root 'build'
 $distDir = Join-Path $root 'dist'
 $release = Join-Path $distDir 'ULTRON'
 if (!(Test-Path -LiteralPath $python -PathType Leaf)) {
-    throw 'Crie o ambiente .venv e instale as dependências de build descritas em docs/RECUPERACAO.md.'
+    throw 'Crie o ambiente .venv e instale as dependências de build descritas em docs/operacao/RECUPERACAO.md.'
 }
 Push-Location -LiteralPath $root
 try {

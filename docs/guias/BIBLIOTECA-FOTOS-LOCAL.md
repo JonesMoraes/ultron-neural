@@ -34,4 +34,4 @@ Tudo é armazenado na máquina. A integração opcional do `FaceDB` com Supabase
 
 ## Dependências
 
-A leitura EXIF usa Pillow. A detecção facial usa a dependência opcional `face_recognition`/dlib já documentada em `docs/RECONHECIMENTO-FACIAL.md`. Sem ela, a indexação de metadados continua funcionando e as faces são simplesmente adiadas.
+A leitura EXIF usa Pillow. A detecção facial usa a dependência opcional `face_recognition`/dlib já documentada em `docs/guias/RECONHECIMENTO-FACIAL.md`. Sem ela, a indexação de metadados continua funcionando e as faces são simplesmente adiadas.
