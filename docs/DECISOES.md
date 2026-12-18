@@ -48,3 +48,10 @@ Formato: `## D-NNN – AAAA-MM-DD – título` com **Decisão**, **Alternativas 
 - **Alternativas descartadas:** habilitar automaticamente ou importar silenciosamente como disabled, pois ambas alteram configuração durante análise de conteúdo.
 - **Motivo:** correção S4-R07 autorizada pelo usuário. Um documento pode conter comandos de terceiro e IDs já existentes; anexar/analisar não deve conceder execução ou sobrescrita.
 - **Status:** ativa.
+
+## D-007 – 2026-12-18 – Testes Node em tests/js/, testes Python em tests/
+
+- **Decisão:** os testes Node (`*.test.mjs` e os helpers `hud-test-utils.mjs` e `frontend-module.mjs`) ficam em `tests/js/`. Os testes Python continuam em `tests/`. Os módulos Python seguem na raiz.
+- **Alternativas descartadas:** dividir em `tests/py/` e `tests/js/` (69 arquivos Python calculam a raiz com `parents[1]` ou `.parent.parent`); mover os módulos Python para `ultron_core/` (ver `docs/arquitetura/PLANO-REFATORACAO.md`).
+- **Motivo:** separar os dois tipos de teste editando só os `.mjs`, com uma regra uniforme de caminho (um `../` a mais). A suíte Node deu 326 aprovados antes e depois.
+- **Status:** ativa.

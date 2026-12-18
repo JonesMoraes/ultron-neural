@@ -134,3 +134,11 @@ Formato:
 - **Motivo:** concluir as extrações sem alterar contratos públicos, evitar pesquisas reais nos testes e limitar a espera pelo encerramento do daemon.
 - **Como validar:** Python unittest discover em ambiente temporário com busca externa desativada e conexões Python limitadas a loopback. Dos 829 testes, 825 passaram e quatro foram ignorados. Node serial com 290 aprovados.
 - **Commit relacionado:** base remota 1992eea.
+
+## 2026-12-18 19:32 - Claude - Organização de docs/ e testes Node
+
+- **Resumo:** RECONHECIMENTO-FACIAL.md e RECUPERACAO.md foram para docs/guias/ e docs/operacao/. Os testes Node de tests/ foram para tests/js/.
+- **Arquivos tocados:** GERAR-ULTRON.ps1, README.md, elo_face_db.py, .github/workflows/ci.yml, AGENTS.md, docs/README.md, docs/DEVELOPMENT.md, docs/ESTRUTURA.md, docs/arquitetura/FASE-2.md, docs/guias/BIBLIOTECA-FOTOS-LOCAL.md, os 60 arquivos .mjs, docs/HANDOFF.md, docs/DECISOES.md e esta entrada.
+- **Motivo:** concluir a organização sem alterar contratos, mantendo os testes Python e os módulos da raiz como estavam.
+- **Como validar:** `node --test --test-concurrency=1 tests/js/*.test.mjs` (326 aprovados, 0 falhas, igual à linha de base anterior). Testes test_face_db, test_packaging_privacy e test_handoff_validation aprovados.
+- **Commit relacionado:** 4fe9cba e 1c33aa7.
