@@ -30,7 +30,7 @@
 | `tools/computer-use/` | Motor nativo de visão e automação desktop no Windows (`SendInput`, UI Automation, `SetWindowPos`, captura DWM). |
 | `tools/browser-agent/` | Ponte de automação do navegador Google Chrome via extensão ChatGPT / Codex (`hehggadaopoacecdllhhajmbjkdcmajg`). |
 | `tools/codex-bridge/` | Servidor MCP de integração direta com o OpenAI Codex CLI / Desktop. |
-| `ultron.spec` & `installer.iss` | Especificações do PyInstaller (`Elo.exe`) e Inno Setup (`Instalar_ULTRON_Neural-2.8.1.exe`). |
+| `ultron.spec` & `packaging/ultron.iss` | Especificações do PyInstaller (`ULTRON.exe`) e Inno Setup (`Instalar_ULTRON_Neural-2.8.1.exe`). |
 
 ### Frontend TypeScript / Three.js (`frontend/`)
 | Arquivo | Responsabilidade |
