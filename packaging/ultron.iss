@@ -117,7 +117,7 @@ end;
 
 function IsUnderProgramsDir(const Path: String): Boolean;
 begin
-  { Protege o DelTree: so apaga pastas dentro de {localappdata}\Programs. }
+  // Protege o DelTree: so apaga pastas dentro de localappdata\Programs.
   Result := Pos(Lowercase(ExpandConstant('{localappdata}\Programs\')), Lowercase(Path)) = 1;
 end;
 

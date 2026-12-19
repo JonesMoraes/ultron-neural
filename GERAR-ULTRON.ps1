@@ -37,7 +37,7 @@ try {
     }
 
     if ($Instalador) {
-        $compiler = & $python -c 'from installer_packaging import locate_compiler; print(locate_compiler() or "")'
+        $compiler = & $python -c 'from installer_packaging import locate_compiler as c; p = c(); p and print(p)'
         if ($LASTEXITCODE -ne 0 -or !$compiler) { throw 'Inno Setup (ISCC.exe) não encontrado.' }
         $compilerArgs = @()
         if ($env:ULTRON_APP_VERSION) {
