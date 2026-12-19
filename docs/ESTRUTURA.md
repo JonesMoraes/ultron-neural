@@ -39,6 +39,6 @@ O backend Python usa layout plano de propósito: os módulos ficam na raiz e se 
 ## Arquivos que precisam ficar na raiz
 
 - Launcher único: `ultron.py` (prepara o ambiente, abre o app, encerra serviços e cria o atalho).
-- Build e instalador: `GERAR-ULTRON.ps1`, `GERAR-EXECUTAVEL-LINUX.sh`, `ultron.spec`, `installer.iss`, `LEIA-ME_PRIMEIROS_PASSOS.txt`, `MANUAL_DO_USUARIO_ULTRON.pdf`.
+- Build e instalador: `GERAR-ULTRON.ps1`, `GERAR-EXECUTAVEL-LINUX.sh`, `ultron.spec`, `packaging/ultron.iss`, `docs/operacao/MCP-BUNDLE.md`, `LEIA-ME_PRIMEIROS_PASSOS.txt`, `MANUAL_DO_USUARIO_ULTRON.pdf`.
 - Identidade do assistente, lida pelo código e pelo build Android: `ULTRON_SOUL.md`, `JINX_SOUL.md`.
 - Dependências e contexto de agentes: `requirements*.txt`, `AGENTS.md`, `CLAUDE.md`, `HANDOFF.md`.

@@ -1,4 +1,4 @@
-﻿param([switch]$Instalador)
+﻿param([switch]$Instalador, [switch]$ExigirMcpBundle)
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -21,6 +21,10 @@ try {
         $source = Join-Path $root $folder
         if (Test-Path -LiteralPath $source -PathType Container) {
             Copy-Item -LiteralPath $source -Destination $release -Recurse -Force
+        } elseif ($folder -eq 'mcp-bundle') {
+            $aviso = 'mcp-bundle/ não encontrado: o pacote sairá SEM os conectores MCP embutidos (Node, cloudflared, register_mcps.py). A pasta é ignorada pelo Git; veja docs/operacao/MCP-BUNDLE.md.'
+            if ($ExigirMcpBundle) { throw $aviso }
+            Write-Warning $aviso
         }
     }
     foreach ($file in @('ultron.ico', 'LEIA-ME_PRIMEIROS_PASSOS.txt', 'MANUAL_DO_USUARIO_ULTRON.pdf', 'voz_teste.mp3', 'welcome.mp3')) {
