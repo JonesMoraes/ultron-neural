@@ -215,3 +215,8 @@ def test_provider_key(provider, key):
         {'id': ident, 'name': label}
         for ident, label in sorted(models.items(), key=lambda entry: entry[1].casefold())
     ]}
+
+
+# O nome comeca com "test_", mas nao e um teste: impede o pytest de coleta-lo
+# quando um modulo de teste o importa.
+test_provider_key.__test__ = False
