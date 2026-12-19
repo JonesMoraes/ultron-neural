@@ -23,7 +23,7 @@
 
 | Você quer | Onde começar |
 | --- | --- |
-| Instalar pelo executável | Abra [Releases](https://github.com/JonesMoraes/ultron-neural/releases). Quando houver um instalador publicado, baixe o arquivo `Instalar_ULTRON_Neural-*.exe` em **Assets**. |
+| Instalar pelo executável | Abra [Releases](https://github.com/JonesMoraes/ultron-neural/releases). Na versão mais recente, baixe o arquivo `Instalar_ULTRON_Neural-*.exe` em **Assets**. |
 | Usar a versão atual pelo código-fonte | Clone o repositório normalmente. A branch padrão `main` reúne o HUD atual e o inicializador automático. |
 
 Com o Git instalado, abra o PowerShell em uma pasta onde possa gravar os arquivos:
