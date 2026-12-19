@@ -25,4 +25,4 @@ Para impedir um pacote incompleto por engano:
 
 ## Origem
 
-A pasta foi recuperada do pacote instalado anterior (veja `RECUPERACAO.md`). Não há script que a recrie do zero. Guarde uma cópia de segurança fora do repositório (por exemplo, um ZIP ou um disco externo), copie-a para a raiz do projeto antes de gerar o instalador e não a versione.
+A pasta foi recuperada do pacote instalado anterior (veja `RECUPERACAO.md`). O original (com `python313/` e `register_mcps.py`) foi perdido. Para refazer o essencial, rode `.\scripts\montar_mcp_bundle.ps1`: ele baixa o `node.exe` e o `cloudflared.exe` oficiais (versões instaladas na máquina, ou as passadas em `-NodeVersion` e `-CloudflaredVersion`), confere o SHA-256 do Node e a assinatura digital dos dois e grava `mcp-bundle/VERSOES.txt`. Os conectores npm não entram: o app os instala sob demanda em `%TEMP%\Ultron\mcp\packages`. Sem `python313/` e `register_mcps.py`, o passo de registro do instalador é pulado. Guarde uma cópia de segurança fora do repositório (por exemplo, um ZIP ou um disco externo), copie-a para a raiz do projeto antes de gerar o instalador e não a versione.

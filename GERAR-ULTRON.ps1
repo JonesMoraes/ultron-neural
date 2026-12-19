@@ -22,7 +22,7 @@ try {
         if (Test-Path -LiteralPath $source -PathType Container) {
             Copy-Item -LiteralPath $source -Destination $release -Recurse -Force
         } elseif ($folder -eq 'mcp-bundle') {
-            $aviso = 'mcp-bundle/ não encontrado: o pacote sairá SEM os conectores MCP embutidos (Node, cloudflared, register_mcps.py). A pasta é ignorada pelo Git; veja docs/operacao/MCP-BUNDLE.md.'
+            $aviso = 'mcp-bundle/ não encontrado: o pacote sairá SEM os conectores MCP embutidos (Node, cloudflared, register_mcps.py). A pasta é ignorada pelo Git; rode scripts/montar_mcp_bundle.ps1 e veja docs/operacao/MCP-BUNDLE.md.'
             if ($ExigirMcpBundle) { throw $aviso }
             Write-Warning $aviso
         }
